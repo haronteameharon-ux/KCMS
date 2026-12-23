@@ -42,6 +42,8 @@ any feature; nothing is built for one club only.
 
 | Feature | Club admin | Students (members or not) |
 |---|---|---|
+| **Events** (all clubs) | Posts an event with a photo, date, place and a number of places; sees who is coming and copies the list; people are told when the time or place changes | "I'm coming", places left, add to the phone's calendar, share. A reminder the day before |
+| **Sports** | Adds the sports the club offers (football, basketball, volleyball, athletics, table tennis, chess are ready): photo, training days, place, coach; sees who signed up | Tap "I want to play" |
 | **Showcase** | Posts photos (up to 10 per post), writing (poems, stories, ideas) shown on a coloured background, and Telegram video links | Browse, open, like, download photos, save writing as a picture |
 | **Contests & Collection** | Starts a contest (e.g. "Artwork of the Month"), chooses Images, Writing or Mixed, picks entries from the Showcase, sets the end time, sees live results | Vote once per contest (can change until it ends); results appear when voting ends |
 | **Kallamino News** | Writes newspaper-style stories: section, headline, summary, reporter, cover photo with caption, subheadings, quotes and lists; marks one top story | Read the front page, filter by section, open full articles. The latest stories also appear on everyone's home page |
@@ -174,6 +176,27 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 Photos are in a public bucket with random, unguessable file names, so the site
 doesn't need to create a new link for every view and phones can cache them.
 
+## Home, search and progress
+
+- **Home** opens with *today*: the most important thing open right now (a vote, a challenge, the word of the day…),
+  a ring that fills as the student does them, a live football score, and the school calendar by week or month.
+  The calendar collects every date from every club by itself: events, matches, debates, clean-up days, votes, last days to apply.
+- **Search** (the glass, or the `/` key) finds clubs, their parts, events, news, projects, teams, classes and words.
+- **Me** shows a student their own points, level, active days and 14 badges. Nobody else can open it.
+- **Help** has the questions and answers; the school admin edits them in the dashboard.
+- **Change password** is in the avatar menu for every account. The current password is checked first.
+- **Dashboards:** a club admin sees *Needs you* (everything waiting) and how busy the last 14 days were. The school
+  admin sees the same for the whole school, only as numbers, never names.
+- **Club photo:** each club admin picks the big photo of the club in *Welcome page → Change photo*.
+
+## Photos of the clubs and sports
+
+The photos behind club names, sports and headings are real photos from [Unsplash](https://unsplash.com/license) (free to use).
+They are listed in `web/js/photos.js` with what they show and who took them, and the Help page credits the photographers.
+They load from Unsplash's servers in the size the phone needs and are then kept on the phone. If one can't load, the
+club's colour shows instead. To change one, open a photo on unsplash.com, copy its image address, and replace the
+address part in that file. The weather on the home page comes from Open-Meteo (no account needed); it hides if it can't load.
+
 ## Campus map
 
 **Map** in the menu opens a 3D model of the whole campus for every account: turn it,
@@ -189,7 +212,7 @@ The bell at the top of every page shows what's new, for example:
 
 - **Club admins:** a new join request. **Health admin:** a new Trace it tag.
 - **Students:** your join request was approved, a new announcement in your club, a new
-  contest or quiz, your gift was received, your Trace it tag was fixed.
+  contest, quiz or event, an event you're going to is tomorrow or has changed, your gift was received, your Trace it tag was fixed.
 - **Everyone:** school-wide news.
 
 Opening the bell marks them read. They're written by the database itself, so nobody can
@@ -227,13 +250,16 @@ they pop up like an app's (Android, and iPhone when KCMS is added to the home sc
 - The woven *tibeb* border (as on Habesha cloth) marks club posters, the News masthead and winners.
 - Club colours are shades of the same five colours. Football kit colours and player-rating colours stay as they are.
 - There is one look for everyone (no dark theme).
+- Movement answers what a person does (opening, moving on, finishing). Phones set to "less motion" get none of it.
 
 ## Folders
 
 ```
 web/                        the website (HTML, CSS, JavaScript) - this is what gets hosted
   index.html                login
-  home.html                 student home: my clubs, all clubs, announcements
+  home.html                 student home: today, calendar, my clubs, news; and all clubs (home.html#all-clubs)
+  me.html                   my progress: points, badges, plans, password
+  help.html                 questions and answers, photo credits
   club.html?c=<name>        club page: welcome + Join for visitors, news for members
   club-admin.html           club admin dashboard
   admin.html                school admin dashboard
@@ -254,6 +280,7 @@ supabase/sql/
   13_civics.sql                 Debates, secret-ballot elections, quotes & rights
   14_explorer_english.sql       Exploration challenges, word of the day, chain story, guessing game, reports
   15_red_gold_brown.sql         New club colours for databases that still have an old starter colour
+  16_live.sql                   Events, sports, calendar, today, my progress, search, help, dashboards, club photos
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -275,7 +302,8 @@ scripts/
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example `10` to `15`), and not `99`.
+   (for example only `16_live.sql` if you already ran `15`), and not `99`. File `16` switches Events on for every club
+   and Sports for the Sport Club, and gives each of the nine clubs a photo.
    The Girls Club starts with help contacts: a trusted female teacher, the director's office, the EWLA free help line
    **7711** (Tigrigna, Amharic, Afan Oromo) and the police **991**. Put real names in and check the numbers before going live.
 5. **Authentication → Sign In / Providers → Email**:

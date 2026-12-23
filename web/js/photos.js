@@ -1,0 +1,95 @@
+// Real photos used around the site (club covers, sports, page headers).
+//
+// They come straight from Unsplash (free to use under the Unsplash License)
+// in the size the phone needs, so the project stays small. If one can't
+// load, the club's colour shows instead. To add a photo: open it on
+// unsplash.com, copy its image address, and add a line here.
+//   name: [address part, what it shows, photographer, focus point]
+import { esc } from "./core.js";
+import { publicUrl } from "./media.js";
+
+const L = {
+  football: ["1517927033932-b3d18e61fb3a", "Player kicking a football", "Jannes Glas", "50% 60%"],
+  "football-ball": ["1543351611-58f69d7c1781", "Football on a field", "Markus Spiske"],
+  "football-goal": ["1778175164609-da1605875224", "Goal on a grass field", "nika tchokhonelidze"],
+  "football-sunset": ["1784310222826-f55fca231f0e", "Sunset over a football field", "Amina"],
+  basketball: ["1546519638-68e109498ffc", "Basketball under the ring", "Markus Spiske"],
+  "basketball-hoop": ["1577416412292-747c6607f055", "Basketball hoop", "LOGAN WEAVER"],
+  "basketball-court": ["1600534220378-df36338afc40", "Basketball court from above", "Sayan Ghosh"],
+  volleyball: ["1612872087720-bb876e2e67d1", "Volleyball players at sunset", "Jannes Glas"],
+  "volleyball-ball": ["1666901356149-93f2eb3ba5a2", "Volleyball on an indoor court", "Çağlar Oskay"],
+  athletics: ["1461896836934-ffe607ba8211", "Runner ready on the track", "Braden Collum"],
+  "athletics-run": ["1502904550040-7534597429ae", "Runners in a stadium", "Steven Lelham"],
+  "athletics-track": ["1549896869-ca27eeffe4fb", "Lanes of a red running track", "Lysander Yuen"],
+  "table-tennis": ["1676827613262-5fba25cee5fd", "Two table tennis bats and a ball", "Inkiipow"],
+  chess: ["1586165368502-1bad197a6461", "Two knights on a chess board", "Hassan Pasha"],
+  "chess-board": ["1695480542225-bc22cac128d0", "Wooden chess board", "Daniel Stiel"],
+  science: ["1532094349884-543bc11b234d", "Three beakers with coloured liquid", "Hans Reniers"],
+  "science-tubes": ["1614935151651-0bea6508db6b", "Pipette and test tubes", "Julia Koblitz"],
+  lab: ["1602052577122-f73b9710adba", "Lab bench with a microscope", "Trnava University"],
+  microscope: ["1630959305606-3123a081dada", "Microscope", "National Cancer Institute"],
+  circuit: ["1553406830-ef2513450d76", "Small circuit board", "Harrison Broadbent"],
+  laptop: ["1758270705518-b61b40527e76", "Students around a laptop", "Vitaly Gariev"],
+  art: ["1513364776144-60967b0f800f", "Paint brushes", "Anna Kolosyuk"],
+  "art-palette": ["1658301720419-d1c963f7993b", "Brushes on a palette", "Jennie Razumnaya"],
+  "art-brushes": ["1460661419201-fd4cecdf8a8b", "Paint brushes in a jar", "RhondaK"],
+  microphone: ["1511671782779-c97d3d27a1d4", "Microphone", "israel palacio"],
+  newspaper: ["1504711434969-e33886168f5c", "Newspaper page", "AbsolutVision"],
+  debate: ["1475721027785-f74eccf877e2", "Microphone on a stage", "Kane Reinholdtsen"],
+  vote: ["1540910419892-4a36d2c3266c", "Hand putting a vote into a box", "Element5 Digital"],
+  books: ["1524995997946-a1c2e315a42f", "Books on a wooden shelf", "Susan Q Yin"],
+  library: ["1564981797816-1043664bf78d", "Inside a library", "Drahomír Hugo Posteby-Mach"],
+  "books-pile": ["1497633762265-9d179a990aa6", "Books", "Kimberly Farmer"],
+  writing: ["1517971071642-34a2d3ecc9cd", "Hand writing on paper", "Hannah Olinger"],
+  pen: ["1462642109801-4ac2971a3a51", "Pen on lined paper", "Aaron Burden"],
+  planting: ["1777150895644-2ca253ee1c93", "Two pairs of hands planting", "Hammilton Ojijo"],
+  seedling: ["1779085031158-a2519daf9747", "Hands planting a seedling", "Elly M"],
+  tree: ["1502082553048-f009c37129b9", "Green tree under a blue sky", "niko photos"],
+  handwash: ["1591610160225-861405867ba3", "Washing hands at a sink", "Sean Horsburgh"],
+  classroom: ["1473649085228-583485e6e4d7", "Children in a classroom", "Doug Linstedt"],
+  lecture: ["1758270705067-0d7edee57af0", "Students listening in a hall", "Vitaly Gariev"],
+  graduation: ["1627556704302-624286467c65", "Hand holding a graduation cap", "RUT MIIT"],
+  graduates: ["1541339907198-e08756dedf3f", "Graduates throwing their caps", "Pang Yuhao"],
+  explorer: ["1519992599773-1e1d4029929d", "Compass on a map", "Hendrik Morkel"],
+  compass: ["1570137493662-409569bb1c01", "Round compass", "Jen Theodore"],
+  "old-map": ["1779293109030-f56d5b5dbe85", "Antique world map", "Smithsonian"],
+  magnifier: ["1586769852836-bc069f19e1b6", "Magnifying glass", "Markus Winkler"],
+  charity: ["1532629345422-7515f3d16bb6", "Hands holding coins and a note", "Katt Yukawa"],
+  "food-baskets": ["1768875828551-2b7e7472be44", "Two people packing food baskets", "Cabri Caldwell"],
+  mountains: ["1580320209809-a0c51e645872", "Green mountains in Ethiopia", "mulugeta wolde"],
+  highlands: ["1572888195250-3037a59d3578", "Ethiopian mountains from the air", "Erik Hathaway"],
+};
+export const PHOTOS = Object.fromEntries(Object.entries(L).map(([k, [id, alt, by, focus]]) => [k, { id, alt, by, focus: focus ?? "50% 50%" }]));
+
+// Phones set to save data get smaller, lighter photos.
+const saver = navigator.connection?.saveData === true;
+export const photoUrl = (name, w = 900) => {
+  const p = PHOTOS[name];
+  return p ? `https://images.unsplash.com/photo-${p.id}?w=${saver ? Math.min(w, 480) : w}&q=${saver ? 45 : 68}&auto=format&fit=crop` : "";
+};
+// "photo:football" -> built-in photo; "club/3/..." -> the club's own upload.
+export const refUrl = (ref, w = 900) => (!ref ? "" : ref.startsWith("photo:") ? photoUrl(ref.slice(6), w) : publicUrl(ref));
+export const refName = (ref) => (ref?.startsWith("photo:") ? ref.slice(6) : "");
+
+// An <img> that fades in, and quietly disappears if it can't load.
+export function photoHTML(ref, { sizes = "100vw", max = 1400, eager = false, cls = "", alt = null } = {}) {
+  if (!ref) return "";
+  const p = PHOTOS[refName(ref)];
+  if (!p && ref.startsWith("photo:")) return "";
+  const widths = [360, 640, 960, 1400].filter((w) => w <= max);
+  return `<img class="ph ${cls}" data-ph src="${esc(refUrl(ref, Math.min(max, 960)))}" ${p ? `srcset="${widths.map((w) => `${esc(photoUrl(refName(ref), w))} ${w}w`).join(", ")}" sizes="${sizes}" style="object-position:${p.focus}"` : ""}
+    alt="${esc(alt ?? p?.alt ?? "")}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+document.addEventListener("load", (e) => { if (e.target.matches?.("img[data-ph]")) e.target.classList.add("in"); }, true);
+document.addEventListener("error", (e) => { if (e.target.matches?.("img[data-ph]")) e.target.remove(); }, true);
+
+// Photo behind the heading of each club page.
+export const TAB_PHOTO = {
+  sports: "athletics-track", matches: "football", tables: "football-goal", teams: "football-ball", stats: "athletics-run", predict: "football-sunset", requests: "basketball-court",
+  projects: "circuit", challenges: "science-tubes", lab: "lab", opportunities: "laptop", scholarships: "graduates", rolemodels: "graduation", support: "tree",
+  words: "pen", story: "writing", guessing: "microphone", mistakes: "books-pile", library: "library",
+  explore: "compass", discoveries: "magnifier", elections: "vote", debates: "debate", ideas: "lecture", ethics: "seedling", rights: "old-map",
+  fixit: "classroom", clean: "tree", campaigns: "planting", showcase: "art-palette", contests: "art-brushes", collection: "football-sunset", donations: "food-baskets", quiz: "mountains", announcements: "microphone", ask: "microscope", tips: "handwash", events: "graduates",
+};
+// Sets offered when an admin picks a cover or a sport photo.
+export const COVER_CHOICES = Object.keys(PHOTOS);

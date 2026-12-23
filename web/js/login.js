@@ -11,6 +11,18 @@ import {
   installApp, isInstalled,
 } from "./core.js";
 
+import { photoHTML } from "./photos.js";
+
+// The photos beside the form (computers only).
+if (innerWidth >= 1000) $("#auth-photos").innerHTML = ["art", "basketball", "science", "explorer", "books"].map((p) => `<span>${photoHTML(`photo:${p}`, { sizes: "300px", max: 640, eager: true, alt: "" })}</span>`).join("");
+$("#show-pw").innerHTML = icon("eye", 19);
+$("#show-pw").addEventListener("click", (e) => {
+  const on = $("#password").type === "password";
+  $("#password").type = on ? "text" : "password";
+  e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.setAttribute("aria-label", on ? "Hide the password" : "Show the password");
+  $("#password").focus();
+});
+
 const params = new URLSearchParams(location.search);
 const form = $("#login-form");
 const errorBox = $("#login-error");

@@ -72,3 +72,6 @@ update public.clubs set features = array['discoveries', 'explore', 'ideas'] wher
 -- English Learning: word of the day (two weeks ready), library, funny mistakes, chain story, guessing game.
 update public.clubs set features = array['words', 'library', 'mistakes', 'story', 'guessing'] where slug = 'english-learning';
 select public.seed_words(id) from public.clubs where slug = 'english-learning';
+
+-- Every club: events. Sport: the sports it offers. A real photo for each club.
+select public.setup_live();

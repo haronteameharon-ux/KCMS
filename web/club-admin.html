@@ -20,6 +20,9 @@
 
     <div class="stats" id="stats"></div>
 
+    <div id="pulse" class="pulse-row"></div>
+    <div id="live-panels" class="stack"></div>
+
     <div id="feature-panels" class="stack"></div>
     <div id="charity-panels" class="stack"></div>
     <div id="trace-panels" class="stack"></div>
@@ -61,9 +64,10 @@
           <div id="members" class="list"></div>
         </section>
 
-        <section class="panel mint">
+        <section class="panel mint" id="about-panel">
           <div class="panel-head"><h2>Welcome page</h2></div>
           <p class="muted small">This is what students see before they join.</p>
+          <div class="cover-now" id="cover-now"></div>
           <form id="about-form" novalidate>
             <div class="field">
               <label for="about-tagline" style="color:inherit">Short line</label>

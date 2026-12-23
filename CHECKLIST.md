@@ -115,6 +115,16 @@ you saw.
 - [ ] Two students write a chain story in turns. Three reports hide a sentence until the admin looks.
 - [ ] A guessing game: the maker can't guess; the right answer wins 3, 2 or 1 points.
 
+## 5i. Home, events, sports and photos
+
+- [ ] Home greets you by name, shows something to do, and the ring moves after you vote or answer.
+- [ ] **Every club shows a photo that fits it** (home, club page, headings). Change any you don't like in Welcome page → Change photo.
+- [ ] Club admin: post an event. A member gets a notification, taps "I'm coming", and the admin sees the name.
+- [ ] The event is in the week row on Home. "Add to calendar" opens the phone's calendar.
+- [ ] Sport admin: add training days and a coach to Football. A student taps "I want to play".
+- [ ] Search finds the event. Me shows a badge. Help opens, and the school admin can add a question.
+- [ ] Change password: a wrong current password is refused; after changing, the new one works.
+
 ## 6. Phone notifications (if you did README step 6)
 
 - [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.

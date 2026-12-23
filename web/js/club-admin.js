@@ -9,6 +9,9 @@ import { initHealthAdmin } from "./club-admin-health.js";
 import { initGirlsAdmin } from "./club-admin-girls.js";
 import { initSportAdmin } from "./club-admin-sport.js";
 import { canRun } from "./core.js";
+import { drawPulse, initLiveAdmin, coverDialog } from "./club-admin-live.js";
+import { photoHTML } from "./photos.js";
+import { countUp, num } from "./live.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -27,7 +30,8 @@ let announcements = [];
 
 await load();
 fillAboutForm();
-initClubFeatures(club, profile, $("#feature-panels"))
+initLiveAdmin(club, profile, $("#live-panels"))
+  .then(() => initClubFeatures(club, profile, $("#feature-panels")))
   .then(() => initCharityAdmin(club, profile, $("#charity-panels")))
   .then(() => initTraceAdmin(club, profile, $("#trace-panels")))
   .then(() => initHealthAdmin(club, profile, $("#health-panels")))
@@ -39,7 +43,7 @@ initClubFeatures(club, profile, $("#feature-panels"))
     if (runs(["ideas", "discoveries", "ethics", "mistakes", "library", "words", "explore"])) await (await import("./club-admin-boards.js")).initBoardsAdmin(club, profile, $("#board-panels"));
     if (runs(["projects", "challenges", "lab", "debates", "elections", "rights", "explore", "words", "story", "guessing"])) await (await import("./club-admin-more.js")).initMoreAdmin(club, profile, $("#more-panels"));
     const target = /^#[\w-]+$/.test(location.hash) && $(location.hash);
-    if (target && ($("#board-panels").contains(target) || $("#more-panels").contains(target))) target.scrollIntoView();
+    if (target) target.scrollIntoView();
   })
   .catch((err) => showError(err, "Could not load part of this page. Reload to try again."));
 
@@ -64,6 +68,7 @@ async function load() {
 
   renderHero();
   renderStats();
+  drawPulse(club, $("#pulse")).catch(() => {});
   renderRequests();
   renderMembers($("#member-search").value);
   renderAnnouncements();
@@ -71,22 +76,26 @@ async function load() {
 
 function renderHero() {
   $("#hero").setAttribute("style", clubStyle(club));
+  $("#hero").classList.toggle("has-photo", !!club.cover);
+  $("#cover-now").innerHTML = `${photoHTML(club.cover, { sizes: "420px", max: 640 })}<button type="button" class="btn small" id="change-cover">${icon("image", 16)} Change photo</button>`;
   $("#hero").innerHTML = `
+    ${club.cover ? `<div class="hero-photo">${photoHTML(club.cover, { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}<div class="hero-in">
     <div class="panel-head" style="margin:0">
       <span class="chip light">Club dashboard</span>
       <a class="round-btn" href="club.html?c=${encodeURIComponent(club.slug)}" title="See the club page" aria-label="See the club page">${icon("arrow", 18)}</a>
     </div>
     <h1>${esc(club.name)}</h1>
-    <p class="tagline" style="margin:0">${esc(club.tagline) || "Manage your members, requests and announcements."}</p>`;
+    <p class="tagline" style="margin:0">${esc(club.tagline) || "Manage your members, requests and announcements."}</p></div>`;
 }
 
 function renderStats() {
   $("#stats").innerHTML = `
-    <div class="stat panel violet"><span class="label">Members</span><b>${members.length}</b></div>
-    <div class="stat panel yellow"><span class="label">Waiting</span><b>${requests.length}</b></div>
-    <div class="stat panel sky"><span class="label">Announcements</span><b>${announcements.length}</b></div>
-    <div class="stat panel coral"><span class="label">New this week</span><b>${
-      members.filter((m) => m.decided_at && Date.now() - new Date(m.decided_at) < 7 * 864e5).length}</b></div>`;
+    <div class="stat panel violet"><span class="label">Members</span>${num(members.length)}</div>
+    <div class="stat panel yellow"><span class="label">Waiting</span>${num(requests.length)}</div>
+    <div class="stat panel sky"><span class="label">Announcements</span>${num(announcements.length)}</div>
+    <div class="stat panel coral"><span class="label">New this week</span>${num(
+      members.filter((m) => m.decided_at && Date.now() - new Date(m.decided_at) < 7 * 864e5).length)}</div>`;
+  countUp($("#stats"));
 }
 
 function personRow(m, actions) {
@@ -189,6 +198,8 @@ $("#announcements").addEventListener("click", async (e) => {
   toast("Announcement deleted");
   await load();
 });
+
+$("#cover-now").addEventListener("click", (e) => { if (e.target.closest("#change-cover")) coverDialog(club, profile, renderHero); });
 
 $("#about-form").addEventListener("submit", async (e) => {
   e.preventDefault();

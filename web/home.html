@@ -16,43 +16,59 @@
 </head>
 <body data-account="student" data-page="home">
   <div id="page">
-    <section class="hello">
-      <h1 id="greeting">Hello</h1>
-      <p id="school-name"></p>
+    <section class="today" id="today" data-view="home">
+      <div class="today-top">
+        <div>
+          <h1 id="greeting">Hello</h1>
+          <p class="today-date"><span id="today-date"></span><span id="today-clock" class="num"></span></p>
+        </div>
+        <span class="wx" id="weather" hidden></span>
+      </div>
+      <button type="button" class="ask-bar" data-search><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>What are you looking for?</span></button>
+      <div id="live-now"></div>
+      <div class="today-grid">
+        <div id="focus" aria-live="polite"><div class="focus-card skel"></div></div>
+        <div id="progress" class="progress-card"><div class="skel ring-skel"></div></div>
+      </div>
     </section>
 
-    <section id="my-clubs-section" class="hidden">
-      <div class="panel-head"><h2>My clubs</h2></div>
+    <section id="week" class="panel cal" data-view="home" aria-label="School calendar"><div class="skel" style="height:170px"></div></section>
+
+    <section id="my-clubs-section" class="hidden" data-view="home">
+      <div class="section-title"><h2>My clubs</h2><a href="#all-clubs">All clubs</a></div>
       <div id="my-clubs" class="club-row"></div>
     </section>
 
-    <section id="news-strip" class="paper news-strip hidden" aria-label="Kallamino News"></section>
+    <section id="news-strip" class="paper news-strip hidden" data-view="home" aria-label="Kallamino News"></section>
 
-    <div class="split">
-      <section class="panel side-col" id="announcements-panel">
+    <div class="split" data-view="home">
+      <section class="panel" id="announcements-panel">
         <div class="panel-head">
           <h2>Announcements</h2>
           <span class="chip" id="news-count"></span>
         </div>
-        <div id="announcements" class="notes"><p class="loading">Loading…</p></div>
+        <div id="announcements" class="notes"><div class="skel-lines"><i></i><i></i><i></i></div></div>
       </section>
-
-      <section id="all-clubs">
-        <div class="section-title">
-          <h2>All clubs</h2>
-          <label class="search-pill" style="margin:0;flex:0 1 220px;min-width:0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-            <input id="club-search" type="search" placeholder="Search clubs" aria-label="Search clubs">
-          </label>
-        </div>
-        <div id="club-grid" class="club-grid"><p class="loading">Loading clubs…</p></div>
+      <section id="more-clubs-section" class="hidden">
+        <div class="section-title"><h2 id="more-title">Clubs you could join</h2><a href="#all-clubs">All clubs</a></div>
+        <div id="more-clubs" class="mini-clubs"></div>
       </section>
     </div>
-  </div>
 
-  <style>
-    @media (min-width: 1100px) { .split > .side-col { order: 2; position: sticky; top: 1rem; } }
-  </style>
+    <section id="all-clubs" data-view="clubs" hidden>
+      <div class="hello"><h1>Clubs</h1><p id="clubs-line"></p></div>
+      <div class="clubs-tools">
+        <label class="search-pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <input id="club-search" type="search" placeholder="Search clubs or what they do" aria-label="Search clubs">
+        </label>
+        <div class="tabs-pill" id="club-filter" role="group" aria-label="Show">
+          <button type="button" data-filter="all" class="active">All</button><button type="button" data-filter="mine">Mine</button><button type="button" data-filter="new">Not joined</button>
+        </div>
+      </div>
+      <div id="club-grid" class="club-grid"><div class="skel card-skel"></div><div class="skel card-skel"></div><div class="skel card-skel"></div></div>
+    </section>
+  </div>
   <script type="module" src="js/home.js"></script>
 </body>
 </html>

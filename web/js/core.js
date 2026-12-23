@@ -8,6 +8,8 @@ export { SCHOOL_NAME, APP_NAME };
 // Features the school admin can switch on per club.
 // Add a new feature here once it's built; nothing else is club-specific.
 export const FEATURES = [
+  { key: "events", label: "Events", hint: "Club events with a photo, date, place and “I'm coming”; reminders the day before" },
+  { key: "sports", label: "Sports", hint: "The sports the club offers (football, basketball, volleyball…) with training times and “I want to play”" },
   { key: "showcase", label: "Showcase", hint: "Photos, writing and Telegram video links posted by the club admin" },
   { key: "contests", label: "Contests & Collection", hint: "Votes like “Artwork of the Month”; winners are kept forever" },
   { key: "news", label: "Kallamino News", hint: "Newspaper-style articles the whole school can read" },
@@ -400,6 +402,13 @@ const ICON_PATHS = {
   flag: '<path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12"/>',
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
   compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  share: '<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.8" r="2.6"/><circle cx="17.5" cy="18.2" r="2.6"/><path d="m8.4 10.8 6.8-3.7M8.4 13.2l6.8 3.7"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.2 7.5-6.2s6.7 2.2 7.5 6.2"/>',
+  cloud: '<path d="M7 18.5a4.2 4.2 0 0 1-.4-8.4 5.5 5.5 0 0 1 10.6 1 3.7 3.7 0 0 1-.2 7.4z"/>',
+  rain: '<path d="M7 15a4.2 4.2 0 0 1-.4-8.4 5.5 5.5 0 0 1 10.6 1 3.7 3.7 0 0 1-.2 7.4M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  flame: '<path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6-4.5-10.5-3 1.5-4.5 4-4.3 7-1-.5-1.7-1.4-2-2.5-1.4 1.6-2.2 3.7-2.2 6A6.5 6.5 0 0 0 12 21z"/>',
+  dots: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
 };
 
@@ -429,11 +438,32 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
     return never;
   }
 
-  const { data: profile, error } = await sb
-    .from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  // Seen before on this device: open the page at once with the saved copy and
+  // check in the background. The database checks every request by itself.
+  const key = `me:${session.user.id}`, saved = cacheGet(key);
+  const ask = () => sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  if (saved && kinds.includes(saved.kind)) {
+    if (mode === "admin" && saved.kind === "club_admin") {
+      if (adminIdleTooLong()) return expireAdmin();
+      watchAdminActivity();
+    }
+    ask().then(async ({ data, error: err }) => {
+      if (err) return;                                    // offline: keep going
+      if (!data || data.is_disabled) {
+        try { localStorage.removeItem(`kcms-cache:${key}`); } catch { /* ignore */ }
+        await sb.auth.signOut({ scope: "local" });
+        return location.replace("index.html?disabled=1");
+      }
+      cacheSet(key, data);
+      if (["kind", "club_id", "full_name", "grade"].some((k) => data[k] !== saved[k]) || String(data.manages) !== String(saved.manages)) location.reload();
+    });
+    return saved;
+  }
+
+  const { data: profile, error } = await ask();
 
   if (error && /fetch|network/i.test(error.message)) {
-    document.body.innerHTML = `<div class="offline"><h1>NO CONNECTION</h1><p>Check your internet and reload the page.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`;
+    document.body.innerHTML = `<div class="offline"><h1>No connection</h1><p>Check your internet and reload the page.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`;
     return never;
   }
   if (error || !profile || profile.is_disabled) {
@@ -452,6 +482,7 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
     location.replace(HOME_FOR[profile.kind]);
     return never;
   }
+  cacheSet(key, profile);
   return profile;
 }
 
@@ -497,6 +528,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
       { key: "home", href: "home.html", icon: "home", label: "Home" },
       { key: "clubs", href: "home.html#all-clubs", icon: "grid", label: "Clubs" },
       { key: "map", href: "campus.html", icon: "map", label: "Map" },
+      { key: "me", href: "me.html", icon: "user", label: "Me" },
     ],
     club_admin: [
       { key: "dashboard", href: "club-admin.html", icon: "home", label: "Dashboard" },
@@ -513,7 +545,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
   }[profile.kind] ?? [];
 
   const navLinks = items.map((i) => `
-    <a href="${i.href}" class="nav-item ${i.key === active ? "active" : ""}" title="${i.label}" aria-label="${i.label}">
+    <a href="${i.href}" data-nav="${i.key}" class="nav-item ${i.key === active ? "active" : ""}" ${i.key === active ? 'aria-current="page"' : ""} title="${i.label}" aria-label="${i.label}">
       ${icon(i.icon)}<span>${i.label}</span>
     </a>`).join("");
 
@@ -537,6 +569,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
             `<span class="${i === crumbs.length - 1 ? "current" : ""}">${esc(c)}</span>`).join('<span class="sep">/</span>')}</div>
         </div>
         <div class="topbar-right">
+          <button class="bell" type="button" data-search aria-label="Search" title="Search (press /)">${icon("search", 21)}</button>
           <button class="bell" type="button" data-bell aria-haspopup="true" aria-label="Notifications" title="Notifications">${icon("bell", 21)}<i class="bell-count" hidden></i></button>
           <button class="who" data-account-menu><b>${esc(name)}</b><small>${KIND_LABEL[profile.kind]}</small></button>
           ${avatarBtn("top-avatar")}
@@ -544,7 +577,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
       </header>
       <main class="content" id="content"></main>
     </div>
-    <nav class="bottom-nav">${navLinks}</nav>`;
+    <nav class="bottom-nav"><i class="nav-pill" aria-hidden="true"></i>${navLinks}</nav>`;
 
   // Move the page's own markup into the content area.
   const page = $("#page");
@@ -554,7 +587,88 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
   $$("[data-account-menu]", shell).forEach((b) =>
     b.addEventListener("click", (e) => { e.stopPropagation(); openAccountMenu(b, profile); }));
   initBell(shell.querySelector("[data-bell]"), profile);
+  initSearch(profile);
+  setActiveNav(active);
+  initOffline();
   return shell;
+}
+
+// Move the coloured pill of the phone menu to the open page. It starts
+// where it was on the last page, so changing pages feels like one move.
+export function setActiveNav(key) {
+  $$("[data-nav]").forEach((a) => {
+    const on = a.dataset.nav === key;
+    a.classList.toggle("active", on);
+    on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  const pill = $(".nav-pill"), on = $(".bottom-nav .active");
+  if (!pill || !on) { pill?.style.setProperty("opacity", "0"); return; }
+  const place = (el) => { pill.style.transform = `translateX(${el.offsetLeft}px)`; pill.style.width = `${el.offsetWidth}px`; };
+  let last = null;
+  try { last = sessionStorage.getItem("kcms-nav"); sessionStorage.setItem("kcms-nav", key); } catch { /* ignore */ }
+  const from = last && $(`.bottom-nav [data-nav="${CSS.escape(last)}"]`);
+  if (from && !pill.dataset.ready) { pill.style.transition = "none"; place(from); void pill.offsetWidth; pill.style.transition = ""; }
+  pill.style.opacity = "1";
+  place(on);
+  if (!pill.dataset.ready) {
+    pill.dataset.ready = "1";
+    addEventListener("resize", () => { const now = $(".bottom-nav .active"); if (now) place(now); });
+    document.fonts?.ready.then(() => { const now = $(".bottom-nav .active"); if (now) place(now); });
+  }
+}
+
+// Search: the glass button, "/" on a keyboard, or any [data-search] button.
+function initSearch(profile) {
+  const open = async () => (await import("./search.js")).openSearch(profile);
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-search]")) open().catch((err) => showError(err, "Could not open search.")); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.target.closest("input, textarea, select, [contenteditable]") || $("dialog[open]")) return;
+    e.preventDefault(); open();
+  });
+}
+
+// A small line at the top while there is no internet.
+function initOffline() {
+  const bar = document.createElement("div");
+  bar.className = "offline-bar"; bar.setAttribute("role", "status");
+  const draw = () => {
+    if (!navigator.onLine) { bar.textContent = "No internet. You're seeing saved pages."; bar.classList.add("show"); bar.classList.remove("back"); }
+    else if (bar.classList.contains("show")) { bar.textContent = "Back online"; bar.classList.add("back"); setTimeout(() => bar.classList.remove("show"), 1600); }
+  };
+  document.body.appendChild(bar);
+  addEventListener("online", draw); addEventListener("offline", draw); draw();
+}
+
+// Change your own password: the current one is checked first.
+export function passwordDialog(profile) {
+  const form = openDialog({
+    title: "Change password", submitLabel: "Change password",
+    body: `
+      <div class="field"><label for="pw-old">Current password</label><input id="pw-old" name="old" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="new1" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="hint">At least 8 characters. Don't use your name or your username.</p></div>
+      <div class="field"><label for="pw-new2">New password again</label><input id="pw-new2" name="new2" type="password" autocomplete="new-password" required></div>`,
+  });
+  form.addEventListener("input", () => form.showError(""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const old = form.old.value, pw = form.new1.value;
+    if (!old) return form.showError("Type your current password.");
+    if (pw.length < 8) return form.showError("The new password needs at least 8 characters.");
+    if (pw.toLowerCase().includes(profile.username.toLowerCase())) return form.showError("Don't put your username in the password.");
+    if (pw !== form.new2.value) return form.showError("The two new passwords are not the same.");
+    if (pw === old) return form.showError("Choose a password that is different from the current one.");
+    await busy(e.submitter, async () => {
+      const temp = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "kcms-check" } });
+      const { error: wrong } = await temp.auth.signInWithPassword({ email: usernameToEmail(profile.username), password: old });
+      if (wrong) return form.showError(/fetch|network/i.test(wrong.message) ? "No connection. Check your internet and try again." : "The current password is not right.");
+      temp.auth.signOut({ scope: "local" }).catch(() => {});
+      const { error: err } = await sb.auth.updateUser({ password: pw });
+      if (err) return form.showError(/weak|short/i.test(err.message) ? "That password is too easy to guess. Try a longer one." : "Could not change the password. Please try again.");
+      form.close();
+      toast("Password changed");
+    });
+  });
 }
 
 // Small menu under the avatar: switch account, install, log out.
@@ -569,6 +683,9 @@ function openAccountMenu(anchor, profile) {
       <span class="avatar">${esc(initials(displayName(profile)))}</span>
       <div><b>${esc(displayName(profile))}</b><small>${esc(profile.username)} · ${KIND_LABEL[profile.kind]}</small></div>
     </div>
+    ${profile.kind === "student" ? `<button role="menuitem" data-am="me">${icon("chart", 18)}<span>My progress</span></button>` : ""}
+    <button role="menuitem" data-am="help">${icon("help", 18)}<span>Help & questions</span></button>
+    <button role="menuitem" data-am="password">${icon("key", 18)}<span>Change password</span></button>
     ${isInstalled() ? "" : `<button role="menuitem" data-am="install">${icon("install", 18)}<span>Install app</span></button>`}
     <button role="menuitem" data-am="switch">${icon("switch", 18)}
       <span>Switch account${otherAccounts ? ` <small class="muted">(${otherAccounts} more)</small>` : ""}</span></button>
@@ -591,6 +708,9 @@ function openAccountMenu(anchor, profile) {
 
   menu.addEventListener("click", (e) => {
     const action = e.target.closest("[data-am]")?.dataset.am;
+    if (action === "me") location.href = "me.html";
+    if (action === "help") location.href = "help.html";
+    if (action === "password") { close(); passwordDialog(profile); }
     if (action === "switch") location.href = "index.html?switch=1";
     if (action === "install") { close(); installApp(); }
     if (action === "logout") logout();
@@ -634,7 +754,12 @@ export function openDialog({ title, body, submitLabel = "Save", danger = false }
     </form>`;
   document.body.appendChild(dlg);
   dlg.addEventListener("close", () => dlg.remove());
-  $$("[data-close]", dlg).forEach((b) => b.addEventListener("click", () => dlg.close()));
+  const shut = () => {
+    if (!dlg.open || dlg.classList.contains("closing")) return;
+    dlg.classList.add("closing");
+    setTimeout(() => dlg.close(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 150);
+  };
+  $$("[data-close]", dlg).forEach((b) => b.addEventListener("click", shut));
   dlg.showModal();
   const form = $("form", dlg);
   form.showError = (msg) => {

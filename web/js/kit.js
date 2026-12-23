@@ -2,6 +2,7 @@
 // forms in a dialog (with one optional photo), points tables, dates.
 import { sb, $, esc, icon, toast, busy, showError, openDialog, emptyHTML, randomId } from "./core.js";
 import { preparePhoto, upload, remove, publicUrl, formatBytes } from "./media.js";
+import { PHOTOS, photoHTML } from "./photos.js";
 
 export const nl = (t) => esc(t).replace(/\n/g, "<br>");
 export const isStudent = (p) => p.kind === "student";
@@ -29,6 +30,8 @@ export const dayLabel = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 export const shortDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
 export const todayISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 export const addDays = (iso, n) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 864e5).toISOString().slice(0, 10);
+
+export const mondayOfDay = (d) => addDays(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 export function timeLeft(iso) {
   const ms = new Date(iso) - Date.now();
@@ -62,10 +65,15 @@ export function pointsHTML(rows, { title = "Top solvers", note = "", empty = "No
   </section>`;
 }
 
+// Choose one of our photos (a grid of small pictures).
+export const pickHTML = (name, options, value) => `<div class="ph-pick">${options.map((k) => `
+  <label title="${esc(PHOTOS[k]?.alt ?? "No photo")}"><input type="radio" name="${name}" value="${k ? `photo:${k}` : ""}" ${(k ? `photo:${k}` : "") === (value ?? "") ? "checked" : ""}>
+    <span>${k ? photoHTML(`photo:${k}`, { sizes: "110px", max: 360 }) : "None"}</span></label>`).join("")}</div>`;
+
 // ------------------------------------------------------------------
 // A form in a dialog.
 // fields: [{ name, label, type, value, options, max, min, required, hint, placeholder, rows }]
-//   type: text | textarea | number | select | datetime | date | check | photo | html
+//   type: text | textarea | number | select | datetime | date | check | photo | pick | html
 // onSubmit(values, form) saves; throw an Error (or a database error) to show it.
 // ------------------------------------------------------------------
 export function formDialog({ title, intro = "", fields, submitLabel = "Save", onSubmit, onReady, profile = null, club = null, photoPrefix = "post" }) {
@@ -85,6 +93,7 @@ export function formDialog({ title, intro = "", fields, submitLabel = "Save", on
   const row = (f) => {
     if (f.type === "html") return f.html;
     if (f.type === "check") return `<label class="feature-toggle k-check"><input type="checkbox" name="${f.name}" ${f.value ? "checked" : ""}><span><b>${f.label}</b>${f.hint ? `<small>${f.hint}</small>` : ""}</span></label>`;
+    if (f.type === "pick") return `<div class="field"><label>${f.label}</label>${pickHTML(f.name, f.options, f.value)}${f.hint ? `<p class="hint">${f.hint}</p>` : ""}</div>`;
     if (f.type === "photo") return `<div class="field k-photo">
       <label for="${id(f)}">${f.label}</label>
       <div class="cover-pick"><div class="preview" data-preview>${f.value ? `<img src="${esc(publicUrl(f.value))}" alt="">` : ""}</div>
@@ -116,6 +125,7 @@ export function formDialog({ title, intro = "", fields, submitLabel = "Save", on
     for (const f of fields) {
       if (f.type === "html" || f.type === "photo") continue;
       const el = form.elements[f.name];
+      if (f.type === "pick") { values[f.name] = el?.value ?? ""; continue; }
       let v = f.type === "check" ? el.checked : el.value.trim();
       if (f.type === "number") {
         v = v === "" ? null : Math.round(Number(v));
@@ -149,7 +159,7 @@ export function formDialog({ title, intro = "", fields, submitLabel = "Save", on
 }
 
 // Students upload into their own folder of the club; admins into the club's.
-async function uploadPair(p, club, profile, prefix) {
+export async function uploadPair(p, club, profile, prefix) {
   const folder = `club/${club.id}/${isStudent(profile) ? `u-${profile.id}` : "admin"}/${prefix}-${randomId()}`;
   const ext = p.full.type === "image/webp" ? "webp" : "jpg";
   let full = null;

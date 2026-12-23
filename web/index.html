@@ -17,6 +17,10 @@
 </head>
 <body data-account="login" data-page="login">
   <main class="auth">
+    <aside class="auth-side" aria-hidden="true">
+      <p class="auth-line">Nine clubs.<br>One school.<br>Find your place.</p>
+      <div class="auth-photos" id="auth-photos"></div>
+    </aside>
     <div class="auth-card">
       <header class="auth-hero">
         <h1 class="sr-only">KCMS · Kallamino Special High School Club Management System</h1>
@@ -45,7 +49,8 @@
           </div>
           <div class="field">
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <span class="pw-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="icon-btn" id="show-pw" aria-label="Show the password" aria-pressed="false"></button></span>
           </div>
           <div id="login-error" class="form-error hidden" role="alert"></div>
           <div class="form-actions">

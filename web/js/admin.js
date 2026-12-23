@@ -4,6 +4,11 @@ import {
   USERNAME_RE, SCHOOL_NAME, FEATURES, featureLabel,
 } from "./core.js";
 import { formatBytes } from "./media.js";
+import { num, countUp, liveChip, ringHTML } from "./live.js";
+import { barsHTML } from "./charts.js";
+import { photoHTML } from "./photos.js";
+import { formDialog, must, act, plural } from "./kit.js";
+import { FAQ_TOPICS } from "./help.js";
 
 const profile = await requireUser(["school_admin"]);
 const hashSection = location.hash.slice(1);
@@ -24,6 +29,7 @@ let counts = new Map();
 let storageUse = new Map();
 let people = [];
 let news = [];
+let faqs = [];
 let peopleKind = "student";
 
 await loadAll();
@@ -33,8 +39,9 @@ if (hashSection) $(`#${hashSection}`)?.scrollIntoView();
 // Loading
 // ------------------------------------------------------------------
 async function loadAll() {
-  await Promise.all([loadClubs(), loadPeople(), loadNews()]);
+  await Promise.all([loadClubs(), loadPeople(), loadNews(), loadFaq()]);
   renderStats();
+  await loadPulse();
 }
 
 async function loadClubs() {
@@ -77,11 +84,57 @@ function renderStats() {
   counts.forEach((c) => { members += c.members; pending += c.pending; });
   const students = people.filter((p) => p.kind === "student").length;
   $("#stats").innerHTML = `
-    <div class="stat panel coral"><span class="label">Clubs</span><b>${clubs.filter((c) => c.is_active).length}</b></div>
-    <div class="stat panel sky"><span class="label">Students</span><b>${students}</b></div>
-    <div class="stat panel yellow"><span class="label">Club members</span><b>${members}</b></div>
-    <div class="stat panel violet"><span class="label">Waiting to join</span><b>${pending}</b></div>`;
+    <div class="stat panel coral"><span class="label">Clubs</span>${num(clubs.filter((c) => c.is_active).length)}</div>
+    <div class="stat panel sky"><span class="label">Students</span>${num(students)}</div>
+    <div class="stat panel yellow"><span class="label">Club members</span>${num(members)}</div>
+    <div class="stat panel violet"><span class="label">Waiting to join</span>${num(pending)}</div>`;
+  countUp($("#stats"));
 }
+
+// Numbers only: the school admin never sees which student did what.
+async function loadPulse() {
+  const { data: p } = await sb.rpc("school_pulse");
+  if (!p) return;
+  const students = people.filter((x) => x.kind === "student" && !x.is_disabled).length;
+  const box = (n, one, many) => `<div><span>${n === 1 ? one : many}</span>${num(n)}</div>`;
+  const diff = p.joined_week - p.joined_before;
+  $("#pulse").innerHTML = `
+    <section class="panel live-panel">
+      <div class="panel-head"><h2>Right now</h2>${liveChip("Live")}</div>
+      <div class="live-boxes">${box(p.live_matches, "match being played", "matches being played")}${box(p.open_elections, "vote open", "votes open")}${box(p.events_week, "event in 7 days", "events in 7 days")}${box(p.posts_waiting, "post waiting for a club admin", "posts waiting for club admins")}</div>
+      <div class="in-club">${ringHTML(p.in_a_club, students, { size: 84, label: `${p.in_a_club} of ${students} students are in a club` })}<div><h3>In a club</h3><p class="muted small">${p.in_a_club} of ${plural(students, "student")}. ${p.joined_week} joined this week${p.joined_before || p.joined_week ? `, ${diff === 0 ? "the same as" : `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than`} last week` : ""}.</p></div></div>
+    </section>
+    <section class="panel"><div class="panel-head"><h2>Activity in all clubs</h2></div>
+      <p class="muted small" style="margin:-.5rem 0 .8rem">Posts, answers, sign-ups and reports in the last 14 days. Only numbers, never names.</p>${barsHTML(p.activity)}</section>`;
+  countUp($("#pulse"));
+}
+
+// ---- Help page questions ----
+async function loadFaq() {
+  const { data, error } = await sb.from("faq_items").select("*").order("topic").order("position").order("id");
+  if (error) return;
+  faqs = data ?? [];
+  $("#faq-list").innerHTML = faqs.length ? FAQ_TOPICS.map(([k, label]) => {
+    const list = faqs.filter((f) => f.topic === k);
+    return list.length ? `<details class="k-old"><summary>${esc(label)} (${list.length})</summary>${list.map((f) => `<div class="row-item" data-faq="${f.id}"><div class="who-col"><strong style="white-space:normal">${esc(f.question)}</strong></div><div class="actions"><button class="icon-btn" data-faq-edit aria-label="Edit">${icon("edit", 17)}</button><button class="icon-btn danger" data-faq-del aria-label="Delete">${icon("trash", 17)}</button></div></div>`).join("")}</details>` : "";
+  }).join("") : emptyHTML("No questions yet.");
+}
+function faqForm(f) {
+  formDialog({ title: f ? "Edit question" : "Add a question", submitLabel: "Save", fields: [
+    { name: "topic", label: "Part of the page", type: "select", options: FAQ_TOPICS, value: f?.topic ?? "start" },
+    { name: "question", label: "Question", max: 160, required: true, minLength: 5, value: f?.question },
+    { name: "answer", label: "Answer", type: "textarea", rows: 5, max: 1500, required: true, minLength: 5, value: f?.answer },
+    { name: "position", label: "Order", type: "number", min: 0, max: 999, value: f?.position ?? faqs.length + 1 },
+  ], onSubmit: async (v) => { await must(f ? sb.from("faq_items").update(v).eq("id", f.id) : sb.from("faq_items").insert(v)); toast("Saved"); await loadFaq(); } });
+}
+$("#add-faq").addEventListener("click", () => faqForm(null));
+$("#faq-list").addEventListener("click", (e) => {
+  const row = e.target.closest("[data-faq]"); if (!row) return;
+  const f = faqs.find((x) => x.id === Number(row.dataset.faq));
+  if (e.target.closest("[data-faq-edit]")) return faqForm(f);
+  const del = e.target.closest("[data-faq-del]");
+  if (del && confirm(`Delete “${f.question}”?`)) act(del, async () => { await must(sb.from("faq_items").delete().eq("id", f.id)); await loadFaq(); }, "Deleted");
+});
 
 function clubAdminsOf(clubId) {
   return people.filter((p) => p.kind === "club_admin" && p.club_id === clubId);
@@ -94,7 +147,7 @@ function renderClubs() {
         const admins = clubAdminsOf(c.id);
         return `
           <div class="row-item" data-club="${c.id}" style="${clubStyle(c)}">
-            <span class="swatch-dot"></span>
+            <span class="swatch-dot">${photoHTML(c.cover, { sizes: "52px", max: 360, alt: "" })}</span>
             <div class="who-col">
               <strong>${esc(c.name)}</strong>
               <span class="club-desc">${esc(c.tagline || c.description || "No welcome text yet")}</span>

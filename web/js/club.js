@@ -10,6 +10,10 @@ import {
   driveCardHTML, itemRowHTML, orgCardHTML, needState, quizCardHTML, leaderboardHTML,
 } from "./charity.js";
 import { publicUrl } from "./media.js";
+import { photoHTML, photoUrl, TAB_PHOTO } from "./photos.js";
+import { growFrom, share, slideIn, calm } from "./live.js";
+import { loadCalendar, timeOf } from "./calendar.js";
+import { todayISO, addDays, shortDay, headHTML } from "./kit.js";
 
 const profile = await requireUser();
 const slug = new URLSearchParams(location.search).get("c") ?? "";
@@ -30,6 +34,7 @@ $("#back-link").innerHTML = `${icon("back", 16)} ${isStudent ? "All clubs" : "Ba
 
 // Newer features: tab, label, the file it lives in and its function.
 const MORE_TABS = [
+  ["events", "Events", "events", "showEvents"],
   ["projects", "Projects", "science", "showProjects"], ["challenges", "Challenges", "science", "showChallenges"], ["lab", "The lab", "science", "showLab"],
   ["opportunities", "Classes & competitions", "girls", "showOpportunities"],
   ["words", "Word of the day", "english", "showWords"], ["story", "Chain story", "english", "showStory"], ["guessing", "Guessing game", "english", "showGuessing"],
@@ -38,9 +43,17 @@ const MORE_TABS = [
   ["elections", "Elections", "civics", "showElections"], ["debates", "Debates", "civics", "showDebates"],
   ["ideas", "Ideas & polls", "boards", "showIdeas"], ["ethics", "Ethical experiences", "boards", "showEthics"], ["rights", "Quotes & rights", "civics", "showRights"],
 ];
-const MODULES = { science: () => import("./science.js"), civics: () => import("./civics.js"), boards: () => import("./boards.js"), english: () => import("./english.js"), girls: () => import("./girls.js") };
+// Parts drawn in this file get their heading here; the others bring their own.
+const BANNERS = {
+  tips: ["Tips", "Something small and healthy, every week."],
+  showcase: ["Showcase", "Drawings, photos, writing and videos by our students."], contests: ["Contests", "One vote each. You can change it until voting ends."],
+  collection: ["Collection", "Every winner, kept forever."], donations: ["Donations", "Promise what you can give. Only the charity admin sees who gave what."],
+  quiz: ["Guess the place", "How well do you know your country? One guess for each photo."], announcements: ["Announcements", "Messages from the club to its members."],
+};
+const MODULES = { science: () => import("./science.js"), civics: () => import("./civics.js"), boards: () => import("./boards.js"), english: () => import("./english.js"), girls: () => import("./girls.js"), events: () => import("./events.js") };
 
 // Page state
+let heroNext = "";            // the club's next date, shown in the big card
 let status = null;             // my membership: null | pending | approved
 let posts = [];                // showcase posts (with media)
 let likeCounts = new Map();
@@ -108,10 +121,14 @@ async function renderHero() {
     statusChip = `<span class="chip dark">${icon("eye", 14)} Preview · school admin</span>`;
   }
 
-  const hero = $("#club-hero");
+  const hero = $("#club-hero"), again = hero.dataset.drawn;
   hero.setAttribute("style", clubStyle(club));
   hero.classList.toggle("is-member", status === "approved");
+  hero.classList.toggle("has-photo", !!club.cover);
+  if (isStudent) actions += `<button class="btn ghost" data-action="share">${icon("share", 17)} Share</button>`;
   hero.innerHTML = `
+    ${club.cover ? `<div class="hero-photo" ${again ? "" : "data-first"}>${photoHTML(club.cover, { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}
+    <div class="hero-in">
     <div class="meta">
       <span class="chip light">${members} ${members === 1 ? "member" : "members"}</span>
       ${club.meeting_time ? `<span class="chip light">${icon("clock", 14)} ${esc(club.meeting_time)}</span>` : ""}
@@ -120,14 +137,31 @@ async function renderHero() {
     <h1>${esc(club.name)}</h1>
     ${club.tagline ? `<p class="tagline">${esc(club.tagline)}</p>` : ""}
     <p class="about">${esc(club.description) || '<span class="muted">The club admin hasn\'t written a welcome message yet.</span>'}</p>
-    ${actions ? `<div class="form-actions">${actions}</div>` : ""}`;
-  hero.querySelector(".btn.ghost")?.style.setProperty("color", inkFor(club.color));
+    ${actions ? `<div class="form-actions">${actions}</div>` : ""}
+    <div id="hero-next">${heroNext}</div></div>`;
+  hero.querySelectorAll(".btn.ghost").forEach((b) => b.style.setProperty("color", inkFor(club.color)));
+  if (!again) { hero.dataset.drawn = "1"; growFrom(hero, club.slug); nextUp(); }
 }
+
+// The next thing with a date from this club.
+async function nextUp() {
+  try {
+    const today = todayISO();
+    const n = (await loadCalendar(today, addDays(today, 30))).find((r) => r.club_id === club.id && new Date(r.at) > Date.now() && r.kind !== "closes");
+    if (!n) return;
+    const when = n.day === today ? "Today" : n.day === addDays(today, 1) ? "Tomorrow" : shortDay(n.day);
+    heroNext = `<a class="next-up" href="#${n.tab}">${icon("calendar", 17)}<span><b>${esc(n.title)}</b> ${when}${n.all_day ? "" : `, ${timeOf(n.at)}`}</span>${icon("next", 16)}</a>`;
+    const box = $("#hero-next"); if (box) box.innerHTML = heroNext;
+  } catch { /* the club page works without it */ }
+}
+// A light parallax on the big photo.
+if (!calm()) addEventListener("scroll", () => { const ph = $(".hero-photo .ph"); if (ph && scrollY < 700) ph.style.translate = `0 ${Math.round(scrollY * 0.14)}px`; }, { passive: true });
 
 $("#club-hero").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action]");
   if (!btn || !club) return;
   const action = btn.dataset.action;
+  if (action === "share") return share({ title: club.name, text: club.tagline || `${club.name} at Kallamino`, url: `club.html?c=${encodeURIComponent(club.slug)}` });
   if (action === "join") {
     await busy(btn, async () => {
       const { error: err } = await sb.from("memberships").insert({ club_id: club.id, user_id: profile.id });
@@ -143,7 +177,7 @@ $("#club-hero").addEventListener("click", async (e) => {
       if (err) return showError(err);
       toast(action === "leave" ? "You left the club." : "Request cancelled.");
       await renderHero();
-      if (currentTab === "announcements" || MORE_TABS.some(([k]) => k === currentTab)) showTab(currentTab);
+      if (currentTab === "announcements" || currentTab === "sports" || MORE_TABS.some(([k]) => k === currentTab)) showTab(currentTab);
     });
   }
 });
@@ -167,6 +201,7 @@ function tabList() {
   if (hasFeature(club, "rolemodels")) tabs.push({ key: "rolemodels", label: "Role models", icon: "star" });
   if (hasFeature(club, "scholarships")) tabs.push({ key: "scholarships", label: "Scholarships", icon: "cap" });
   if (hasFeature(club, "support")) tabs.push({ key: "support", label: "Safety & support", icon: "shield" });
+  if (hasFeature(club, "sports")) tabs.push({ key: "sports", label: "Sports" });
   if (hasFeature(club, "football")) {
     tabs.push({ key: "matches", label: "Matches", icon: "ball" }, { key: "tables", label: "Tables", icon: "table" },
       { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" }, { key: "predict", label: "Predict", icon: "star" });
@@ -175,6 +210,9 @@ function tabList() {
   for (const [key, label] of MORE_TABS) if (hasFeature(club, key)) tabs.push({ key, label });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
   if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
+  // Events sit right after the first thing the club does.
+  const ev = tabs.findIndex((t) => t.key === "events");
+  if (ev >= 0 && ev !== 1 && tabs.length > 1) tabs.splice(1, 0, ...tabs.splice(ev, 1));
   tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
   return tabs;
 }
@@ -198,51 +236,59 @@ function setupTabs() {
 }
 
 async function showTab(key) {
+  const keys = $$("#club-tabs [data-tab]").map((b) => b.dataset.tab), dir = currentTab && currentTab !== key ? Math.sign(keys.indexOf(key) - keys.indexOf(currentTab)) : 0;
   currentTab = key;
   if (key !== "trace" && traceView) { traceView.destroy(); traceView = null; }
   $$("#club-tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === key));
   const bar = $("#club-tabs"), on = $("#club-tabs .active");
+  $$("#club-tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b === on));
   if (on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
   history.replaceState(null, "", `${location.pathname}${location.search}#${key}`);
   const body = $("#club-body");
   body.onchange = null;
+  // A real photo behind the heading of this part (see photos.js).
+  const ph = TAB_PHOTO[key];
+  body.classList.toggle("tab-photo", !!ph);
+  body.style.setProperty("--tab-photo", ph ? `url("${photoUrl(ph, innerWidth < 640 ? 800 : 1200)}")` : "none");
+  const banner = BANNERS[key];
+  $("#tab-banner").className = banner ? "tab-photo" : "";
+  $("#tab-banner").style.setProperty("--tab-photo", body.style.getPropertyValue("--tab-photo"));
+  $("#tab-banner").innerHTML = banner ? headHTML(...banner) : "";
+  if (dir) { slideIn(body, dir); if (banner) slideIn($("#tab-banner"), dir); }
+  body.onclick = null;
+  // Parts from other files draw into their own box, so a slow one can't
+  // draw over the part you opened next.
+  const own = () => { const box = document.createElement("div"); body.replaceChildren(box); return box; };
   if (key === "showcase") return showShowcase(body);
   if (key === "contests") return showContests(body);
   if (key === "collection") return showCollection(body);
   if (key === "news" || key === "heritage") return showPaper(body, key);
   if (key === "donations") return showDonations(body);
   if (key === "quiz") return showQuiz(body);
-  if (key === "trace") return showTrace(body);
+  if (key === "trace") return showTrace(own());
   if (["fixit", "clean", "campaigns", "ask", "tips"].includes(key)) {
-    body.onclick = null;
     const h = await import("./health.js");
     if (currentTab !== key) return;
     const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
-    return fn(body, { club, profile });
+    return fn(own(), { club, profile });
   }
   if (["matches", "tables", "teams", "stats", "predict", "requests"].includes(key)) {
-    body.onclick = null; body.onchange = null;
     const sp = await import("./sport.js");
     if (currentTab !== key) return;
     const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, predict: sp.showPredict, requests: sp.showRequests }[key];
-    return fn(body, { club, profile });
+    return fn(own(), { club, profile });
   }
   if (["rolemodels", "scholarships", "support"].includes(key)) {
-    body.onclick = null;
     const g = await import("./girls.js");
     if (currentTab !== key) return;
     const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships, support: g.showSupport }[key];
-    return fn(body, { club, profile, isMember: status === "approved" });
+    return fn(own(), { club, profile, isMember: status === "approved" });
   }
-  const extra = MORE_TABS.find(([k]) => k === key);
+  const extra = key === "sports" ? ["sports", "Sports", "events", "showSports"] : MORE_TABS.find(([k]) => k === key);
   if (extra) {
-    body.onclick = null;
     const mod = await MODULES[extra[2]]();
     if (currentTab !== key) return;
-    // Each page draws into its own box, so a slow page can't draw over the next tab.
-    const box = document.createElement("div");
-    body.replaceChildren(box);
-    return mod[extra[3]](box, { club, profile, isMember: status === "approved" });
+    return mod[extra[3]](own(), { club, profile, isMember: status === "approved" });
   }
   return showNews(body);
 }
@@ -682,5 +728,7 @@ async function showTrace(body) {
   traceView?.destroy();
   const { mountTrace } = await import("./trace.js");
   const isAdmin = profile.kind === "club_admin" && profile.club_id === club.id && canRun(profile, club, "trace");
-  traceView = await mountTrace(body, { club, profile, isAdmin });
+  const view = await mountTrace(body, { club, profile, isAdmin });
+  if (currentTab !== "trace") return view.destroy();      // moved on while the map was loading
+  traceView = view;
 }

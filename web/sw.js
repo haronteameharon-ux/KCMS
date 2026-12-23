@@ -8,13 +8,13 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v15";
+const VERSION = "kcms-v16";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;
 
 const SHELL = [
-  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html", "campus.html",
+  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html", "campus.html", "me.html", "help.html",
   "css/style.css",
   "js/config.js", "js/core.js", "js/login.js", "js/home.js", "js/club.js",
   "js/club-admin.js", "js/club-admin-features.js", "js/admin.js", "js/media.js", "js/showcase.js",
@@ -22,6 +22,7 @@ const SHELL = [
   "js/campus-places.js", "js/campus-model.js", "js/campus-view.js", "js/trace.js", "js/campus-page.js", "js/club-admin-trace.js",
   "js/health.js", "js/club-admin-health.js", "js/girls.js", "js/club-admin-girls.js", "js/sport.js", "js/club-admin-sport.js", "js/tournament.js",
   "js/kit.js", "js/boards.js", "js/science.js", "js/civics.js", "js/english.js", "js/club-admin-boards.js", "js/club-admin-more.js",
+  "js/photos.js", "js/live.js", "js/search.js", "js/calendar.js", "js/charts.js", "js/events.js", "js/club-admin-live.js", "js/me.js", "js/help.js", "js/help-page.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.png", "img/kcms-logo.svg", "img/kcms-mark.svg",
 ];
 
@@ -46,7 +47,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  if (url.pathname.includes("/storage/v1/object/public/")) {
+  if (url.pathname.includes("/storage/v1/object/public/") || url.hostname === "images.unsplash.com") {
     event.respondWith(cacheFirst(req, MEDIA, MAX_PHOTOS_CACHED));
   } else if (["fonts.gstatic.com", "fonts.googleapis.com", "cdn.jsdelivr.net"].includes(url.hostname)) {
     event.respondWith(cacheFirst(req, STATIC));
@@ -60,10 +61,13 @@ async function cacheFirst(req, cacheName, maxEntries) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const res = await fetch(req);
+  // Ask in "cors" mode first: the phone then counts the real size of the
+  // file, not a much bigger guess, so far more photos fit.
+  let res = null;
+  if (req.mode === "no-cors") res = await fetch(req.url, { mode: "cors", credentials: "omit" }).catch(() => null);
+  res ??= await fetch(req);
   if (res.ok || res.type === "opaque") {
-    await cache.put(req, res.clone());
-    if (maxEntries) trim(cache, maxEntries);
+    try { await cache.put(req, res.clone()); if (maxEntries) trim(cache, maxEntries); } catch { /* the phone is full: still show it */ }
   }
   return res;
 }
