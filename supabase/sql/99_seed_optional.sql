@@ -1,6 +1,6 @@
 -- =====================================================================
 -- OPTIONAL starting data: the 9 clubs from the school's club template.
--- Run LAST (after 01, 02 and 03) if you want them. Everything here can be changed
+-- Run LAST (after all the numbered files) if you want them. Everything here can be changed
 -- or removed later from the admin page, so nothing is fixed in the code.
 -- =====================================================================
 
@@ -45,3 +45,6 @@ insert into public.clubs (slug, name, tagline, description, color, sort_order) v
 -- Switch on Showcase, Contests and Kallamino News for the Mini Media & Art Club.
 -- (The school admin can change this any time on the admin page.)
 update public.clubs set features = array['showcase', 'contests', 'news'] where slug = 'mini-media-art';
+
+-- Charity & ዓድኻ ፍለጥ: donations, heritage stories and the quiz.
+update public.clubs set features = array['donations', 'heritage', 'quiz'] where slug = 'charity-adikha-flet';

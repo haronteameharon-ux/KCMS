@@ -11,6 +11,9 @@ export const FEATURES = [
   { key: "showcase", label: "Showcase", hint: "Photos, writing and Telegram video links posted by the club admin" },
   { key: "contests", label: "Contests & Collection", hint: "Votes like “Artwork of the Month”; winners are kept forever" },
   { key: "news", label: "Kallamino News", hint: "Newspaper-style articles the whole school can read" },
+  { key: "donations", label: "Donations", hint: "Donation drives, an item board and the organizations the club helps. Donor names stay private" },
+  { key: "heritage", label: "Know your country", hint: "Stories about local history and culture (ዓድኻ ፍለጥ)" },
+  { key: "quiz", label: "Guess the place", hint: "A photo and 4 choices; answer revealed when it closes; monthly leaderboard" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
@@ -340,6 +343,10 @@ const ICON_PATHS = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   install: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/>',
+  gift: '<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v3.5h-19zM12 9v11.5M12 9c-1.5-3.5-6-4.5-6-1.5S10 9 12 9zm0 0c1.5-3.5 6-4.5 6-1.5S14 9 12 9z"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.8v.2"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
 };

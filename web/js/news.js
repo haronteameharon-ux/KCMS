@@ -2,7 +2,14 @@
 import { esc, emptyHTML } from "./core.js";
 import { publicUrl } from "./media.js";
 
-export const NEWS_NAME = "Kallamino News";
+// Article "channels": the same system powers Kallamino News and the
+// heritage stories. Add a channel here + in SQL to make another one.
+export const CHANNELS = {
+  news: { name: "Kallamino News", tagline: "" },
+  heritage: { name: "ዓድኻ ፍለጥ", tagline: "Know your country" },
+};
+export const NEWS_NAME = CHANNELS.news.name;
+export const channelName = (ch) => (CHANNELS[ch] ?? CHANNELS.news).name;
 export const SECTION_SUGGESTIONS = ["School", "Clubs", "Sport", "Events", "Arts", "Science", "Opinion", "Interviews"];
 
 export function newsDate(iso, { long = false } = {}) {
@@ -49,14 +56,16 @@ export function plainText(body) {
 // ------------------------------------------------------------------
 // Pieces
 // ------------------------------------------------------------------
-export function mastheadHTML({ clubName = "", small = false } = {}) {
+export function mastheadHTML({ clubName = "", small = false, channel = "news" } = {}) {
+  const ch = CHANNELS[channel] ?? CHANNELS.news;
   if (small) {
-    return `<div class="news-strip-head"><h2 class="paper-name">${NEWS_NAME}</h2></div>`;
+    return `<div class="news-strip-head"><h2 class="paper-name">${esc(ch.name)}</h2></div>`;
   }
   return `
     <header class="masthead">
-      <h2 class="paper-name">${NEWS_NAME}</h2>
+      <h2 class="paper-name">${esc(ch.name)}</h2>
       <div class="dateline">
+        ${ch.tagline ? `<span>${esc(ch.tagline)}</span>` : ""}
         <span>${newsDate(new Date().toISOString(), { long: true })}</span>
         ${clubName ? `<span>By the ${esc(clubName)}</span>` : ""}
       </div>

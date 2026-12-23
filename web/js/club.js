@@ -1,11 +1,15 @@
 import {
-  sb, $, $$, esc, requireUser, renderShell, showError, toast, busy, emptyHTML,
-  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, cacheGet, cacheSet,
+  sb, $, $$, esc, requireUser, renderShell, showError, toast, busy, emptyHTML, formatDate,
+  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, cacheGet, cacheSet, openDialog,
 } from "./core.js";
 import {
   postCardHTML, openViewer, contestHTML, awardCardHTML, likeButtonHTML,
 } from "./showcase.js";
 import { mastheadHTML, frontPageHTML, orderStories } from "./news.js";
+import {
+  driveCardHTML, itemRowHTML, orgCardHTML, needState, quizCardHTML, leaderboardHTML,
+} from "./charity.js";
+import { publicUrl } from "./media.js";
 
 const profile = await requireUser();
 const slug = new URLSearchParams(location.search).get("c") ?? "";
@@ -33,6 +37,15 @@ let awards = [];
 let currentTab = null;
 let contests = [];
 let myVotes = new Map();
+let articles = [];
+let paperSection = "All";
+let paperChannel = "news";
+let needs = [];
+let orgs = [];
+let totals = new Map();
+let myPledges = [];
+let quizzes = [];
+let myGuesses = new Map();
 const POST_SELECT = "*, media:showcase_media(id, position, full_path, thumb_path, width, height)";
 
 if (error) showError(error, "Could not load this club.");
@@ -128,6 +141,9 @@ function tabList() {
   const tabs = [];
   if (hasFeature(club, "showcase")) tabs.push({ key: "showcase", label: "Showcase", icon: "image" });
   if (hasFeature(club, "news")) tabs.push({ key: "news", label: "Kallamino News", icon: "news" });
+  if (hasFeature(club, "donations")) tabs.push({ key: "donations", label: "Donations", icon: "gift" });
+  if (hasFeature(club, "heritage")) tabs.push({ key: "heritage", label: "Know your country", icon: "news" });
+  if (hasFeature(club, "quiz")) tabs.push({ key: "quiz", label: "Guess the place", icon: "help" });
   if (hasFeature(club, "contests")) {
     tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
     tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
@@ -157,7 +173,9 @@ async function showTab(key) {
   if (key === "showcase") return showShowcase(body);
   if (key === "contests") return showContests(body);
   if (key === "collection") return showCollection(body);
-  if (key === "news") return showPaper(body);
+  if (key === "news" || key === "heritage") return showPaper(body, key);
+  if (key === "donations") return showDonations(body);
+  if (key === "quiz") return showQuiz(body);
   return showNews(body);
 }
 
@@ -317,16 +335,16 @@ async function showCollection(body) {
 // ------------------------------------------------------------------
 // Kallamino News (whole school reads it)
 // ------------------------------------------------------------------
-let articles = [];
-let paperSection = "All";
 
-async function showPaper(body) {
-  const cacheKey = `news:${club.id}`;
+async function showPaper(body, channel = "news") {
+  if (paperChannel !== channel) { paperSection = "All"; articles = []; }
+  paperChannel = channel;
+  const cacheKey = `${channel}:${club.id}`;
   const cached = cacheGet(cacheKey);
   if (cached) { articles = cached; drawPaper(body); }
-  else body.innerHTML = `<p class="loading">Loading the news…</p>`;
+  else body.innerHTML = `<p class="loading">Loading the stories…</p>`;
   const { data, error: err } = await sb.from("news_articles").select("*")
-    .eq("club_id", club.id).order("published_at", { ascending: false }).limit(40);
+    .eq("club_id", club.id).eq("channel", channel).order("published_at", { ascending: false }).limit(40);
   if (err) return showError(err, "Could not load the news.");
   articles = data ?? [];
   cacheSet(cacheKey, articles);
@@ -334,18 +352,195 @@ async function showPaper(body) {
 }
 
 function drawPaper(body) {
-  if (currentTab !== "news") return;
+  if (currentTab !== paperChannel) return;
   // Sections come from the stories themselves, nothing fixed in code.
   const sections = ["All", ...new Set(orderStories(articles).map((a) => a.section))];
   if (!sections.includes(paperSection)) paperSection = "All";
   const shown = paperSection === "All" ? articles : articles.filter((a) => a.section === paperSection);
   body.innerHTML = `
     <section class="paper">
-      ${mastheadHTML({ clubName: club.name })}
+      ${mastheadHTML({ clubName: club.name, channel: paperChannel })}
       ${sections.length > 2 ? `<nav class="section-nav" aria-label="Sections">${sections.map((s) =>
         `<button data-section="${esc(s)}" class="${s === paperSection ? "active" : ""}">${esc(s)}</button>`).join("")}</nav>` : ""}
       ${frontPageHTML(shown)}
     </section>`;
+}
+
+// ------------------------------------------------------------------
+// Donations: drives, item board, organizations (names stay private)
+// ------------------------------------------------------------------
+
+async function showDonations(body) {
+  body.innerHTML = `<p class="loading">Loading donations…</p>`;
+  const [nRes, oRes, tRes, mRes] = await Promise.all([
+    sb.from("charity_needs").select("*").eq("club_id", club.id).order("created_at", { ascending: false }),
+    sb.from("organizations").select("*").eq("club_id", club.id).order("name"),
+    sb.rpc("need_totals", { cid: club.id }),
+    isStudent ? sb.from("pledges").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
+  if (nRes.error) return showError(nRes.error, "Could not load donations.");
+  needs = nRes.data ?? [];
+  orgs = oRes.data ?? [];
+  totals = new Map((tRes.data ?? []).map((r) => [r.need_id, r]));
+  myPledges = (mRes.data ?? []).filter((p) => needs.some((n) => n.id === p.need_id));
+  drawDonations(body);
+}
+
+function drawDonations(body) {
+  if (currentTab !== "donations") return;
+  const orgById = new Map(orgs.map((o) => [o.id, o]));
+  const sortOpenFirst = (a, b) => (needState(b, totals.get(b.id)).open - needState(a, totals.get(a.id)).open);
+  const drives = needs.filter((n) => n.kind === "drive").sort(sortOpenFirst);
+  const items = needs.filter((n) => n.kind === "item").sort(sortOpenFirst);
+  const openNeedsOf = (oid) => needs.filter((n) => n.org_id === oid && needState(n, totals.get(n.id)).open).length;
+
+  const mine = myPledges.length ? `
+    <section class="panel">
+      <div class="panel-head" style="margin-bottom:.2rem"><h2>Your promises</h2></div>
+      <p class="muted small" style="margin:0 0 .4rem;display:flex;align-items:center;gap:.35rem">${icon("lock", 13)} Only you and the charity admin see these.</p>
+      <div class="list">${myPledges.map((p) => {
+        const n = needs.find((x) => x.id === p.need_id);
+        return `<div class="row-item">
+          <span class="avatar admin">${icon("gift", 16)}</span>
+          <div class="who-col"><strong>${p.amount} ${esc(n.unit)} for ${esc(n.title)}</strong>
+            <span>${p.status === "received" ? `Handed in ${formatDate(p.received_at)}. Thank you!` : `Promised ${formatDate(p.created_at)}. Bring it to the charity admin.`}</span></div>
+          <div class="actions">${p.status === "received" ? `<span class="chip ok">${icon("check", 13)} Received</span>`
+            : `<button class="btn small ghost" data-cancel-pledge="${p.id}">Cancel</button>`}</div>
+        </div>`; }).join("")}</div>
+    </section>` : "";
+
+  body.innerHTML = `
+    <div class="stack">
+      ${mine}
+      <section>
+        <div class="section-title"><h2>Donation drives</h2></div>
+        ${drives.length ? `<div class="drive-grid">${drives.map((n) => driveCardHTML(n, totals.get(n.id), { org: orgById.get(n.org_id), canGive: isStudent })).join("")}</div>`
+          : `<div class="panel">${emptyHTML("No donation drives right now.")}</div>`}
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Item board</h2><span class="legend-key"><i class="rec"></i>Received <i class="pled"></i>Promised</span></div>
+        ${items.length ? `<div class="board">${items.map((n) => itemRowHTML(n, totals.get(n.id), { canGive: isStudent })).join("")}</div>`
+          : emptyHTML("Nothing on the board yet.")}
+      </section>
+      ${orgs.length ? `<section>
+        <div class="section-title"><h2>Who we help</h2></div>
+        <div class="org-grid">${orgs.map((o) => orgCardHTML(o, openNeedsOf(o.id))).join("")}</div>
+      </section>` : ""}
+    </div>`;
+}
+
+function pledgeDialog(needId) {
+  const n = needs.find((x) => x.id === needId);
+  if (!n) return;
+  const s = needState(n, totals.get(n.id));
+  const left = Math.max(1, n.goal - s.received - s.pledged);
+  const quick = /birr|br|money/i.test(n.unit) ? [10, 50, 100, 200] : [1, 2, 5, 10];
+  const form = openDialog({
+    title: "I'll give",
+    submitLabel: "Promise to give",
+    body: `
+      <p style="margin-top:0"><b>${esc(n.title)}</b><br><span class="muted small">${left.toLocaleString()} ${esc(n.unit)} still needed</span></p>
+      <div class="field"><label for="pl-amount">How many ${esc(n.unit)}?</label>
+        <div class="tabs-pill" id="quick-amount" style="margin-bottom:.55rem">${quick.map((q) => `<button type="button" data-q="${q}">${q}</button>`).join("")}</div>
+        <input id="pl-amount" name="amount" type="number" min="1" max="10000000" inputmode="numeric" value="${quick[0]}" required></div>
+      <div class="field"><label for="pl-note">Note for the charity admin (optional)</label>
+        <input id="pl-note" name="note" maxlength="200" placeholder="I'll bring them on Friday"></div>
+      <p class="hint">${icon("lock", 12)} Your name is private. Only the charity admin sees who promised what.</p>`,
+  });
+  form.querySelector("#quick-amount").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-q]"); if (b) form.amount.value = b.dataset.q;
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const amount = Math.round(Number(form.amount.value));
+    if (!(amount >= 1)) return form.showError("Enter how many you'll give.");
+    await busy(e.submitter, async () => {
+      const { error: err } = await sb.from("pledges").insert({ need_id: n.id, user_id: profile.id, amount, note: form.note.value.trim() });
+      if (err) return form.showError(/row-level/i.test(err.message) ? "This need is closed now." : "Could not save your promise. Try again.");
+      form.close();
+      toast("Thank you! Bring it to the charity admin.");
+      await showDonations($("#club-body"));
+    });
+  });
+}
+
+function orgDialog(orgId) {
+  const o = orgs.find((x) => x.id === orgId);
+  if (!o) return;
+  const its = needs.filter((n) => n.org_id === o.id);
+  const form = openDialog({
+    title: o.name,
+    submitLabel: "Close",
+    body: `
+      ${o.photo_path ? `<div class="figure" style="margin-top:0"><div class="frame"><img src="${esc(publicUrl(o.photo_path))}" alt="" style="width:100%;display:block"></div></div>` : ""}
+      ${o.location ? `<p class="muted small">${icon("pin", 13)} ${esc(o.location)}</p>` : ""}
+      <p style="white-space:pre-line">${esc(o.story)}</p>
+      ${o.contact ? `<p class="small"><b>Contact:</b> ${esc(o.contact)}</p>` : ""}
+      ${its.length ? `<div class="board">${its.map((n) => itemRowHTML(n, totals.get(n.id), { canGive: false })).join("")}</div>` : ""}`,
+  });
+  form.querySelector(".btn.ghost")?.remove();
+  form.addEventListener("submit", (e) => { e.preventDefault(); form.close(); });
+}
+
+// ------------------------------------------------------------------
+// Guess the place
+// ------------------------------------------------------------------
+
+async function showQuiz(body) {
+  body.innerHTML = `<p class="loading">Loading the quiz…</p>`;
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const [qRes, gRes, aRes, lRes] = await Promise.all([
+    sb.from("quizzes").select("*").eq("club_id", club.id).order("closes_at", { ascending: false }).limit(20),
+    isStudent ? sb.from("quiz_guesses").select("quiz_id, choice") : Promise.resolve({ data: [] }),
+    sb.from("quiz_answers").select("*"),
+    sb.rpc("quiz_leaderboard", { cid: club.id, since: monthStart.toISOString() }),
+  ]);
+  if (qRes.error) return showError(qRes.error, "Could not load the quiz.");
+  quizzes = qRes.data ?? [];
+  myGuesses = new Map((gRes.data ?? []).map((g) => [g.quiz_id, g.choice]));
+  const answers = new Map((aRes.data ?? []).map((a) => [a.quiz_id, a]));
+  const ids = quizzes.map((q) => q.id);
+  const extra = await Promise.all(ids.map(async (id) => {
+    const [st, cnt] = await Promise.all([sb.rpc("quiz_stats", { qid: id }), sb.rpc("quiz_guess_count", { qid: id })]);
+    const rows = st.data ?? [];
+    return [id, { stats: rows.length ? new Map(rows.map((r) => [r.choice, Number(r.guesses)])) : null, guesses: Number(cnt.data ?? 0) }];
+  }));
+  const info = new Map(extra);
+  if (currentTab !== "quiz") return;
+
+  const open = quizzes.filter((q) => new Date(q.closes_at) > Date.now());
+  const past = quizzes.filter((q) => new Date(q.closes_at) <= Date.now());
+  let myScore = null;
+  if (isStudent) {
+    const monthPast = past.filter((q) => new Date(q.closes_at) >= monthStart && myGuesses.has(q.id) && answers.has(q.id));
+    myScore = { played: monthPast.length, correct: monthPast.filter((q) => answers.get(q.id).correct === myGuesses.get(q.id)).length };
+  }
+  const card = (q) => quizCardHTML(q, {
+    myGuess: myGuesses.has(q.id) ? myGuesses.get(q.id) : null,
+    answer: answers.get(q.id) ?? null, stats: info.get(q.id)?.stats ?? null,
+    guesses: info.get(q.id)?.guesses ?? 0, canGuess: isStudent,
+  });
+  const monthLabel = monthStart.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  body.innerHTML = `
+    <div class="quiz-layout">
+      <div class="stack">
+        ${open.length ? open.map(card).join("") : `<div class="panel">${emptyHTML("No quiz is open right now. Check back soon.")}</div>`}
+        ${past.length ? `<div class="section-title" style="margin-top:.4rem"><h2>Past places</h2></div>
+          <div class="quiz-past">${past.map(card).join("")}</div>` : ""}
+      </div>
+      ${leaderboardHTML(lRes.data ?? [], { monthLabel, myScore })}
+    </div>`;
+}
+
+async function guess(quizId, choice, btn) {
+  if (myGuesses.has(quizId)) return;
+  const q = quizzes.find((x) => x.id === quizId);
+  if (!confirm(`Your guess: ${q.options[choice]}?\nYou can't change it after this.`)) return;
+  btn.disabled = true;
+  const { error: err } = await sb.from("quiz_guesses").insert({ quiz_id: quizId, user_id: profile.id, choice });
+  if (err) { btn.disabled = false; return showError(err, /row-level/i.test(err.message) ? "This quiz has closed." : "Could not save your guess."); }
+  toast("Guess saved. Good luck!");
+  await showQuiz($("#club-body"));
 }
 
 // ------------------------------------------------------------------
@@ -388,5 +583,19 @@ $("#club-body").addEventListener("click", async (e) => {
   const open = e.target.closest("[data-open]");
   if (open) return openPost(Number(open.dataset.open));
   const sec = e.target.closest("[data-section]");
-  if (sec) { paperSection = sec.dataset.section; drawPaper($("#club-body")); }
+  if (sec) { paperSection = sec.dataset.section; drawPaper($("#club-body")); return; }
+  const give = e.target.closest("[data-give]");
+  if (give) return pledgeDialog(Number(give.dataset.give));
+  const org = e.target.closest("[data-org]");
+  if (org) return orgDialog(Number(org.dataset.org));
+  const cancel = e.target.closest("[data-cancel-pledge]");
+  if (cancel) {
+    if (!confirm("Cancel this promise?")) return;
+    const { error: err } = await sb.from("pledges").delete().eq("id", cancel.dataset.cancelPledge);
+    if (err) return showError(err);
+    toast("Promise cancelled");
+    return showDonations($("#club-body"));
+  }
+  const g = e.target.closest("[data-guess]");
+  if (g) return guess(Number(g.dataset.quiz), Number(g.dataset.guess), g);
 });

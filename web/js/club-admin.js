@@ -3,6 +3,7 @@ import {
   emptyHTML, announcementHTML, formatDate, clubStyle, icon,
 } from "./core.js";
 import { initClubFeatures } from "./club-admin-features.js";
+import { initCharityAdmin } from "./club-admin-charity.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -21,7 +22,8 @@ let announcements = [];
 
 await load();
 fillAboutForm();
-initClubFeatures(club, profile, $("#feature-panels"));
+initClubFeatures(club, profile, $("#feature-panels"))
+  .then(() => initCharityAdmin(club, profile, $("#charity-panels")));
 
 // ------------------------------------------------------------------
 async function load() {

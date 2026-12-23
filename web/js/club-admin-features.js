@@ -13,7 +13,7 @@ import {
   videoCardHTML, contestHTML, openViewer, CONTEST_KINDS,
 } from "./showcase.js";
 import {
-  SECTION_SUGGESTIONS, renderArticle, readingMinutes, newsDate, NEWS_NAME,
+  SECTION_SUGGESTIONS, renderArticle, readingMinutes, newsDate, CHANNELS, channelName,
 } from "./news.js";
 
 const POST_SELECT = "*, media:showcase_media(id, position, full_path, thumb_path, width, height, bytes)";
@@ -27,21 +27,22 @@ let likeCounts = new Map();
 let storage = { bytes: 0, limit_mb: 0 };
 let quota = { used: 0, weekly_limit: 10, resets_at: null };
 let contests = [];
-let articles = [];
+let articles = { news: [], heritage: [] };   // stories per channel
+const CHANNEL_KEYS = Object.keys(CHANNELS);
 
 const runs = (key) => canRun(profile, club, key);
 
 export async function initClubFeatures(theClub, theProfile, mountEl) {
   club = theClub; profile = theProfile; mount = mountEl;
   const parts = [];
-  if (runs("showcase") || runs("news")) parts.push(`<div class="panel"><div class="meters" id="meters"></div></div>`);
-  if (runs("news")) parts.push(`
-    <section class="panel" id="news-admin">
+  if (["showcase", "news", "heritage", "donations", "quiz"].some(runs)) parts.push(`<div class="panel"><div class="meters" id="meters"></div></div>`);
+  for (const ch of CHANNEL_KEYS.filter(runs)) parts.push(`
+    <section class="panel" id="${ch}-admin">
       <div class="panel-head">
-        <h2>${NEWS_NAME}</h2>
-        <div class="tools"><button class="btn small primary" id="new-article">${icon("news", 15)} Write a story</button></div>
+        <h2>${esc(channelName(ch))}</h2>
+        <div class="tools"><button class="btn small primary" data-new-article="${ch}">${icon("news", 15)} Write a story</button></div>
       </div>
-      <div id="admin-articles" class="list news-admin-list"><p class="loading">Loading…</p></div>
+      <div id="admin-articles-${ch}" class="list news-admin-list"><p class="loading">Loading…</p></div>
     </section>`);
   if (runs("showcase")) parts.push(`
     <section class="panel" id="showcase-admin">
@@ -65,7 +66,7 @@ export async function initClubFeatures(theClub, theProfile, mountEl) {
 
   $("#new-post")?.addEventListener("click", newPostDialog);
   $("#new-contest")?.addEventListener("click", newContestDialog);
-  $("#new-article")?.addEventListener("click", () => articleDialog());
+
   mount.addEventListener("click", onClick);
 
   if (runs("contests")) await sb.rpc("finalize_contests");
@@ -80,7 +81,7 @@ async function loadAll() {
     sb.rpc("club_storage_usage"),
     sb.rpc("my_image_quota"),
     runs("contests") ? sb.from("contests").select("*, entries:contest_entries(post_id)").eq("club_id", club.id).order("ends_at") : Promise.resolve({ data: [] }),
-    runs("news") ? sb.from("news_articles").select("*").eq("club_id", club.id).order("published_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    CHANNEL_KEYS.some(runs) ? sb.from("news_articles").select("*").eq("club_id", club.id).order("published_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
   if (pRes.error) showError(pRes.error, "Could not load the showcase.");
   posts = (pRes.data ?? []).map((p) => ({ ...p, media: (p.media ?? []).sort((a, b) => a.position - b.position) }));
@@ -90,7 +91,7 @@ async function loadAll() {
   const q = (qRes.data ?? [])[0];
   if (q) quota = { used: Number(q.used), weekly_limit: Number(q.weekly_limit), resets_at: q.resets_at };
   contests = cRes.data ?? [];
-  articles = nRes.data ?? [];
+  for (const ch of CHANNEL_KEYS) articles[ch] = (nRes.data ?? []).filter((a) => a.channel === ch);
   drawMeters();
   drawPosts();
   drawArticles();
@@ -115,7 +116,7 @@ function drawMeters() {
   const limit = storage.limit_mb * 1024 * 1024;
   const sPct = limit ? Math.min(100, Math.round((storage.bytes / limit) * 100)) : 0;
   const qPct = quota.weekly_limit ? Math.min(100, Math.round((quota.used / quota.weekly_limit) * 100)) : 100;
-  const resets = quota.resets_at ? new Date(quota.resets_at).toLocaleDateString(undefined, { weekday: "long" }) : "Monday";
+  const resets = quota.resets_at ? new Date(quota.resets_at).toLocaleDateString(undefined, { weekday: "long", timeZone: "Africa/Addis_Ababa" }) : "Monday";
   $("#meters").innerHTML =
     meterHTML("Your photos this week", `${photosLeft()} of ${quota.weekly_limit} left, resets ${resets}`, qPct) +
     meterHTML("Club photo storage", `${formatBytes(storage.bytes)} of ${storage.limit_mb} MB`, sPct);
@@ -479,11 +480,27 @@ function newContestDialog() {
 // ------------------------------------------------------------------
 // Kallamino News
 // ------------------------------------------------------------------
+// Called by other admin tools after they upload a photo.
+export async function refreshMeters() {
+  const [sRes, qRes] = await Promise.all([sb.rpc("club_storage_usage"), sb.rpc("my_image_quota")]);
+  const mine = (sRes.data ?? []).find((r) => r.club_id === club.id);
+  storage = { bytes: Number(mine?.bytes ?? 0), limit_mb: Number(mine?.limit_mb ?? 0) };
+  const q = (qRes.data ?? [])[0];
+  if (q) quota = { used: Number(q.used), weekly_limit: Number(q.weekly_limit), resets_at: q.resets_at };
+  drawMeters();
+  return { quota, storage };
+}
+
 function drawArticles() {
-  const box = $("#admin-articles");
+  for (const ch of CHANNEL_KEYS) drawChannel(ch);
+}
+
+function drawChannel(ch) {
+  const box = $(`#admin-articles-${ch}`);
   if (!box) return;
-  box.innerHTML = articles.length
-    ? articles.map((a) => `
+  const list = articles[ch];
+  box.innerHTML = list.length
+    ? list.map((a) => `
         <div class="row-item" data-article="${a.id}">
           ${a.cover_thumb_path ? `<span class="story-thumb"><img src="${esc(publicUrl(a.cover_thumb_path))}" alt="" loading="lazy"></span>` : `<span class="avatar admin">${icon("news", 16)}</span>`}
           <div class="who-col">
@@ -499,14 +516,14 @@ function drawArticles() {
     : emptyHTML("No stories yet. Your first story becomes the front page.");
 }
 
-function articleDialog(article = null) {
+function articleDialog(article = null, channel = article?.channel ?? "news") {
   const isNew = !article;
   let cover = null;           // newly chosen photo (prepared)
   let removeCover = false;
   const a = article ?? { section: "School", headline: "", summary: "", body: "", byline: "", cover_caption: "", featured: false };
 
   const form = openDialog({
-    title: isNew ? "Write a story" : "Edit story",
+    title: `${isNew ? "Write a story" : "Edit story"}: ${channelName(channel)}`,
     submitLabel: isNew ? "Publish" : "Save changes",
     body: `
       <div class="row two">
@@ -633,10 +650,10 @@ function articleDialog(article = null) {
         }
         // Only one top story at a time.
         if (values.featured) {
-          await sb.from("news_articles").update({ featured: false }).eq("club_id", club.id).eq("featured", true);
+          await sb.from("news_articles").update({ featured: false }).eq("club_id", club.id).eq("channel", channel).eq("featured", true);
         }
         const { error } = isNew
-          ? await sb.from("news_articles").insert({ ...values, club_id: club.id, author_id: profile.id })
+          ? await sb.from("news_articles").insert({ ...values, club_id: club.id, author_id: profile.id, channel })
           : await sb.from("news_articles").update(values).eq("id", article.id);
         if (error) throw error;
         if ((cover || removeCover) && oldFiles.length) await remove(oldFiles).catch(() => {});
@@ -652,8 +669,10 @@ function articleDialog(article = null) {
   });
 }
 
+const findArticle = (id) => CHANNEL_KEYS.flatMap((ch) => articles[ch]).find((x) => x.id === id);
+
 async function deleteArticle(id) {
-  const a = articles.find((x) => x.id === id);
+  const a = findArticle(id);
   if (!a || !confirm(`Delete “${a.headline}”? This can't be undone.`)) return;
   if (a.cover_path) await remove([a.cover_path, a.cover_thumb_path]).catch(() => {});
   const { error } = await sb.from("news_articles").delete().eq("id", id);
@@ -669,8 +688,10 @@ async function onClick(e) {
   const del = e.target.closest("[data-delete-post]");
   if (del) return deletePost(Number(del.dataset.deletePost));
 
+  const newA = e.target.closest("[data-new-article]");
+  if (newA) return articleDialog(null, newA.dataset.newArticle);
   const editA = e.target.closest("[data-edit-article]");
-  if (editA) return articleDialog(articles.find((a) => a.id === Number(editA.dataset.editArticle)));
+  if (editA) return articleDialog(findArticle(Number(editA.dataset.editArticle)));
   const delA = e.target.closest("[data-delete-article]");
   if (delA) return deleteArticle(Number(delA.dataset.deleteArticle));
 

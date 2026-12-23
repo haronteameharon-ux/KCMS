@@ -29,7 +29,7 @@ const [clubsRes, mineRes, countsRes, newsRes, storiesRes] = await Promise.all([
   // The database only returns school news + news of clubs I belong to.
   sb.from("announcements").select("*").order("created_at", { ascending: false }).limit(20),
   // Kallamino News from every club that has it switched on.
-  sb.from("news_articles").select("*").order("published_at", { ascending: false }).limit(6),
+  sb.from("news_articles").select("*").eq("channel", "news").order("published_at", { ascending: false }).limit(6),
 ]);
 if (clubsRes.error) {
   showError(clubsRes.error, saved ? "Couldn't refresh. Showing saved copy." : "Could not load clubs.");
