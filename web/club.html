@@ -4,14 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#19191b">
+  <meta name="theme-color" content="#f5f6fb">
+  <script>/* apply the saved theme before the page draws (no flash) */
+    try { if (localStorage.getItem("kcms-theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.querySelector('meta[name="theme-color"]').content = "#19191b"; } } catch (e) {}
+  </script>
   <title>Club · KCMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-page="club">
+<body data-account="any" data-page="club">
   <div id="page">
     <a class="back-link" id="back-link" href="home.html">‹ All clubs</a>
     <section id="club-hero" class="panel club club-hero"><p class="loading">Loading…</p></section>

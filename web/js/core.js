@@ -1,14 +1,120 @@
-// Shared code for every page: database client, login guard,
-// layout (side menu / bottom menu), and small helpers.
+// Shared code for every page: database clients, remembered accounts,
+// login guard, layout (side menu / bottom menu), theme and helpers.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
-// persistSession keeps people logged in on their device until they
-// press "Log out", so students don't have to log in every time.
-export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: "kcms-session" },
-});
 export { SCHOOL_NAME, APP_NAME };
+
+// ------------------------------------------------------------------
+// Two logins at once
+//
+// A club admin is also a student, so one device can hold two logins:
+//   student login -> kept in localStorage: stays until "Log out",
+//                    so students go straight in every time.
+//   admin login   -> kept in sessionStorage: gone when the browser or
+//                    tab is closed, so the password is asked again.
+//                    Club admins are also logged out after 1 hour
+//                    without activity.
+// ------------------------------------------------------------------
+
+const STORE = {
+  student: "kcms-student",        // student session (localStorage)
+  admin: "kcms-admin",            // admin session (sessionStorage)
+  active: "kcms-active",          // which login this tab is using (sessionStorage)
+  adminSeen: "kcms-admin-seen",   // last activity of the admin login (sessionStorage)
+  accounts: "kcms-accounts",      // accounts remembered on this device (localStorage)
+  theme: "kcms-theme",            // light | dark (localStorage)
+};
+export const CLUB_ADMIN_IDLE_MS = 60 * 60 * 1000; // 1 hour
+
+const clients = {};
+export function getClient(which) {
+  if (!clients[which]) {
+    clients[which] = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        storage: which === "admin" ? window.sessionStorage : window.localStorage,
+        storageKey: STORE[which],
+      },
+    });
+  }
+  return clients[which];
+}
+
+function readStore(storage, key) {
+  try { return JSON.parse(storage.getItem(key)); } catch { return null; }
+}
+export const storedStudentId = () => readStore(localStorage, STORE.student)?.user?.id ?? null;
+export const storedAdminId = () => readStore(sessionStorage, STORE.admin)?.user?.id ?? null;
+
+// Pages say which login they need: <body data-account="student|admin|any|login">
+const pageAccount = document.body.dataset.account || "student";
+export const mode =
+  pageAccount === "admin" ? "admin" :
+  pageAccount === "any" && sessionStorage.getItem(STORE.active) === "admin" && storedAdminId() ? "admin" :
+  "student";
+
+// The database client this page uses.
+export const sb = getClient(mode);
+
+// ---- remembered accounts (only names, never passwords) ----
+export function rememberedAccounts() {
+  const list = readStore(localStorage, STORE.accounts);
+  return Array.isArray(list) ? list : [];
+}
+function saveAccounts(list) {
+  localStorage.setItem(STORE.accounts, JSON.stringify(list.slice(0, 6)));
+}
+export function rememberAccount(account) {
+  saveAccounts([account, ...rememberedAccounts().filter((a) => a.id !== account.id)]);
+}
+export async function forgetAccount(id) {
+  saveAccounts(rememberedAccounts().filter((a) => a.id !== id));
+  if (storedStudentId() === id) await getClient("student").auth.signOut({ scope: "local" });
+  if (storedAdminId() === id) await getClient("admin").auth.signOut({ scope: "local" });
+}
+
+export function setActive(which) {
+  sessionStorage.setItem(STORE.active, which);
+  if (which === "admin") touchAdmin();
+}
+function touchAdmin() { sessionStorage.setItem(STORE.adminSeen, String(Date.now())); }
+function adminIdleTooLong() {
+  const seen = Number(sessionStorage.getItem(STORE.adminSeen) || 0);
+  return Date.now() - seen > CLUB_ADMIN_IDLE_MS;
+}
+
+// Log in with username + password. Works out whether the account is a
+// student or an admin, and keeps the login in the right place.
+export async function signIn(username, password) {
+  const temp = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: "kcms-temp" },
+  });
+  const { data, error } = await temp.auth.signInWithPassword({ email: usernameToEmail(username), password });
+  if (error) throw error;
+
+  const { data: profile } = await temp.from("profiles")
+    .select("id, username, full_name, kind, club_id, is_disabled").eq("id", data.user.id).maybeSingle();
+  if (!profile) throw new Error("No profile for this account");
+  if (profile.is_disabled) throw new Error("banned");
+
+  let club = "";
+  if (profile.kind === "club_admin") {
+    const { data: c } = await temp.from("clubs").select("name").eq("id", profile.club_id).maybeSingle();
+    club = c?.name ?? "";
+  }
+
+  const which = profile.kind === "student" ? "student" : "admin";
+  const { error: setErr } = await getClient(which).auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+  if (setErr) throw setErr;
+  setActive(which);
+  rememberAccount({ id: profile.id, username: profile.username, name: profile.full_name, kind: profile.kind, club });
+  return profile;
+}
 
 // ------------------------------------------------------------------
 // Helpers
@@ -151,6 +257,10 @@ const ICON_PATHS = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
   ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  switch: '<path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 
 export function icon(name, size = 20) {
@@ -166,6 +276,7 @@ export const HOME_FOR = {
   club_admin: "club-admin.html",
   school_admin: "admin.html",
 };
+export const KIND_LABEL = { student: "Student", club_admin: "Club admin", school_admin: "School admin" };
 
 const never = new Promise(() => {}); // pauses the page while redirecting
 
@@ -173,20 +284,30 @@ const never = new Promise(() => {}); // pauses the page while redirecting
 // `kinds` = which account kinds may open this page.
 export async function requireUser(kinds = ["student", "club_admin", "school_admin"]) {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { location.replace("index.html"); return never; }
+  if (!session) {
+    location.replace(mode === "admin" ? "index.html?switch=1" : "index.html");
+    return never;
+  }
 
   const { data: profile, error } = await sb
     .from("profiles").select("*").eq("id", session.user.id).maybeSingle();
 
   if (error && /fetch|network/i.test(error.message)) {
-    document.body.innerHTML = `<div class="offline"><h1>NO CONNECTION</h1><p>Check your internet and reload the page.</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+    document.body.innerHTML = `<div class="offline"><h1>NO CONNECTION</h1><p>Check your internet and reload the page.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>`;
     return never;
   }
   if (error || !profile || profile.is_disabled) {
-    await sb.auth.signOut();
+    await sb.auth.signOut({ scope: "local" });
     location.replace("index.html?disabled=1");
     return never;
   }
+
+  // Club admins: logged out after 1 hour without activity.
+  if (mode === "admin" && profile.kind === "club_admin") {
+    if (adminIdleTooLong()) return expireAdmin();
+    watchAdminActivity();
+  }
+
   if (!kinds.includes(profile.kind)) {
     location.replace(HOME_FOR[profile.kind]);
     return never;
@@ -194,9 +315,48 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
   return profile;
 }
 
+async function expireAdmin() {
+  await getClient("admin").auth.signOut({ scope: "local" });
+  sessionStorage.setItem(STORE.active, "student");
+  location.replace("index.html?expired=1");
+  return never;
+}
+
+function watchAdminActivity() {
+  touchAdmin();
+  let last = 0;
+  const onActivity = () => {
+    if (Date.now() - last > 15000) { last = Date.now(); touchAdmin(); }
+  };
+  ["click", "keydown", "touchstart", "scroll"].forEach((ev) =>
+    window.addEventListener(ev, onActivity, { passive: true }));
+  const check = () => { if (adminIdleTooLong()) expireAdmin(); };
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+}
+
+// Log out of the login this page is using. The account stays in the
+// remembered list (as a name only) so it's one tap + password next time.
 export async function logout() {
-  await sb.auth.signOut();
-  location.replace("index.html");
+  await sb.auth.signOut({ scope: "local" });
+  if (mode === "admin") sessionStorage.setItem(STORE.active, "student");
+  location.replace("index.html?switch=1");
+}
+
+// ------------------------------------------------------------------
+// Light / dark theme (remembered on this device)
+// ------------------------------------------------------------------
+
+export function currentTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+export function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem(STORE.theme, theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#19191b" : "#f5f6fb");
+}
+export function toggleTheme() {
+  setTheme(currentTheme() === "dark" ? "light" : "dark");
 }
 
 // ------------------------------------------------------------------
@@ -228,7 +388,8 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
     </a>`).join("");
 
   const name = displayName(profile);
-  const kindLabel = { student: "Student", club_admin: "Club admin", school_admin: "School admin" }[profile.kind];
+  const avatarBtn = (extra = "") =>
+    `<button class="avatar avatar-btn ${extra}" data-account-menu aria-haspopup="true" aria-label="Account menu" title="${esc(name)}">${esc(initials(name))}</button>`;
 
   const shell = document.createElement("div");
   shell.className = "app";
@@ -236,31 +397,73 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
     <aside class="sidebar">
       <a class="logo" href="${HOME_FOR[profile.kind]}" aria-label="${APP_NAME} home">K</a>
       <nav class="side-nav">${navLinks}</nav>
-      <button class="nav-item logout-btn" title="Log out" aria-label="Log out">${icon("logout")}<span>Log out</span></button>
-      <span class="avatar side-avatar" title="${esc(name)}">${esc(initials(name))}</span>
+      <button class="nav-item" data-theme-toggle title="Light / dark" aria-label="Switch light or dark theme">${icon("moon")}</button>
+      ${avatarBtn("side-avatar")}
     </aside>
     <div class="main">
       <header class="topbar">
         <div class="crumbs">${crumbs.map((c, i) =>
           `<span class="${i === crumbs.length - 1 ? "current" : ""}">${esc(c)}</span>`).join('<span class="sep">/</span>')}</div>
         <div class="topbar-right">
-          <span class="who"><b>${esc(name)}</b><small>${kindLabel}</small></span>
-          <span class="avatar">${esc(initials(name))}</span>
+          <button class="who" data-account-menu><b>${esc(name)}</b><small>${KIND_LABEL[profile.kind]}</small></button>
+          ${avatarBtn("top-avatar")}
         </div>
       </header>
       <main class="content" id="content"></main>
     </div>
-    <nav class="bottom-nav">${navLinks}
-      <button class="nav-item logout-btn" aria-label="Log out">${icon("logout")}<span>Log out</span></button>
-    </nav>`;
+    <nav class="bottom-nav">${navLinks}</nav>`;
 
   // Move the page's own markup into the content area.
   const page = $("#page");
   shell.querySelector("#content").append(...page.childNodes);
   page.replaceWith(shell);
 
-  $$(".logout-btn", shell).forEach((b) => b.addEventListener("click", logout));
+  $$("[data-theme-toggle]", shell).forEach((b) => b.addEventListener("click", toggleTheme));
+  $$("[data-account-menu]", shell).forEach((b) =>
+    b.addEventListener("click", (e) => { e.stopPropagation(); openAccountMenu(b, profile); }));
   return shell;
+}
+
+// Small menu under the avatar: theme, switch account, log out.
+function openAccountMenu(anchor, profile) {
+  $(".account-menu")?.remove();
+  const otherAccounts = rememberedAccounts().filter((a) => a.id !== profile.id).length;
+  const menu = document.createElement("div");
+  menu.className = "account-menu";
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div class="am-head">
+      <span class="avatar">${esc(initials(displayName(profile)))}</span>
+      <div><b>${esc(displayName(profile))}</b><small>${esc(profile.username)} · ${KIND_LABEL[profile.kind]}</small></div>
+    </div>
+    <button role="menuitem" data-am="theme">${icon(currentTheme() === "dark" ? "sun" : "moon", 18)}
+      <span>${currentTheme() === "dark" ? "Light theme" : "Dark theme"}</span></button>
+    <button role="menuitem" data-am="switch">${icon("switch", 18)}
+      <span>Switch account${otherAccounts ? ` <small class="muted">(${otherAccounts} more)</small>` : ""}</span></button>
+    <button role="menuitem" data-am="logout" class="danger">${icon("logout", 18)}<span>Log out</span></button>`;
+  document.body.appendChild(menu);
+
+  // Place it next to the button that opened it, kept on screen.
+  const r = anchor.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  let top = r.bottom + 8, left = r.right - w;
+  if (top + h > innerHeight - 8) top = r.top - h - 8;
+  if (left < 8) left = Math.min(r.left, innerWidth - w - 8);
+  menu.style.top = `${Math.max(8, top)}px`;
+  menu.style.left = `${Math.max(8, left)}px`;
+
+  const close = () => { menu.remove(); document.removeEventListener("click", outside); document.removeEventListener("keydown", onKey); };
+  const outside = (e) => { if (!menu.contains(e.target)) close(); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  setTimeout(() => { document.addEventListener("click", outside); document.addEventListener("keydown", onKey); });
+
+  menu.addEventListener("click", (e) => {
+    const action = e.target.closest("[data-am]")?.dataset.am;
+    if (action === "theme") { toggleTheme(); close(); }
+    if (action === "switch") location.href = "index.html?switch=1";
+    if (action === "logout") logout();
+  });
+  menu.querySelector("button")?.focus();
 }
 
 // ------------------------------------------------------------------

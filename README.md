@@ -20,6 +20,27 @@ admin pages.
 These rules are enforced by the database itself (`supabase/schema.sql`),
 not only by hiding buttons.
 
+## Logging in
+
+The login page remembers accounts used on that device (names only, never passwords).
+
+| Account | Next visit |
+|---|---|
+| **Student** | Tap their name and go straight in. They stay logged in until they press Log out. |
+| **Club admin** | Tap the admin account and type the password. The login ends when the browser is closed, or after **1 hour** without activity. |
+| **School admin** | Tap the account and type the password. The login ends when the browser is closed. |
+
+Club admins are students too, so one phone can hold both. The login page
+shows both accounts, and **Switch account** in the avatar menu moves between them.
+If a device only has a student account, the login page is skipped completely.
+Each remembered account has an **×** to forget it on that device (useful on shared computers).
+
+## Themes
+
+Light theme (white, blue and purple) is the default. The moon button in the
+side menu, the avatar menu or the login page switches to the dark theme.
+Each device remembers its choice.
+
 ## Folders
 
 ```

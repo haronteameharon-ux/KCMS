@@ -69,7 +69,7 @@ $("#announcements").innerHTML = news.length
       const club = a.club_id ? clubById.get(a.club_id) : null;
       const source = club
         ? { label: club.name, style: clubStyle(club) + ";background:var(--club);color:var(--club-ink)" }
-        : { label: "School", style: "background:var(--sky);color:var(--ink)" };
+        : { label: "School", style: "background:var(--sky);color:var(--sky-ink)" };
       return announcementHTML(a, { source });
     }).join("")
   : emptyHTML("No announcements yet. Join a club to see its news here.");
