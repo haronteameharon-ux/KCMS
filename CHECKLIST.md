@@ -55,6 +55,19 @@ you saw.
       only the student who asked.
 - [ ] Tip of the week shows on the Tips tab.
 
+## 5b. Girls Club
+
+- [ ] Role models: the admin posts an interview with a photo; members get a notification; **Inspired me** counts.
+- [ ] A student suggests someone; the admin sees the name but not who suggested it.
+- [ ] Scholarships: post one with a deadline 5 days away. A student taps **Save** and gets
+      "5 days left to apply" (if pg_cron is on, the next morning; otherwise when she opens the tab).
+- [ ] Safety & support: a student who is **not** a member sees only the help contacts.
+- [ ] A member sends "I just want to talk". The support admin gets "Someone wants to talk" with no text
+      in the notification, replies privately, and only that student sees the reply.
+- [ ] A shared story shows the admin's edited version, with no names.
+- [ ] Tap **Call 991** / **Call 7711** on a phone: it opens the dialler with the number.
+- [ ] The girls-admin login can't open the support inbox.
+
 ## 6. Phone notifications (if you did README step 6)
 
 - [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.
@@ -70,7 +83,7 @@ you saw.
 ## 8. Privacy checks (important)
 
 - [ ] Logged out, open `https://YOUR-SITE/home.html`: you're sent to the login page.
-- [ ] A student can't see another student's promises, Trace it/Fix-it names, or questions.
-- [ ] The school admin can't see who joined which club, who donated, or who asked what.
+- [ ] A student can't see another student's promises, Trace it/Fix-it names, questions, or Girls Club messages.
+- [ ] The school admin can't see who joined which club, who donated, who asked what, or the Girls Club inbox.
 
 When all lines are ticked, delete the test accounts.

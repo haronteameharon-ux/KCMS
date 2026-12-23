@@ -54,6 +54,9 @@ any feature; nothing is built for one club only.
 | **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
 | **Ask the health club** | Answers chosen questions publicly as an FAQ (can reword them first), or replies privately | Ask anonymously, up to 3 a day; see the FAQ and your own replies. The page always says to see the school nurse or a doctor for anything personal |
 | **Tip of the week** | Posts short tips on styled text cards (no photos) | The newest tip, big, plus earlier tips |
+| **Role models** | Posts an interview: one photo, who she is, and her answers (1 to 8 questions; suggested questions are one tap away). Sees students' suggestions of who to interview | Read the interviews, filter by teacher / student / alumna / professional, tap **Inspired me**, suggest someone |
+| **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
+| **Safety & support** | Text only. Posts information (rights, body & health, staying safe, feeling well), reads an anonymous inbox, shares stories with names taken out, replies privately, keeps the **Who to talk to** list | Members: read the information and shared stories, share a story or send a private message to the trusted adult (anonymous), see private replies. Everyone: the red "In danger right now?" box and the help contacts |
 
 **Several admin logins per club.** One club can have more than one admin login, each
 running different features. For example, the Mini Media & Art Club has one page but
@@ -78,12 +81,20 @@ python3 scripts/import_accounts.py club-admin --club health-campus --username ca
 python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages ask,tips
 ```
 
+The Girls Club has two logins. **Safety & support** should be run by a trusted female teacher, because it is
+where girls write about things that are hard to say out loud:
+
+```
+python3 scripts/import_accounts.py club-admin --club girls --username girls-admin --manages rolemodels,scholarships
+python3 scripts/import_accounts.py club-admin --club girls --username support-admin --manages support
+```
+
 (or create them on the admin page: Clubs, key icon, tick what the login runs).
 A login with nothing ticked runs everything. Every login of a club can approve
 members, post announcements and edit the welcome page.
 
 **Weekly photo limit.** Each admin login can upload **10 images per week** (News cover
-photos included). Drive covers, organization photos and quiz photos count too. Writing is unlimited. The week starts on Monday in the school's time
+photos included). Drive covers, organization photos, quiz photos, Fix-it photos, role model photos and scholarship posters count too. Writing is unlimited. The week starts on Monday in the school's time
 zone. Both values live in the `app_settings` table, so they can be changed without code.
 
 **How space is saved**
@@ -101,6 +112,12 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   every table and database function is closed to it.
 - **Ask is anonymous to everyone,** the club admin and the school admin included: questions are only ever read
   through database functions that never return who asked. The asker still gets a notification when answered.
+- **Girls Club Safety & support:** only approved Girls Club members (and the club's own admins) can read
+  it or write in it; the help contacts are shown to everyone. Stories and private messages are anonymous
+  even to the admin, like Ask. The admin's notification never contains the message (it could show on a lock
+  screen). Private messages are never shared. Messages nobody acts on are cleared after 60 days.
+  Accounts don't record whether a student is a girl, so the club admin keeps the club girls-only by
+  approving only girls.
 - **Trace it privacy:** other students and the school admin never see who posted a tag;
   only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
   except the admin's and the poster's.
@@ -175,6 +192,7 @@ supabase/sql/
   04_charity_heritage_quiz.sql  Donations, organizations, ዓድኻ ፍለጥ stories, Guess the place
   05_trace_notifications.sql    Trace it tags, notifications, phone notification devices
   06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
+  07_girls.sql                  Role models, scholarships, Safety & support
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
@@ -193,11 +211,16 @@ scripts/
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
    then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
-   then `supabase/sql/06_health_campus.sql`.
+   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`.
+   For scholarship reminders every morning, turn on **pg_cron** first (Database → Extensions → pg_cron);
+   without it, reminders are sent when students open the Scholarships tab.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
    (the Mini Media & Art Club gets Showcase, Contests and Kallamino News switched on;
    the Charity & ዓድኻ ፍለጥ Club gets Donations, ዓድኻ ፍለጥ stories and Guess the place;
-   the Health & Campus Club gets Trace it, Fix-it, Clean areas, Campaigns, Ask and Tips).
+   the Health & Campus Club gets Trace it, Fix-it, Clean areas, Campaigns, Ask and Tips;
+   the Girls Club gets Role models, Scholarships and Safety & support, with starting help contacts:
+   a trusted female teacher, the director's office, the EWLA free help line **7711** (Tigrigna, Amharic,
+   Afan Oromo) and the police **991**. Put real names in and check the numbers before going live).
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"

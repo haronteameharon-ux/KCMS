@@ -51,3 +51,7 @@ update public.clubs set features = array['donations', 'heritage', 'quiz'] where 
 
 -- Health & Campus: Trace it, Fix-it board, clean areas, campaigns, Ask, tip of the week.
 update public.clubs set features = array['trace', 'fixit', 'clean', 'campaigns', 'ask', 'tips'] where slug = 'health-campus';
+
+-- Girls Club: role models, scholarships, safety & support (with starting help contacts).
+update public.clubs set features = array['rolemodels', 'scholarships', 'support'] where slug = 'girls';
+select public.seed_support_contacts(id) from public.clubs where slug = 'girls';

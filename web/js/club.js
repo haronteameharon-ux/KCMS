@@ -151,6 +151,9 @@ function tabList() {
   if (hasFeature(club, "campaigns")) tabs.push({ key: "campaigns", label: "Campaigns", icon: "sprout" });
   if (hasFeature(club, "ask")) tabs.push({ key: "ask", label: "Ask", icon: "chat" });
   if (hasFeature(club, "tips")) tabs.push({ key: "tips", label: "Tips", icon: "bulb" });
+  if (hasFeature(club, "rolemodels")) tabs.push({ key: "rolemodels", label: "Role models", icon: "star" });
+  if (hasFeature(club, "scholarships")) tabs.push({ key: "scholarships", label: "Scholarships", icon: "cap" });
+  if (hasFeature(club, "support")) tabs.push({ key: "support", label: "Safety & support", icon: "shield" });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
   if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
@@ -189,6 +192,13 @@ async function showTab(key) {
     if (currentTab !== key) return;
     const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
     return fn(body, { club, profile });
+  }
+  if (["rolemodels", "scholarships", "support"].includes(key)) {
+    body.onclick = null;
+    const g = await import("./girls.js");
+    if (currentTab !== key) return;
+    const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships, support: g.showSupport }[key];
+    return fn(body, { club, profile, isMember: status === "approved" });
   }
   return showNews(body);
 }
