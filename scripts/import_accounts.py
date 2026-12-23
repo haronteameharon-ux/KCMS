@@ -17,6 +17,7 @@ Examples:
   python scripts/import_accounts.py school-admin --username admin --name "School Admin"
   python scripts/import_accounts.py students students.csv
   python scripts/import_accounts.py club-admin --club sport --username sport-admin
+  python scripts/import_accounts.py club-admin --club mini-media-art --username media-admin --manages news
 
 students.csv needs a header row. Columns:
   username,full_name,grade,password
@@ -85,7 +86,7 @@ def request(method, url, key, body=None):
 
 
 def create_user(base, key, domain, username, password, kind="student",
-                full_name="", grade="", club_id=None):
+                full_name="", grade="", club_id=None, manages=None):
     username = username.strip().lower()
     if not USERNAME_RE.fullmatch(username):
         raise ValueError("username must be 3-32 characters: a-z, 0-9, dot, dash, underscore")
@@ -97,7 +98,7 @@ def create_user(base, key, domain, username, password, kind="student",
             "password": password,
             "email_confirm": True,
             "user_metadata": {"username": username, "full_name": full_name.strip(), "grade": grade.strip()},
-            "app_metadata": {"kind": kind, "club_id": club_id},
+            "app_metadata": {"kind": kind, "club_id": club_id, "manages": manages or []},
         })
     except RuntimeError as e:
         if re.search(r"already|exists|registered", str(e), re.I):
@@ -116,8 +117,9 @@ def cmd_club_admin(args, base, key, domain):
     if not clubs:
         sys.exit(f"No club with the web address name '{args.club}'.")
     password = args.password or make_password()
+    manages = [m.strip() for m in (args.manages or "").split(",") if m.strip()]
     create_user(base, key, domain, args.username, password, kind="club_admin",
-                full_name=args.name or f"{clubs[0]['name']} admin", club_id=clubs[0]["id"])
+                full_name=args.name or f"{clubs[0]['name']} admin", club_id=clubs[0]["id"], manages=manages)
     print(f"Club admin for {clubs[0]['name']} created.\n  username: {args.username.lower()}\n  password: {password}")
 
 
@@ -176,6 +178,7 @@ def main():
     p.add_argument("--username", required=True)
     p.add_argument("--password", help="leave out to make one up")
     p.add_argument("--name", default="")
+    p.add_argument("--manages", help="features this login runs, e.g. news or showcase,contests (default: all)")
     p.set_defaults(func=cmd_club_admin)
 
     p = sub.add_parser("students", help="import students from a CSV file")

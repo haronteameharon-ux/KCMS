@@ -1,6 +1,6 @@
 -- =====================================================================
 -- OPTIONAL starting data: the 9 clubs from the school's club template.
--- Run LAST (after 01 and 02) if you want them. Everything here can be changed
+-- Run LAST (after 01, 02 and 03) if you want them. Everything here can be changed
 -- or removed later from the admin page, so nothing is fixed in the code.
 -- =====================================================================
 
@@ -42,6 +42,6 @@ insert into public.clubs (slug, name, tagline, description, color, sort_order) v
    'To improve students'' English language skills through interactive activities, group discussions, and regular practice, while building confidence and effective communication skills.',
    '#b48cf2', 9);
 
--- Switch on the Showcase and Contests for the Mini Media & Art Club.
+-- Switch on Showcase, Contests and Kallamino News for the Mini Media & Art Club.
 -- (The school admin can change this any time on the admin page.)
-update public.clubs set features = array['showcase', 'contests'] where slug = 'mini-media-art';
+update public.clubs set features = array['showcase', 'contests', 'news'] where slug = 'mini-media-art';

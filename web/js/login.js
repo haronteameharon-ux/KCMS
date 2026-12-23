@@ -8,6 +8,7 @@
 import {
   $, esc, icon, initials, busy, getClient, signIn, setActive, rememberedAccounts, forgetAccount,
   rememberAccount, storedStudentId, storedAdminId, HOME_FOR, KIND_LABEL, currentTheme, toggleTheme,
+  installApp, isInstalled,
 } from "./core.js";
 
 const params = new URLSearchParams(location.search);
@@ -20,6 +21,13 @@ const themeBtn = $("#theme-btn");
 const drawThemeBtn = () => { themeBtn.innerHTML = icon(currentTheme() === "dark" ? "sun" : "moon", 18); };
 themeBtn.addEventListener("click", () => { toggleTheme(); drawThemeBtn(); });
 drawThemeBtn();
+
+// ---- install the website as an app ----
+if (!isInstalled()) {
+  $("#install-btn").classList.remove("hidden");
+  $("#install-btn").innerHTML = `${icon("install", 18)} Install the app on this phone`;
+  $("#install-btn").addEventListener("click", installApp);
+}
 
 // ---- messages from other pages ----
 if (params.has("expired")) notice("Your club admin login ended after 1 hour without activity. Enter the password again.");

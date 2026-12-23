@@ -10,8 +10,49 @@ export { SCHOOL_NAME, APP_NAME };
 export const FEATURES = [
   { key: "showcase", label: "Showcase", hint: "Photos, writing and Telegram video links posted by the club admin" },
   { key: "contests", label: "Contests & Collection", hint: "Votes like “Artwork of the Month”; winners are kept forever" },
+  { key: "news", label: "Kallamino News", hint: "Newspaper-style articles the whole school can read" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
+export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
+
+// Can this club admin login run a feature? (an empty list = all features)
+export function canRun(profile, club, key) {
+  if (profile?.kind !== "club_admin" || profile.club_id !== club?.id || !hasFeature(club, key)) return false;
+  return !profile.manages?.length || profile.manages.includes(key);
+}
+
+// ---- "Install app": adds the website to the home screen (no app store) ----
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  document.dispatchEvent(new Event("kcms-installable"));
+});
+window.addEventListener("appinstalled", () => { installEvent = null; });
+export const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+export async function installApp() {
+  if (installEvent) {
+    installEvent.prompt();
+    const { outcome } = await installEvent.userChoice;
+    installEvent = null;
+    if (outcome === "accepted") toast("KCMS is being added to your home screen");
+    return;
+  }
+  const ios = isIOS();
+  const steps = ios
+    ? ["Open this page in <b>Safari</b>.", "Tap the <b>Share</b> button (the square with an arrow).", "Choose <b>Add to Home Screen</b>, then <b>Add</b>."]
+    : ["Open this page in <b>Chrome</b>.", "Tap the <b>⋮</b> menu at the top right.", "Choose <b>Install app</b> or <b>Add to Home screen</b>."];
+  const form = openDialog({
+    title: "Install KCMS",
+    submitLabel: "Got it",
+    body: `<p class="muted">KCMS works like an app: it opens from your home screen, full screen, and loads fast. Nothing is downloaded from an app store.</p>
+      <ol class="install-steps">${steps.map((t) => `<li><span>${t}</span></li>`).join("")}</ol>
+      <p class="hint">On a computer, look for the install icon at the right end of the address bar.</p>`,
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); form.close(); });
+}
 
 // Saved copies of data so pages draw instantly, then refresh.
 export function cacheGet(key) {
@@ -297,6 +338,9 @@ const ICON_PATHS = {
   next: '<path d="m9 18 6-6-6-6"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  install: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/>',
+  star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
 };
 
@@ -475,6 +519,7 @@ function openAccountMenu(anchor, profile) {
     </div>
     <button role="menuitem" data-am="theme">${icon(currentTheme() === "dark" ? "sun" : "moon", 18)}
       <span>${currentTheme() === "dark" ? "Light theme" : "Dark theme"}</span></button>
+    ${isInstalled() ? "" : `<button role="menuitem" data-am="install">${icon("install", 18)}<span>Install app</span></button>`}
     <button role="menuitem" data-am="switch">${icon("switch", 18)}
       <span>Switch account${otherAccounts ? ` <small class="muted">(${otherAccounts} more)</small>` : ""}</span></button>
     <button role="menuitem" data-am="logout" class="danger">${icon("logout", 18)}<span>Log out</span></button>`;
@@ -498,6 +543,7 @@ function openAccountMenu(anchor, profile) {
     const action = e.target.closest("[data-am]")?.dataset.am;
     if (action === "theme") { toggleTheme(); close(); }
     if (action === "switch") location.href = "index.html?switch=1";
+    if (action === "install") { close(); installApp(); }
     if (action === "logout") logout();
   });
   menu.querySelector("button")?.focus();

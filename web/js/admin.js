@@ -1,7 +1,7 @@
 import {
   sb, $, $$, esc, requireUser, renderShell, displayName, initials, showError, toast, busy,
   emptyHTML, announcementHTML, clubStyle, icon, openDialog, manageAccounts, makePassword,
-  USERNAME_RE, SCHOOL_NAME, FEATURES,
+  USERNAME_RE, SCHOOL_NAME, FEATURES, featureLabel,
 } from "./core.js";
 import { formatBytes } from "./media.js";
 
@@ -52,7 +52,7 @@ async function loadClubs() {
 
 async function loadPeople() {
   const { data, error } = await sb.from("profiles")
-    .select("id, username, full_name, grade, kind, club_id, is_disabled, created_at")
+    .select("id, username, full_name, grade, kind, club_id, manages, is_disabled, created_at")
     .order("full_name").limit(PEOPLE_LIMIT);
   if (error) showError(error, "Could not load people.");
   people = data ?? [];
@@ -129,7 +129,7 @@ function renderPeople() {
   $("#people-list").innerHTML = list.length
     ? list.slice(0, 200).map((p) => {
         const sub = peopleKind === "club_admin"
-          ? `${p.username} · ${clubName.get(p.club_id) ?? "?"}`
+          ? `${p.username}, ${clubName.get(p.club_id) ?? "?"}, ${p.manages?.length ? `runs ${p.manages.map(featureLabel).join(", ")}` : "runs everything"}`
           : [p.username, p.grade && `Grade ${p.grade}`].filter(Boolean).join(" · ");
         const self = p.id === profile.id;
         return `
@@ -138,6 +138,7 @@ function renderPeople() {
             <div class="who-col"><strong>${esc(displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
             <div class="actions">
               ${p.is_disabled ? `<span class="chip off">Off</span>` : ""}
+              ${p.kind === "club_admin" ? `<button class="icon-btn" data-action="manages" title="What this login runs" aria-label="What this login runs">${icon("settings", 17)}</button>` : ""}
               <button class="icon-btn" data-action="password" title="Reset password" aria-label="Reset password">${icon("key", 17)}</button>
               ${self ? "" : `
                 <button class="icon-btn" data-action="toggle" title="${p.is_disabled ? "Turn on" : "Turn off"}" aria-label="${p.is_disabled ? "Turn on" : "Turn off"}">${icon(p.is_disabled ? "check" : "ban", 17)}</button>
@@ -266,12 +267,18 @@ function clubLoginDialog(club) {
       <p class="muted small">Anyone you give this username and password to can manage this club: approve members, post announcements and edit its welcome page.</p>
       ${admins.length ? `<div class="list" style="margin-bottom:1rem">${admins.map((a) => `
         <div class="row-item"><span class="avatar">${icon("key", 16)}</span>
-          <div class="who-col"><strong>${esc(a.username)}</strong><span>${a.is_disabled ? "Turned off" : "Active"}</span></div></div>`).join("")}
+          <div class="who-col"><strong>${esc(a.username)}</strong><span>${a.manages?.length ? `Runs ${esc(a.manages.map(featureLabel).join(", "))}` : "Runs everything"}${a.is_disabled ? ", turned off" : ""}</span></div></div>`).join("")}
         <p class="hint">To reset a password or turn a login off, use People → Club admins.</p></div>` : ""}
       <div class="row two">
         <div class="field"><label for="l-user">New username</label><input id="l-user" name="username" autocapitalize="none" value="${esc(`${club.slug}-admin`.slice(0, 32))}"></div>
         <div class="field"><label for="l-pass">Password</label><input id="l-pass" name="password" value="${makePassword()}"></div>
       </div>
+      ${(club.features ?? []).length ? `
+        <div class="field"><label>This login runs</label>
+          <div class="feature-list">${club.features.map((f) => `
+            <label class="feature-toggle"><input type="checkbox" name="manages" value="${esc(f)}">
+              <span><b>${esc(featureLabel(f))}</b></span></label>`).join("")}</div>
+          <p class="hint">Leave all unticked to let this login run everything. Every login of the club can approve members, post announcements and edit the welcome page.</p></div>` : ""}
       <div id="l-result"></div>`,
   });
 
@@ -284,7 +291,10 @@ function clubLoginDialog(club) {
     form.showError("");
     await busy(e.submitter, async () => {
       try {
-        await manageAccounts({ action: "create", kind: "club_admin", club_id: club.id, username, password, full_name: `${club.name} admin` });
+        const manages = [...form.querySelectorAll('input[name="manages"]:checked')].map((x) => x.value);
+        const label = manages.length ? manages.map(featureLabel).join(" & ") : club.name;
+        await manageAccounts({ action: "create", kind: "club_admin", club_id: club.id, username, password, manages,
+          full_name: manages.length ? `${label} admin` : `${club.name} admin` });
         $("#l-result", form).innerHTML = credentialsHTML(username, password);
         e.submitter.classList.add("hidden");
         toast("Club admin login created");
@@ -439,6 +449,34 @@ function importDialog() {
   });
 }
 
+function managesDialog(person) {
+  const club = clubs.find((c) => c.id === person.club_id);
+  const features = club?.features ?? [];
+  const form = openDialog({
+    title: "What this login runs",
+    submitLabel: "Save",
+    body: `<p class="muted small"><b>${esc(person.username)}</b>, ${esc(club?.name ?? "club")}</p>
+      ${features.length ? `<div class="feature-list">${features.map((f) => `
+        <label class="feature-toggle"><input type="checkbox" name="manages" value="${esc(f)}" ${(person.manages ?? []).includes(f) ? "checked" : ""}>
+          <span><b>${esc(featureLabel(f))}</b></span></label>`).join("")}</div>
+        <p class="hint">Leave all unticked to let this login run everything.</p>`
+        : `<p class="muted">This club has no features switched on yet. Turn them on with the pencil button in Clubs.</p>`}`,
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const manages = [...form.querySelectorAll('input[name="manages"]:checked')].map((x) => x.value);
+    await busy(e.submitter, async () => {
+      try {
+        await manageAccounts({ action: "set_manages", user_id: person.id, manages });
+        form.close();
+        toast("Saved");
+        await loadPeople();
+        renderClubs();
+      } catch (err) { form.showError(err.message); }
+    });
+  });
+}
+
 function resetPasswordDialog(userId, username) {
   const form = openDialog({
     title: "Reset password",
@@ -493,6 +531,7 @@ $("#people-list").addEventListener("click", async (e) => {
   const person = people.find((p) => p.id === userId);
 
   if (btn.dataset.action === "password") return resetPasswordDialog(userId, username);
+  if (btn.dataset.action === "manages") return managesDialog(person);
 
   if (btn.dataset.action === "toggle") {
     const disable = !person.is_disabled;

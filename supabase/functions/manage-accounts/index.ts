@@ -8,10 +8,11 @@
 //
 // Actions (POST JSON body):
 //   { action: "create", kind: "student"|"club_admin", username, password,
-//     full_name?, grade?, club_id? }
+//     full_name?, grade?, club_id?, manages? }
 //   { action: "bulk_create", rows: [{ username, password, full_name?, grade? }] }
 //   { action: "reset_password", user_id, password }
 //   { action: "set_disabled", user_id, disabled: true|false }
+//   { action: "set_manages", user_id, manages: ["news", ...] }   (club admins; [] = all features)
 //   { action: "delete", user_id }
 // =====================================================================
 
@@ -103,6 +104,16 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
+      case "set_manages": {
+        const target = await getTarget(admin, body.user_id);
+        if (target.kind !== "club_admin") throw new UserError("Only club admin logins manage features.");
+        const manages = cleanManages(body.manages);
+        const { error } = await admin.auth.admin.updateUserById(target.id, { app_metadata: { manages } });
+        if (error) throw error;
+        await admin.from("profiles").update({ manages }).eq("id", target.id);
+        return json({ ok: true, manages });
+      }
+
       case "delete": {
         const target = await getTarget(admin, body.user_id);
         if (target.id === auth.user.id) throw new UserError("You can't delete your own account.");
@@ -149,7 +160,7 @@ async function createAccount(admin: any, domain: string, input: Record<string, a
       full_name: String(input.full_name ?? "").trim().slice(0, 100),
       grade: String(input.grade ?? "").trim().slice(0, 20),
     },
-    app_metadata: { kind, club_id: clubId },
+    app_metadata: { kind, club_id: clubId, manages: kind === "club_admin" ? cleanManages(input.manages) : [] },
   });
   if (error) {
     if (/already|exists|registered/i.test(error.message)) {
@@ -165,6 +176,12 @@ async function getTarget(admin: any, userId: unknown) {
   const { data } = await admin.from("profiles").select("id, kind").eq("id", userId).maybeSingle();
   if (!data) throw new UserError("That account doesn't exist.");
   return data as { id: string; kind: string };
+}
+
+// Feature keys like "news" or "showcase". Empty list = every feature.
+function cleanManages(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(String).filter((v) => /^[a-z_]{2,30}$/.test(v)))].slice(0, 20);
 }
 
 function checkPassword(password: unknown) {

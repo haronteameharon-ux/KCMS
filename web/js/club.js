@@ -5,6 +5,7 @@ import {
 import {
   postCardHTML, openViewer, contestHTML, awardCardHTML, likeButtonHTML,
 } from "./showcase.js";
+import { mastheadHTML, frontPageHTML, orderStories } from "./news.js";
 
 const profile = await requireUser();
 const slug = new URLSearchParams(location.search).get("c") ?? "";
@@ -115,7 +116,7 @@ $("#club-hero").addEventListener("click", async (e) => {
       if (err) return showError(err);
       toast(action === "leave" ? "You left the club." : "Request cancelled.");
       await renderHero();
-      if (currentTab === "news") showTab("news");
+      if (currentTab === "announcements") showTab("announcements");
     });
   }
 });
@@ -126,11 +127,12 @@ $("#club-hero").addEventListener("click", async (e) => {
 function tabList() {
   const tabs = [];
   if (hasFeature(club, "showcase")) tabs.push({ key: "showcase", label: "Showcase", icon: "image" });
+  if (hasFeature(club, "news")) tabs.push({ key: "news", label: "Kallamino News", icon: "news" });
   if (hasFeature(club, "contests")) {
     tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
     tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   }
-  tabs.push({ key: "news", label: "Announcements", icon: "megaphone" });
+  tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
   return tabs;
 }
 
@@ -155,6 +157,7 @@ async function showTab(key) {
   if (key === "showcase") return showShowcase(body);
   if (key === "contests") return showContests(body);
   if (key === "collection") return showCollection(body);
+  if (key === "news") return showPaper(body);
   return showNews(body);
 }
 
@@ -312,6 +315,40 @@ async function showCollection(body) {
 }
 
 // ------------------------------------------------------------------
+// Kallamino News (whole school reads it)
+// ------------------------------------------------------------------
+let articles = [];
+let paperSection = "All";
+
+async function showPaper(body) {
+  const cacheKey = `news:${club.id}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) { articles = cached; drawPaper(body); }
+  else body.innerHTML = `<p class="loading">Loading the news…</p>`;
+  const { data, error: err } = await sb.from("news_articles").select("*")
+    .eq("club_id", club.id).order("published_at", { ascending: false }).limit(40);
+  if (err) return showError(err, "Could not load the news.");
+  articles = data ?? [];
+  cacheSet(cacheKey, articles);
+  drawPaper(body);
+}
+
+function drawPaper(body) {
+  if (currentTab !== "news") return;
+  // Sections come from the stories themselves, nothing fixed in code.
+  const sections = ["All", ...new Set(orderStories(articles).map((a) => a.section))];
+  if (!sections.includes(paperSection)) paperSection = "All";
+  const shown = paperSection === "All" ? articles : articles.filter((a) => a.section === paperSection);
+  body.innerHTML = `
+    <section class="paper">
+      ${mastheadHTML({ clubName: club.name })}
+      ${sections.length > 2 ? `<nav class="section-nav" aria-label="Sections">${sections.map((s) =>
+        `<button data-section="${esc(s)}" class="${s === paperSection ? "active" : ""}">${esc(s)}</button>`).join("")}</nav>` : ""}
+      ${frontPageHTML(shown)}
+    </section>`;
+}
+
+// ------------------------------------------------------------------
 // Announcements (members only)
 // ------------------------------------------------------------------
 async function showNews(body) {
@@ -333,7 +370,7 @@ async function showNews(body) {
   const { data: news, error: err } = await sb.from("announcements")
     .select("*").eq("club_id", club.id).order("created_at", { ascending: false }).limit(50);
   if (err) return showError(err, "Could not load announcements.");
-  if (currentTab !== "news") return;
+  if (currentTab !== "announcements") return;
   body.innerHTML = `
     <div class="panel">
       <div class="notes">${(news ?? []).length ? news.map((a) => announcementHTML(a)).join("") : emptyHTML("No announcements yet.")}</div>
@@ -350,4 +387,6 @@ $("#club-body").addEventListener("click", async (e) => {
   if (voteBtn) return vote(Number(voteBtn.dataset.contest), Number(voteBtn.dataset.vote), voteBtn);
   const open = e.target.closest("[data-open]");
   if (open) return openPost(Number(open.dataset.open));
+  const sec = e.target.closest("[data-section]");
+  if (sec) { paperSection = sec.dataset.section; drawPaper($("#club-body")); }
 });

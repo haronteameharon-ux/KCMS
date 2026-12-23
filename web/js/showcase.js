@@ -20,10 +20,10 @@ export const TEXT_BACKGROUNDS = {
 };
 
 export const TEXT_FONTS = {
-  serif:   { label: "Book",       css: "Georgia, 'Noto Serif Ethiopic', 'Times New Roman', serif", canvas: 'Georgia, "Times New Roman", serif', upper: false },
-  sans:    { label: "Clean",      css: "Inter, system-ui, 'Noto Sans Ethiopic', sans-serif", canvas: "Inter, system-ui, sans-serif", upper: false },
-  display: { label: "Poster",     css: "Oswald, 'Arial Narrow', sans-serif", canvas: 'Oswald, "Arial Narrow", sans-serif', upper: true },
-  mono:    { label: "Typewriter", css: "'Courier New', ui-monospace, monospace", canvas: '"Courier New", monospace', upper: false },
+  serif:   { label: "Book",       css: "Newsreader, Georgia, 'Noto Serif Ethiopic', serif", canvas: "Newsreader, Georgia, serif", weight: 450, upper: false },
+  sans:    { label: "Clean",      css: "Figtree, system-ui, 'Noto Sans Ethiopic', sans-serif", canvas: "Figtree, system-ui, sans-serif", weight: 500, upper: false },
+  display: { label: "Poster",     css: "'Bricolage Grotesque', 'Noto Sans Ethiopic', sans-serif", canvas: "'Bricolage Grotesque', sans-serif", weight: 750, upper: false },
+  mono:    { label: "Typewriter", css: "'Courier New', ui-monospace, monospace", canvas: "'Courier New', monospace", weight: 600, upper: false },
 };
 
 export function cleanStyle(style = {}) {
@@ -44,7 +44,7 @@ export function textCardHTML(body, style, { full = false } = {}) {
   const bg = TEXT_BACKGROUNDS[s.bg], font = TEXT_FONTS[s.font];
   return `
     <div class="text-piece ${textSizeClass(body)} ${full ? "full" : ""}"
-         style="background:${bg.css};color:${bg.ink};font-family:${font.css};text-align:${s.align};${font.upper ? "text-transform:uppercase;" : ""}">
+         style="background:${bg.css};color:${bg.ink};font-family:${font.css};font-weight:${font.weight};text-align:${s.align};letter-spacing:${s.font === "display" ? "-.02em" : "0"}">
       <div class="text-piece-inner">${esc(body).replace(/\n/g, "<br>")}</div>
     </div>`;
 }
@@ -82,18 +82,21 @@ export function awardBadgesHTML(awards = []) {
     `<span class="badge-award" title="${esc(a.title)} · ${esc(new Date(a.awarded_at).toLocaleDateString())}">🏆 ${esc(a.title)}</span>`).join("");
 }
 
-// One card in the Showcase grid.
+// One card in the Showcase grid: picture, then title, maker, description.
 export function postCardHTML(post, { likes = 0, liked = false, canLike = false, awards = [] } = {}) {
+  const desc = post.kind === "text" ? "" : post.caption;
   return `
     <article class="post" data-post="${post.id}">
       <button class="post-media" data-open="${post.id}" aria-label="Open ${esc(post.title)}">${mediaHTML(post)}</button>
       <div class="post-info">
         ${awards.length ? `<div class="post-badges">${awardBadgesHTML(awards)}</div>` : ""}
-        <div class="post-row">
-          <div class="post-text">
-            <h3>${esc(post.title)}</h3>
-            <span>${esc([post.artist, post.category].filter(Boolean).join(" · "))}</span>
-          </div>
+        <div class="post-text">
+          <h3>${esc(post.title)}</h3>
+          ${post.artist ? `<span class="post-by">by ${esc(post.artist)}</span>` : ""}
+        </div>
+        ${desc ? `<p class="post-desc">${esc(desc)}</p>` : ""}
+        <div class="post-foot">
+          ${post.category ? `<span class="chip">${esc(post.category)}</span>` : ""}
           ${likeButtonHTML(post.id, likes, liked, canLike)}
         </div>
       </div>
@@ -123,7 +126,8 @@ export function awardCardHTML(a) {
       <div class="award-ribbon">🏆 ${esc(a.title)}<small>${new Date(a.awarded_at).toLocaleDateString(undefined, { month: "short", year: "numeric", day: "numeric" })}</small></div>
       ${a.kind === "video" && a.video_url ? `<a href="${esc(a.video_url)}" target="_blank" rel="noopener">${visual}</a>` : visual}
       <div class="post-info">
-        <div class="post-text"><h3>${esc(a.post_title)}</h3><span>${esc(a.artist || "")}${a.votes ? ` · ${a.votes} ${a.votes === 1 ? "vote" : "votes"}` : ""}</span></div>
+        <div class="post-text"><h3>${esc(a.post_title)}</h3>
+          <span class="post-by">${a.artist ? `by ${esc(a.artist)}` : ""}${a.votes ? `${a.artist ? ", " : ""}${a.votes} ${a.votes === 1 ? "vote" : "votes"}` : ""}</span></div>
       </div>
     </article>`;
 }
@@ -170,7 +174,7 @@ export function openViewer(post, { likes = 0, liked = false, canLike = false, aw
         <div class="post-row">
           <div class="post-text">
             <h2>${esc(post.title)}</h2>
-            <span>${esc([post.artist, post.category, formatDate(post.created_at)].filter(Boolean).join(" · "))}</span>
+            <span class="post-by">${post.artist ? `by ${esc(post.artist)}, ` : ""}${formatDate(post.created_at)}</span>
           </div>
           ${likeButtonHTML(post.id, likes, liked, canLike)}
         </div>
@@ -254,7 +258,7 @@ export async function textToImage(post, clubName = "") {
   let size = 76, lines = [];
   // Shrink the font until the text fits.
   for (; size >= 22; size -= 2) {
-    ctx.font = `${font.upper ? 500 : 400} ${size}px ${font.canvas}`;
+    ctx.font = `${font.weight} ${size}px ${font.canvas}`;
     lines = wrap(ctx, text, maxW);
     if (lines.length * size * 1.35 <= maxH) break;
   }
@@ -267,10 +271,10 @@ export async function textToImage(post, clubName = "") {
 
   ctx.globalAlpha = 0.85;
   ctx.textAlign = "left";
-  ctx.font = `600 34px Inter, system-ui, sans-serif`;
+  ctx.font = `700 34px 'Bricolage Grotesque', Figtree, sans-serif`;
   ctx.fillText(post.title, pad, H - pad - 40);
   ctx.globalAlpha = 0.65;
-  ctx.font = `400 28px Inter, system-ui, sans-serif`;
+  ctx.font = `500 28px Figtree, system-ui, sans-serif`;
   ctx.fillText([post.artist, clubName || "Kallamino Clubs"].filter(Boolean).join(" · "), pad, H - pad + 4);
 
   return new Promise((r) => canvas.toBlob(r, "image/png"));
@@ -304,12 +308,22 @@ export function timeLeft(iso) {
   return `Ends in ${Math.max(1, m)} min`;
 }
 
+export const CONTEST_KINDS = {
+  any: { label: "Images and writing", icon: "trophy" },
+  photo: { label: "Images", icon: "image" },
+  text: { label: "Writing", icon: "pen" },
+};
+
 // results: Map(postId -> votes) or null when hidden
 export function contestHTML(contest, posts, { myVote = null, canVote = false, results = null, voters = 0, adminControls = "" } = {}) {
   const open = new Date(contest.ends_at) > Date.now();
   const total = results ? [...results.values()].reduce((a, b) => a + b, 0) : 0;
   const top = results ? Math.max(0, ...results.values()) : 0;
-  const entries = posts.map((p) => {
+  const kind = CONTEST_KINDS[contest.entry_kind] ?? CONTEST_KINDS.any;
+  // Show results largest first once they're visible.
+  const ordered = results ? [...posts].sort((a, b) => (results.get(b.id) ?? 0) - (results.get(a.id) ?? 0)) : posts;
+
+  const entries = ordered.map((p) => {
     const votes = results?.get(p.id) ?? 0;
     const pct = total ? Math.round((votes / total) * 100) : 0;
     const won = !open && results && votes === top && top > 0;
@@ -317,27 +331,40 @@ export function contestHTML(contest, posts, { myVote = null, canVote = false, re
       <div class="entry ${myVote === p.id ? "mine" : ""} ${won ? "won" : ""}" data-entry="${p.id}">
         <button class="entry-media" data-open="${p.id}" aria-label="Open ${esc(p.title)}">${miniCardHTML(p)}</button>
         <div class="entry-info">
-          <strong>${won ? "🏆 " : ""}${esc(p.title)}</strong>
-          <span>${esc(p.artist || "")}</span>
-          ${results ? `<div class="bar"><i style="width:${pct}%"></i></div><span class="small">${votes} ${votes === 1 ? "vote" : "votes"} · ${pct}%</span>` : ""}
+          <div class="entry-top">
+            <div>
+              <strong>${won ? "🏆 " : ""}${esc(p.title)}</strong>
+              ${p.artist ? `<span class="by">by ${esc(p.artist)}</span>` : ""}
+            </div>
+            ${results ? `<span class="entry-pct">${pct}%</span>` : ""}
+          </div>
+          ${results ? `<div class="bar" role="img" aria-label="${pct} percent"><i style="--w:${pct}%"></i></div>
+            <span class="votes-line">${votes} ${votes === 1 ? "vote" : "votes"}</span>` : ""}
+          ${open && canVote ? `<button class="btn small ${myVote === p.id ? "primary" : ""}" data-vote="${p.id}" data-contest="${contest.id}">
+              ${myVote === p.id ? `${icon("check", 15)} Your vote` : "Vote for this"}</button>` : ""}
         </div>
-        ${open && canVote ? `<button class="btn small ${myVote === p.id ? "primary" : ""}" data-vote="${p.id}" data-contest="${contest.id}">
-            ${myVote === p.id ? `${icon("check", 15)} Your vote` : "Vote"}</button>` : ""}
       </div>`;
   }).join("");
 
+  const note = open
+    ? (results ? "Live results, only you can see these." : "Results appear when voting ends.")
+    : "Winners are kept in the Collection.";
+
   return `
     <article class="panel contest" data-contest-card="${contest.id}">
-      <div class="panel-head">
+      <div class="contest-head">
         <div>
+          <span class="contest-kind">${icon(kind.icon, 14)} ${kind.label}</span>
           <h2>${esc(contest.title)}</h2>
-          ${contest.description ? `<p class="muted small" style="margin:.25rem 0 0">${esc(contest.description)}</p>` : ""}
+          ${contest.description ? `<p class="muted small" style="margin:.3rem 0 0">${esc(contest.description)}</p>` : ""}
         </div>
-        <span class="chip ${open ? "pending" : "ok"}">${open ? `${icon("clock", 13)} ${timeLeft(contest.ends_at)}` : "Finished"}</span>
       </div>
-      <p class="muted small">${voters} ${voters === 1 ? "student has" : "students have"} voted${
-        open ? (results ? " · live results (only you see these)" : " · results show when voting ends") : " · winners are in the Collection"}</p>
+      <div class="contest-meta">
+        <span class="countdown ${open ? "" : "done"}">${icon(open ? "clock" : "check", 14)} ${open ? timeLeft(contest.ends_at) : "Voting closed"}</span>
+        <span class="chip">${voters} ${voters === 1 ? "vote" : "votes"} cast</span>
+      </div>
       <div class="entries">${entries || '<p class="empty">No entries.</p>'}</div>
+      <p class="muted small" style="margin:.8rem 0 0">${note}</p>
       ${adminControls}
     </article>`;
 }

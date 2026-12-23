@@ -43,7 +43,25 @@ any feature; nothing is built for one club only.
 | Feature | Club admin | Students (members or not) |
 |---|---|---|
 | **Showcase** | Posts photos (up to 10 per post), writing (poems, stories, ideas) shown on a coloured background, and Telegram video links | Browse, open, like, download photos, save writing as a picture |
-| **Contests & Collection** | Starts a contest (e.g. "Artwork of the Month"), picks entries from the Showcase, sets the end time, sees live results | Vote once per contest (can change until it ends); results appear when voting ends |
+| **Contests & Collection** | Starts a contest (e.g. "Artwork of the Month"), chooses Images, Writing or Mixed, picks entries from the Showcase, sets the end time, sees live results | Vote once per contest (can change until it ends); results appear when voting ends |
+| **Kallamino News** | Writes newspaper-style stories: section, headline, summary, reporter, cover photo with caption, subheadings, quotes and lists; marks one top story | Read the front page, filter by section, open full articles. The latest stories also appear on everyone's home page |
+
+**Several admin logins per club.** One club can have more than one admin login, each
+running different features. For example, the Mini Media & Art Club has one page but
+two logins:
+
+```
+python3 scripts/import_accounts.py club-admin --club mini-media-art --username media-admin --manages news
+python3 scripts/import_accounts.py club-admin --club mini-media-art --username art-admin --manages showcase,contests
+```
+
+(or create them on the admin page: Clubs, key icon, tick what the login runs).
+A login with nothing ticked runs everything. Every login of a club can approve
+members, post announcements and edit the welcome page.
+
+**Weekly photo limit.** Each admin login can upload **10 images per week** (News cover
+photos included). Writing is unlimited. The week starts on Monday in the school's time
+zone. Both values live in the `app_settings` table, so they can be changed without code.
 
 **How space is saved**
 
@@ -67,7 +85,17 @@ doesn't need to create a new link for every view and phones can cache them.
 - Photos are uploaded with a 1-year cache time (their files never change).
 - After a big update, change `VERSION` at the top of `web/sw.js` so every phone
   drops its old copy.
-- The site can be installed to the home screen (manifest + icons included).
+- **Install app:** the login page and the avatar menu have an *Install app* button.
+  It adds the website to the phone's home screen, where it opens full screen like an app.
+  Nothing comes from an app store. On iPhone it shows the steps (Safari, Share,
+  Add to Home Screen), because iPhones don't allow one-tap install.
+
+## Design
+
+- Fonts: Bricolage Grotesque (headings), Figtree (text), Newsreader (Kallamino News only).
+- Colours: ink-indigo text on cool white, school blue and purple, gold only for winners.
+- The woven *tibeb* border (as on Habesha cloth) marks club posters, the News masthead
+  and contest winners.
 
 ## Themes
 
@@ -88,6 +116,7 @@ web/                        the website (HTML, CSS, JavaScript) - this is what g
 supabase/sql/
   01_base.sql               accounts, clubs, join requests, announcements + security rules
   02_showcase_contests.sql  Showcase, Contests, Collection, photo storage
+  03_news_admins_limits.sql Kallamino News, split club admins, weekly photo limit, contest types
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 web/sw.js                   speed cache (app files, fonts, photos)
@@ -101,10 +130,10 @@ scripts/
 
 1. Make a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor → New query**, paste all of `supabase/sql/01_base.sql`, press **Run**.
-3. Do the same with `supabase/sql/02_showcase_contests.sql`. This also creates the
-   photo storage bucket called `media`.
+3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
+   photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
-   (the Mini Media & Art Club gets Showcase and Contests switched on).
+   (the Mini Media & Art Club gets Showcase, Contests and Kallamino News switched on).
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"
