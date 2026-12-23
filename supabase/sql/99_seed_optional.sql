@@ -49,5 +49,5 @@ update public.clubs set features = array['showcase', 'contests', 'news'] where s
 -- Charity & ዓድኻ ፍለጥ: donations, heritage stories and the quiz.
 update public.clubs set features = array['donations', 'heritage', 'quiz'] where slug = 'charity-adikha-flet';
 
--- Health & Campus: Trace it (tags on the campus map).
-update public.clubs set features = array['trace'] where slug = 'health-campus';
+-- Health & Campus: Trace it, Fix-it board, clean areas, campaigns, Ask, tip of the week.
+update public.clubs set features = array['trace', 'fixit', 'clean', 'campaigns', 'ask', 'tips'] where slug = 'health-campus';

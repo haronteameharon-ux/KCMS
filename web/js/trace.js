@@ -87,7 +87,7 @@ export async function mountTrace(el, { club, profile, isAdmin = false, placesLis
         </div>
         <div class="trace-actions">
           <button class="btn small" type="button" data-show="${t.id}">${icon("pin", 15)} Map</button>
-          ${!t.mine && t.status === "open" && canAdd ? `<button class="btn small ${t.i_me_too ? "primary" : ""}" type="button" data-metoo="${t.id}" aria-pressed="${t.i_me_too}">Me too</button>` : ""}
+          ${!t.mine && t.status === "open" && canAdd && !isAdmin ? `<button class="btn small ${t.i_me_too ? "primary" : ""}" type="button" data-metoo="${t.id}" aria-pressed="${t.i_me_too}">Me too</button>` : ""}
           ${isAdmin ? `<button class="btn small" type="button" data-fix="${t.id}">${t.status === "fixed" ? "Reopen" : `${icon("check", 15)} Fixed`}</button>` : ""}
           ${t.mine || isAdmin ? `<button class="icon-btn danger" type="button" data-del="${t.id}" aria-label="Delete tag" title="Delete">${icon("trash", 17)}</button>` : ""}
         </div>

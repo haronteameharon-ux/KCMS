@@ -3,8 +3,9 @@
 // 0,0 = middle of the main school building. Traced from satellite screenshots,
 // so positions are close (about 5-15 m), not surveyed.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
+import { C, PLACES, nearestPlace } from "./campus-places.js";
 
-export { THREE };
+export { THREE, PLACES, nearestPlace };
 
 const S = 0.327, OX = 395, OY = 1580;
 const ov = (x, y) => [(x - OX) * S, (y - OY) * S];          // wide screenshot pixel -> metres
@@ -15,95 +16,17 @@ export const BOARD = { x0: -178, x1: 236, z0: -458, z1: 428 };
 // North, from the compass on the screenshots (left and a little down).
 export const NORTH = { x: -0.95, z: 0.3 };
 
-const C = {
-  ground: 0xe7e0d1, board: 0xcdbd9c, wall: "#f3eee5", win: "#6c7581",
-  roof: 0xc77b5d, roofMain: 0xcc6f4f, roofPink: 0xc49c99, roofMetal: 0xd0d4d7, roofGrey: 0xaba69f, roofBrown: 0xa97c61,
-  pave: 0xdcd5c8, asphalt: 0xc9c6c0, road: 0xd2cdc3, track: 0xd8c7a6, grass: 0xd6d9ba, garden: 0xb9cba3, lawn: 0x9fbf8a,
-  gravel: 0xe3d3ad, redfield: 0xe0bfb2, field: 0xd5c4a0, water: 0x8eb7c3, canopy: 0x8ea77a, palm: 0x7b9866, wind: 0x6f8b5d,
-  trunk: 0x86705e, thatch: 0xc8ad6e, tap: 0x2f7fd8, rust: 0x9c6b4a,
-};
 
-// ---------------------------------------------------------------------------
-// Places: names and notes shown on labels and cards.
-// ---------------------------------------------------------------------------
-export const PLACES = [
-  { id: "main", name: "Main school building", x: 0, z: 0, h: 9, dist: 120, major: true, sw: C.roofMain,
-    note: "Two long classroom wings around an open inner courtyard, joined at the north end and by a covered walkway in the middle.", size: "About 35 × 52 m" },
-  { id: "parking", name: "Parking", x: -6, z: -67, h: 2, dist: 120, sw: C.asphalt,
-    note: "Car park north of the main building, with planted tree islands.", size: "About 30 × 54 m" },
-  { id: "hall", name: "Hall", x: 35, z: -80, h: 10, dist: 130, major: true, sw: C.roof,
-    note: "The hall, with a square west block, a cross wing in the middle and a long east wing. A paved band and a lawn square lie between it and the stage.", size: "About 50 × 16 m" },
-  { id: "alula", name: "Alula's cafe", x: 48, z: -91, h: 4, dist: 70, sw: C.thatch,
-    note: "Paved corner on the north side of the hall: a very small lawn in the middle, small chairs and a grass-roofed shelter parallel to the hall.", size: "About 15 × 7 m" },
-  { id: "stage", name: "Stage", x: 30.5, z: -40.5, h: 3, dist: 90, sw: 0xd9d4ca,
-    note: "Raised stage with steps on its south side, facing the red field.", size: "About 29 × 13 m" },
-  { id: "redfield", name: "Red field", x: 29.7, z: -23, h: 2, dist: 90, sw: C.redfield,
-    note: "Paved red field between the stage and the main building's east wing.", size: "About 27 × 20 m" },
-  { id: "library", name: "Library", x: 66, z: -28, h: 8, dist: 100, major: true, sw: C.roofMetal,
-    note: "The top bays of the long metal-roofed building east of the red field.", size: "About 27 × 20 m" },
-  { id: "stem", name: "STEM", x: 69, z: 0, h: 8, dist: 110, major: true, sw: C.roofMetal,
-    note: "STEM rooms in the lower bays of the long metal-roofed building.", size: "About 28 × 31 m" },
-  { id: "garden", name: "Garden building", x: 8.8, z: -119.4, h: 7, dist: 100, sw: C.garden,
-    note: "Small two-part building inside its own walled garden, beside the north road.", size: "Garden about 24 × 32 m" },
-  { id: "dorm1", name: "Girls dormitory", x: -33, z: -104.6, h: 9, dist: 110, major: true, sw: C.roofPink,
-    note: "Square pink-roofed building with a low porch on its south side.", size: "About 22 × 26 m" },
-  { id: "dorm2", name: "Girls dormitory", x: -48, z: -160.6, h: 8, dist: 110, sw: C.roofGrey,
-    note: "Long grey-roofed building with a lower wing, north of the stores.", size: "About 28 × 12 m" },
-  { id: "gym", name: "Gym", x: -58.5, z: -81.4, h: 8, dist: 90, major: true, sw: C.roof,
-    note: "The first of the angled square blocks, nearest the road.", size: "About 16 × 16 m" },
-  { id: "stores", name: "Stores", x: -88, z: -120, h: 8, dist: 160, sw: C.roof,
-    note: "The other angled square blocks, used as stores.", size: "Each about 16 × 16 m" },
-  { id: "court", name: "Sports court", x: -90, z: -64, h: 2, dist: 100, sw: 0xe5e1d8,
-    note: "Concrete court among the west blocks.", size: "About 28 × 18 m" },
-  { id: "reservoir", name: "Water reservoir", x: -118, z: -48, h: 3, dist: 90, sw: C.water,
-    note: "Open concrete water tank at the west edge of the campus.", size: "About 12 × 18 m" },
-  { id: "southwest", name: "South-west block", x: -58.9, z: -40.9, h: 9, dist: 110, sw: C.roofPink,
-    note: "Pink-roofed building just west of the west road.", size: "About 20 × 24 m" },
-  { id: "roundgarden", name: "Round garden", x: 2, z: 62, h: 2, dist: 110, major: true, sw: C.garden,
-    note: "Circular garden with eight paths meeting at a centre circle, ringed by palms, south of the main building.", size: "About 29 m across" },
-  { id: "avenue", name: "South park strip", x: -14, z: 122, h: 2, dist: 190, sw: C.grass,
-    note: "Palm-lined park between the two roads that run south from the main building, with a second, smaller circle.", size: "About 110 m long" },
-  { id: "greenhouse", name: "Greenhouse", x: 60.2, z: 84, h: 6, dist: 100, sw: 0xf4f6f4,
-    note: "Long greenhouse tunnel east of the park strip.", size: "About 42 × 8 m" },
-  { id: "shadenet", name: "Shade-net nursery", x: 20, z: 128.5, h: 5, dist: 90, sw: 0x4f6550,
-    note: "Dark shade-net structure beside the east road.", size: "About 11 × 21 m" },
-  { id: "busruin", name: "Bus ruin", x: -31.5, z: 299, h: 5, dist: 80, sw: C.rust,
-    note: "An old bus left in the tree-lined avenue that leads to the gate.", size: "About 10 m long" },
-  { id: "gate", name: "Gate", x: -41, z: 388, h: 6, dist: 110, major: true, sw: 0xd9d4ca,
-    note: "The school gate, where the avenue meets the main road.", size: "" },
-  { id: "farms", name: "Farm plots", x: -95, z: 255, h: 2, dist: 330, major: true, sw: C.field,
-    note: "Ploughed plots split by rows of trees, either side of the avenue to the gate.", size: "Each about 100 × 60 m" },
-  { id: "park", name: "Park", x: 4, z: -205, h: 3, dist: 160, major: true, sw: C.grass,
-    note: "Open park with crossing footpaths between the cafeteria and the row houses.", size: "About 80 × 100 m" },
-  { id: "house", name: "House", x: 16.4, z: -225.6, h: 8, dist: 70, sw: C.roofPink, note: "", size: "" },
-  { id: "rows", name: "Row houses", x: 54, z: -207.6, h: 7, dist: 120, major: true, sw: 0xc98a6c,
-    note: "A row of small joined houses with garden beds beside it.", size: "About 63 m long" },
-  { id: "clinic", name: "Clinic", x: 97.5, z: -192.9, h: 7, dist: 110, major: true, sw: 0xc98a6c,
-    note: "The clinic: the east row of small joined buildings.", size: "About 54 m long" },
-  { id: "greathall", name: "Cafeteria", x: -11.4, z: -300, h: 12, dist: 170, major: true, sw: C.roof,
-    note: "Cafeteria in a walled yard. In front: horseshoe-shaped stepped seating and a round fountain.", size: "About 42 × 43 m, yard 49 × 49 m" },
-  { id: "northlong", name: "North block", x: -18.4, z: -347, h: 7, dist: 100, sw: 0xb88c7a,
-    note: "Long, narrow building just north of the cafeteria's yard.", size: "About 27 × 9 m" },
-  { id: "pinkblock", name: "Pink-roof block", x: 68, z: -281, h: 8, dist: 110, sw: C.roofPink,
-    note: "Building with a pink roof and a small east wing.", size: "About 26 × 21 m" },
-  { id: "metal", name: "Metal-roof block", x: 100, z: -310, h: 9, dist: 110, sw: C.roofMetal,
-    note: "Large building under a light metal roof, with two water tanks at its north end.", size: "About 23 × 30 m" },
-  { id: "football", name: "Football field", x: 150, z: -410, h: 2, dist: 220, major: true, sw: 0xd9c7a1,
-    note: "Dirt football pitch at the top of the campus.", size: "About 96 × 62 m" },
-  { id: "tap1", name: "Water tap", x: -14.4, z: -87.6, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
-    note: "Water tap at the north-west side of the parking, between the girls dormitory and the garden building.", size: "" },
-  { id: "tap2", name: "Water taps (4)", x: 49, z: 3, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
-    note: "A line of four taps on the paved yard between the main building and STEM, by the palms.", size: "" },
-  { id: "tap3", name: "Water tap", x: 84, z: -236, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
-    note: "Water tap among the trees between the pink-roof block and the clinic.", size: "" },
-];
+
+
 
 // ---------------------------------------------------------------------------
 // Builder
 // ---------------------------------------------------------------------------
-export function buildCampus({ shadowSize = 4096 } = {}) {
+export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   const scene = new THREE.Scene();
-  const circles = [], segs = [], rects = [], pickables = [], trees = [];
+  const circles = [], segs = [], rects = [], pickables = [], trees = [], hedges = [], bcircles = [];
+  const sway = { uTime: { value: 0 } };
 
   // light
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd6cab6, 1.05));
@@ -147,6 +70,16 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
     x.fillStyle = "rgba(120, 95, 60, .16)";
     for (let i = 0; i < 64; i += 8) x.fillRect(i, 0, 3, 64);
   });
+  const flowerTex = canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = "#9cbb7f"; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(70,110,60,${Math.random() * 0.35})`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    const cols = ["#f2c14e", "#e8739a", "#f4efe6", "#c9a0e8", "#ef6f5e", "#ffd6e0"];
+    for (let i = 0; i < 520; i++) {
+      x.fillStyle = cols[i % cols.length];
+      x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1.2 + Math.random() * 1.6, 0, 7); x.fill();
+    }
+  });
+  const tiled = (tex, rx, ry) => { const t = tex.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return t; };
   const M = {
     wall: new THREE.MeshStandardMaterial({ map: windowTex, roughness: 0.95 }),
     wallPlain: new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.95 }),
@@ -285,6 +218,7 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
       remember(roof, pl); g.add(roof);
       const [wx, wz] = toWorld(px, pz, x, z, rot);
       circles.push({ x: wx, z: wz, r: Math.hypot(p.w, p.d) / 2 + 1.2 });
+      bcircles.push({ x: wx, z: wz, r: Math.hypot(p.w, p.d) / 2 });
     }
     scene.add(g);
     return g;
@@ -313,6 +247,8 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
     }
   };
   const tree = (x, z, s = 3, kind = "tree") => trees.push({ x, z, s, kind });
+  const hedge = (a, b) => hedges.push([a, b]);
+  const flowerBed = (x, z, w, d, opts = {}) => rectFlat(x, z, w, d, 0xffffff, 2, { block: false, ...opts, map: flowerTex });
   const tapStand = (x, z, n, place, alongZ = true) => {
     const L = 0.9 + n * 1.1;
     box(x, z, alongZ ? 0.4 : L, 1.0, alongZ ? L : 0.4, M.concrete, { place });
@@ -360,6 +296,10 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
     { x: 0, z: 23, w: 7.5, d: 6, h: 3.3, roof: "flat", color: 0x9a968f, windows: false },
   ] });
   rectFlat(0, 1, 7, 44, C.pave, 1, { block: false });
+  flowerBed(0, -13.5, 4.4, 10); flowerBed(0, 9, 4.4, 11);
+  flowerBed(-3.2, 37, 2.2, 14); flowerBed(3.2, 37, 2.2, 14);
+  hedge([-20.2, -24], [-20.2, 24]); hedge([-16, -28.6], [-4, -28.6]); hedge([4, -28.6], [16, -28.6]);
+  hedge([-22.4, -92], [-22.4, -42]); hedge([-20, -38.6], [-12, -38.6]); hedge([1, -38.6], [8, -38.6]);
 
   // ---- Parking with tree islands --------------------------------------------
   rectFlat(-6, -67, 30, 54, C.asphalt, 1, { place: "parking" });
@@ -385,6 +325,8 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
   rectFlat(29.5, -66, 44, 7, C.pave, 1);                                               // paved band
   rectFlat(27.5, -53.5, 34, 15, C.gravel, 1, { place: "hall" });                       // gravel square
   rectFlat(27.5, -53.5, 9, 12, C.lawn, 2, { block: false });
+  flowerBed(18.5, -53.5, 4, 12); flowerBed(36.5, -53.5, 4, 12);
+  hedge([10.8, -61], [10.8, -46.5]); hedge([44.2, -61], [44.2, -46.5]);
   tree(27.5, -55, 2.6);
   // Alula's cafe on the north side of the hall's east wing
   {
@@ -439,7 +381,7 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
   // ---- Round garden, park strip, bus ruin, gate -----------------------------
   {
     const [gx, gz] = [2, 62];
-    circleFlat(gx, gz, 14.5, C.garden, 1, { place: "roundgarden" });
+    circleFlat(gx, gz, 14.5, 0xffffff, 1, { place: "roundgarden", map: tiled(flowerTex, 4, 4) });
     ringFlat(gx, gz, 12.4, 14.2, C.pave, 2, { place: "roundgarden" });
     ringFlat(gx, gz, 2.2, 4, C.pave, 2, { place: "roundgarden" });
     for (let i = 0; i < 8; i++) {
@@ -536,7 +478,7 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
       m.castShadow = m.receiveShadow = true; remember(m, "greathall"); scene.add(m);
     }
     circles.push({ x: SX, z: SZ, r: 15 });
-    circleFlat(SX, SZ, 10.5, C.grass, 1, { block: false });
+    circleFlat(SX, SZ, 10.5, 0xffffff, 1, { block: false, map: tiled(flowerTex, 3, 3) });
     ribbon([[SX - 1.8, GZ + 26], [SX - 1.8, SZ + 8]], 1.4, C.pave, 2, { block: false });
     ribbon([[SX + 1.8, GZ + 26], [SX + 1.8, SZ + 8]], 1.4, C.pave, 2, { block: false });
     cylinder(SX, SZ + 10.4, 3.6, 0.7, M.concrete, { place: "greathall" });
@@ -642,18 +584,67 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
   {
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 5200; i++) {
-      const x = BOARD.x0 + rnd() * (BOARD.x1 - BOARD.x0), z = BOARD.z0 + rnd() * (BOARD.z1 - BOARD.z0);
-      const keep = z < -150 ? 0.45 : z > 180 ? 0.18 : 0.55;
-      if (rnd() > keep || blocked(x, z, 1.2)) continue;
-      const big = rnd() < 0.3;
-      tree(x, z, big ? 2.2 + rnd() * 1.6 : 0.9 + rnd() * 1.1, big ? "tree" : "bush");
+    // soft green patches between the buildings
+    for (let i = 0; i < (lite ? 30 : 70); i++) {
+      const x = -70 + rnd() * 190, z = -340 + rnd() * 440, rx = 4 + rnd() * 9, rz = 3 + rnd() * 7;
+      if (!blocked(x, z, Math.max(rx, rz))) ellipseFlat(x, z, rx, rz, 0xcad7a8, 0, { block: false, rot: rnd() * 180 });
     }
+    // flowering shrubs and small cypresses along building walls
+    for (const b of bcircles) {
+      if (b.r > 40) continue;
+      for (let k = 0; k < (lite ? 3 : 7); k++) {
+        const a = rnd() * Math.PI * 2, d = b.r + 1.6 + rnd() * 2.5;
+        const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
+        if (blocked(x, z, 0.4)) continue;
+        tree(x, z, 0.6 + rnd() * 0.5, rnd() < 0.15 ? "cypress" : "flower");
+      }
+    }
+    // the hillside
+    for (let i = 0; i < (lite ? 4200 : 8500); i++) {
+      const x = BOARD.x0 + rnd() * (BOARD.x1 - BOARD.x0), z = BOARD.z0 + rnd() * (BOARD.z1 - BOARD.z0);
+      const core = x > -80 && x < 140 && z > -360 && z < 100;
+      const keep = core ? 0.55 : z < -150 ? 0.5 : z > 180 ? 0.16 : 0.5;
+      if (rnd() > keep || blocked(x, z, 1.2)) continue;
+      const r = rnd();
+      if (r < 0.1) tree(x, z, 2.2 + rnd() * 1.4, "acacia");
+      else if (r < 0.32) tree(x, z, 2.2 + rnd() * 1.6, "tree");
+      else if (r < 0.37 && core) tree(x, z, 0.7 + rnd() * 0.4, "flower");
+      else tree(x, z, 0.8 + rnd() * 1.2, "bush");
+    }
+  }
+  // hedges
+  if (hedges.length) {
+    const parts = [];
+    for (const [a, b] of hedges) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2));
+      for (let i = 0; i < n; i++) parts.push([a[0] + (b[0] - a[0]) * (i + 0.5) / n, a[1] + (b[1] - a[1]) * (i + 0.5) / n, Math.atan2(b[1] - a[1], b[0] - a[0]), L / n]);
+    }
+    const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x6f9459, roughness: 0.95 }), parts.length);
+    const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    parts.forEach(([x, z, ang, len], i) => {
+      qq.setFromAxisAngle(up, -ang);
+      mm.compose(new THREE.Vector3(x, 0.55, z), qq, new THREE.Vector3(len + 0.15, 1.1, 0.9));
+      hm.setMatrixAt(i, mm);
+    });
+    hm.castShadow = hm.receiveShadow = true;
+    scene.add(hm);
   }
   {
     const canopyGeo = new THREE.IcosahedronGeometry(1, 1);
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 1, 5); trunkGeo.translate(0, 0.5, 0);
-    const canopy = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), trees.length);
+    const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+    canopyMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = sway.uTime;
+      shader.vertexShader = "uniform float uTime;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3][0] * 0.13 + instanceMatrix[3][2] * 0.07;
+          float k = max(position.y + 0.6, 0.0);
+          transformed.x += sin(uTime * 1.5 + ph) * 0.05 * k;
+          transformed.z += cos(uTime * 1.2 + ph * 1.3) * 0.04 * k;
+        #endif`);
+    };
+    const canopy = new THREE.InstancedMesh(canopyGeo, canopyMat, trees.length);
+    const FLOWERS = [0xe8739a, 0xf2c14e, 0xef6f5e, 0xc9a0e8, 0xf4efe6, 0x8fb06f];
     const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: C.trunk, roughness: 1 }), trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     let nt = 0;
@@ -663,6 +654,9 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
       if (t.kind === "palm") { th = 6 + Math.random() * 2.5; cy = th + 0.4; sx = 2.5; sy = 0.75; base = C.palm; }
       else if (t.kind === "bush") { cy = s * 0.45; sx = s; sy = s * 0.62; base = C.canopy; }
       else if (t.kind === "wind") { th = s * 0.9; cy = th + s * 0.9; sx = s * 0.85; sy = s * 1.25; base = C.wind; }
+      else if (t.kind === "acacia") { th = 2.6 + s * 0.5; cy = th + 0.45; sx = s * 1.55; sy = s * 0.36; base = 0x7f9a5e; }
+      else if (t.kind === "cypress") { th = 0.5; cy = th + s * 1.7; sx = s * 0.6; sy = s * 2; base = 0x5f7d55; }
+      else if (t.kind === "flower") { cy = s * 0.42; sx = s; sy = s * 0.62; base = FLOWERS[Math.floor(Math.random() * FLOWERS.length)]; }
       else { th = s * 0.75; cy = th + s * 0.75; sx = s; sy = s * 0.85; base = C.canopy; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
       m.compose(new THREE.Vector3(t.x, cy, t.z), q, new THREE.Vector3(sx * j, sy * j, sx * j));
@@ -670,7 +664,7 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
       col.setHex(base).offsetHSL((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08);
       canopy.setColorAt(i, col);
       if (th > 0) {
-        const tw = t.kind === "palm" ? 1.3 : 1 + s * 0.15;
+        const tw = t.kind === "palm" ? 1.3 : t.kind === "acacia" ? 0.9 + s * 0.1 : 1 + s * 0.15;
         m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(tw, th + 0.2, tw));
         trunks.setMatrixAt(nt++, m);
       }
@@ -681,15 +675,5 @@ export function buildCampus({ shadowSize = 4096 } = {}) {
     scene.add(canopy, trunks);
   }
 
-  return { scene, sun, pickables, places: PLACES };
-}
-
-// Name of the closest place to a point, for "near ..." text.
-export function nearestPlace(x, z) {
-  let best = null, bd = Infinity;
-  for (const p of PLACES) {
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d < bd) { bd = d; best = p; }
-  }
-  return { place: best, distance: bd };
+  return { scene, sun, pickables, places: PLACES, sway };
 }

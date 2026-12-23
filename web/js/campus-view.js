@@ -90,24 +90,34 @@ export function mountCampus(el, opts = {}) {
   const q = (s) => root.querySelector(s);
 
   const small = () => root.clientWidth < 760;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Lighter model on weaker phones so it stays smooth.
+  const lite = opts.lite ?? ((navigator.deviceMemory && navigator.deviceMemory <= 3) || ((navigator.hardwareConcurrency || 8) <= 4 && innerWidth < 760));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  const { scene, pickables, places } = buildCampus({ shadowSize: innerWidth < 760 ? 2048 : 4096 });
+  const { scene, pickables, places, sway } = buildCampus({ shadowSize: lite ? 1024 : innerWidth < 760 ? 2048 : 4096, lite });
   const dark = document.documentElement.dataset.theme === "dark";
-  const bg = new THREE.Color(dark ? 0x17163a : 0xeef0f5);
-  scene.background = bg;
-  scene.fog = new THREE.Fog(bg, 1100, 2400);
-  root.style.setProperty("--cv-bg", `#${bg.getHexString()}`);
+  const [skyTop, skyLow] = dark ? ["#121131", "#2a2852"] : ["#c9d8f0", "#f2eee6"];
+  {
+    const c = document.createElement("canvas"); c.width = 2; c.height = 256;
+    const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, skyTop); gr.addColorStop(0.75, skyLow); gr.addColorStop(1, skyLow);
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    scene.background = t;
+  }
+  scene.fog = new THREE.Fog(new THREE.Color(skyLow), 1200, 2600);
+  root.style.setProperty("--cv-bg", skyLow);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 6, 5000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.enableDamping = true; controls.dampingFactor = 0.06;
+  controls.rotateSpeed = 0.65; controls.panSpeed = 0.9; controls.zoomToCursor = true;
   controls.maxPolarAngle = (82 * Math.PI) / 180; controls.minDistance = 24; controls.maxDistance = 1500;
   controls.screenSpacePanning = false; controls.autoRotateSpeed = 0.6;
 
@@ -116,7 +126,7 @@ export function mountCampus(el, opts = {}) {
     ? { t: new THREE.Vector3(15, 0, -120), p: new THREE.Vector3(250, 640, 330) }
     : { t: new THREE.Vector3(placesList ? 75 : 30, 0, -150), p: new THREE.Vector3(placesList ? 430 : 385, 410, 220) };
   let fly = null;
-  const flyTo = (t, p, ms = 900) => { fly = { t0: performance.now(), ms: still ? 1 : ms, fromT: controls.target.clone(), toT: t, fromP: camera.position.clone(), toP: p }; };
+  const flyTo = (t, p, ms = 1100) => { fly = { t0: performance.now(), ms: still ? 1 : ms, fromT: controls.target.clone(), toT: t, fromP: camera.position.clone(), toP: p }; };
 
   // ---- labels and list ----------------------------------------------------
   const byId = Object.fromEntries(places.map((p) => [p.id, p]));
@@ -219,6 +229,17 @@ export function mountCampus(el, opts = {}) {
 
   // ---- picking -------------------------------------------------------------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+  let zoomV = 0; const zoomPt = new THREE.Vector3(); let hasZoomPt = false;
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    fly = null;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    hasZoomPt = !!ray.ray.intersectPlane(plane, zoomPt);
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomV += Math.max(-0.6, Math.min(0.6, d * 0.0016));
+  }, { capture: true, passive: false });
   let down = null;
   canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; fly = null; });
   canvas.addEventListener("pointerup", (e) => {
@@ -271,6 +292,16 @@ export function mountCampus(el, opts = {}) {
       camera.position.lerpVectors(fly.fromP, fly.toP, e);
       if (k === 1) fly = null;
     }
+    if (Math.abs(zoomV) > 0.0005) {
+      const step = zoomV * 0.16; zoomV -= step;
+      const dist = camera.position.distanceTo(controls.target);
+      const next = Math.min(controls.maxDistance, Math.max(controls.minDistance, dist * (1 + step)));
+      const k = next / dist - 1;
+      const pivot = hasZoomPt ? zoomPt : controls.target;
+      tA.copy(camera.position).sub(pivot); camera.position.addScaledVector(tA, k);
+      tB.copy(controls.target).sub(pivot); controls.target.addScaledVector(tB, k);
+    }
+    if (!still) sway.uTime.value = now / 1000;
     controls.update();
     if (ring.visible) { const s = ring.userData.r * (1 + 0.04 * Math.sin(now / 300)); ring.scale.set(s, s, 1); }
     const w = root.clientWidth, h = root.clientHeight, dist = camera.position.distanceTo(controls.target);
@@ -297,7 +328,7 @@ export function mountCampus(el, opts = {}) {
   raf = requestAnimationFrame(frame);
 
   return {
-    places, select, clear: clearSel, setMarkers, startPlacing, stopPlacing,
+    places, select, clear: clearSel, setMarkers, startPlacing, stopPlacing, lite,
     focusOn: (x, z, dist = 70) => focus(x, z, dist),
     home: () => { clearSel(); const h = home(); flyTo(h.t, h.p, 1100); },
     setSpin: (on) => { controls.autoRotate = on; },

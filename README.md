@@ -49,6 +49,11 @@ any feature; nothing is built for one club only.
 | **ዓድኻ ፍለጥ stories** | Writes local history and culture stories in its own paper (same editor as the News) | Read the stories, filter by section |
 | **Guess the place** | Posts a photo of a place with 4 choices, the right answer, a short story and a closing time; sees live results | One guess per quiz; the answer, everyone's percentages and the story appear when it closes. Monthly leaderboard of the top 10 |
 | **Trace it** | Sees every tag with who posted it, marks it **Fixed** (the student is told) or deletes it | Tap a spot on the 3D campus map, pick a tag (🗑️ trash, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe, ✏️ other) and describe the place. Others can tap **Me too**. Tags clear themselves after **7 days**. Max 5 tags a day per student |
+| **Fix-it board** | Moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
+| **Clean areas** | Lists each class with its cleaning area, scores every area 1–10 each week | Ranking table for the month; the month's best average gets a gold banner in the **Collection**, kept forever (ties: all top classes) |
+| **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
+| **Ask the health club** | Answers chosen questions publicly as an FAQ (can reword them first), or replies privately | Ask anonymously, up to 3 a day; see the FAQ and your own replies. The page always says to see the school nurse or a doctor for anything personal |
+| **Tip of the week** | Posts short tips on styled text cards (no photos) | The newest tip, big, plus earlier tips |
 
 **Several admin logins per club.** One club can have more than one admin login, each
 running different features. For example, the Mini Media & Art Club has one page but
@@ -66,10 +71,11 @@ python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --usern
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username adikha-admin --manages heritage,quiz
 ```
 
-The Health & Campus Club's Trace it admin:
+The Health & Campus Club has two logins: **Campus** (Trace it, Fix-it, clean areas, campaigns) and **Health** (Ask, tips):
 
 ```
-python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages trace
+python3 scripts/import_accounts.py club-admin --club health-campus --username campus-admin --manages trace,fixit,clean,campaigns
+python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages ask,tips
 ```
 
 (or create them on the admin page: Clubs, key icon, tick what the login runs).
@@ -91,6 +97,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 - **Donor privacy:** only the club's donations admin sees who promised what. Other
   students see totals and the number of people helping. The school admin sees neither.
 - The answer to a quiz is stored apart from the quiz, so it can't be read before it closes.
+- **Ask is anonymous to everyone,** the club admin and the school admin included: questions are only ever read
+  through database functions that never return who asked. The asker still gets a notification when answered.
 - **Trace it privacy:** other students and the school admin never see who posted a tag;
   only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
   except the admin's and the poster's.
@@ -104,7 +112,8 @@ doesn't need to create a new link for every view and phones can cache them.
 
 **Map** in the menu opens a 3D model of the whole campus for every account: turn it,
 zoom in, tap any building to see what it is. It also shows the water taps and the
-Trace it tags. The model is in `web/js/campus-model.js` (places, names and notes are
+Trace it tags. Trees sway gently and zooming glides toward where you point; weaker phones
+automatically get a lighter version (fewer plants, simpler shadows) so it stays smooth. The model is in `web/js/campus-model.js` (places, names and notes are
 in the `PLACES` list at the top, so renaming a building is a one-line change). It was
 traced from satellite screenshots, so positions are close (about 5–15 m), not surveyed.
 
@@ -163,6 +172,7 @@ supabase/sql/
   03_news_admins_limits.sql Kallamino News, split club admins, weekly photo limit, contest types
   04_charity_heritage_quiz.sql  Donations, organizations, ዓድኻ ፍለጥ stories, Guess the place
   05_trace_notifications.sql    Trace it tags, notifications, phone notification devices
+  06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
@@ -180,11 +190,12 @@ scripts/
 2. Open **SQL Editor → New query**, paste all of `supabase/sql/01_base.sql`, press **Run**.
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
-   then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`.
+   then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
+   then `supabase/sql/06_health_campus.sql`.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
    (the Mini Media & Art Club gets Showcase, Contests and Kallamino News switched on;
    the Charity & ዓድኻ ፍለጥ Club gets Donations, ዓድኻ ፍለጥ stories and Guess the place;
-   the Health & Campus Club gets Trace it).
+   the Health & Campus Club gets Trace it, Fix-it, Clean areas, Campaigns, Ask and Tips).
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"

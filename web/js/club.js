@@ -146,10 +146,13 @@ function tabList() {
   if (hasFeature(club, "heritage")) tabs.push({ key: "heritage", label: "Know your country", icon: "news" });
   if (hasFeature(club, "quiz")) tabs.push({ key: "quiz", label: "Guess the place", icon: "help" });
   if (hasFeature(club, "trace")) tabs.push({ key: "trace", label: "Trace it", icon: "tag" });
-  if (hasFeature(club, "contests")) {
-    tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
-    tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
-  }
+  if (hasFeature(club, "fixit")) tabs.push({ key: "fixit", label: "Fix-it board", icon: "wrench" });
+  if (hasFeature(club, "clean")) tabs.push({ key: "clean", label: "Clean areas", icon: "broom" });
+  if (hasFeature(club, "campaigns")) tabs.push({ key: "campaigns", label: "Campaigns", icon: "sprout" });
+  if (hasFeature(club, "ask")) tabs.push({ key: "ask", label: "Ask", icon: "chat" });
+  if (hasFeature(club, "tips")) tabs.push({ key: "tips", label: "Tips", icon: "bulb" });
+  if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
+  if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
   return tabs;
 }
@@ -180,6 +183,13 @@ async function showTab(key) {
   if (key === "donations") return showDonations(body);
   if (key === "quiz") return showQuiz(body);
   if (key === "trace") return showTrace(body);
+  if (["fixit", "clean", "campaigns", "ask", "tips"].includes(key)) {
+    body.onclick = null;
+    const h = await import("./health.js");
+    if (currentTab !== key) return;
+    const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
+    return fn(body, { club, profile });
+  }
   return showNews(body);
 }
 
@@ -327,13 +337,20 @@ async function vote(contestId, postId, btn) {
 // ------------------------------------------------------------------
 async function showCollection(body) {
   body.innerHTML = `<p class="loading">Loading the collection…</p>`;
-  const { data, error: err } = await sb.from("awards").select("*").eq("club_id", club.id).order("awarded_at", { ascending: false });
-  if (err) return showError(err, "Could not load the collection.");
-  awards = data ?? [];
+  const clean = hasFeature(club, "clean");
+  if (clean) await sb.rpc("clean_finalize", { cid: club.id });
+  const [aRes, wRes] = await Promise.all([
+    hasFeature(club, "contests") ? sb.from("awards").select("*").eq("club_id", club.id).order("awarded_at", { ascending: false }) : { data: [] },
+    clean ? sb.from("clean_winners").select("*").eq("club_id", club.id).order("month", { ascending: false }) : { data: [] },
+  ]);
+  if (aRes.error) return showError(aRes.error, "Could not load the collection.");
+  awards = aRes.data ?? [];
+  const winners = wRes.data ?? [];
   if (currentTab !== "collection") return;
-  body.innerHTML = awards.length
-    ? `<div class="showcase-grid">${awards.map(awardCardHTML).join("")}</div>`
-    : `<div class="panel">${emptyHTML("No winners yet. Contest winners are kept here forever.")}</div>`;
+  const { cleanWinnerHTML } = clean ? await import("./health.js") : { cleanWinnerHTML: null };
+  body.innerHTML = awards.length || winners.length
+    ? `<div class="showcase-grid">${winners.map(cleanWinnerHTML).join("")}${awards.map(awardCardHTML).join("")}</div>`
+    : `<div class="panel">${emptyHTML(clean ? "No winners yet. Each month's cleanest class gets a gold banner here, kept forever." : "No winners yet. Contest winners are kept here forever.")}</div>`;
 }
 
 // ------------------------------------------------------------------

@@ -15,6 +15,11 @@ export const FEATURES = [
   { key: "heritage", label: "Know your country", hint: "Stories about local history and culture (ዓድኻ ፍለጥ)" },
   { key: "quiz", label: "Guess the place", hint: "A photo and 4 choices; answer revealed when it closes; monthly leaderboard" },
   { key: "trace", label: "Trace it", hint: "Students tag problems (trash, no soap, broken tap…) on the 3D campus map. Tags clear after 7 days" },
+  { key: "fixit", label: "Fix-it board", hint: "Students report a problem spot; the admin moves it Seen → Fixing → Fixed with before/after photos" },
+  { key: "clean", label: "Clean areas", hint: "Each class's cleaning area is scored 1-10 every week; the month's best class gets a gold banner" },
+  { key: "campaigns", label: "Campaigns", hint: "Cleanup days and tree planting with sign-up, attendance and top helpers" },
+  { key: "ask", label: "Ask the health club", hint: "Anonymous health questions; chosen answers become a public FAQ" },
+  { key: "tips", label: "Tip of the week", hint: "Short health tips on styled text cards (no photos)" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
@@ -349,6 +354,11 @@ const ICON_PATHS = {
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.8v.2"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+  wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
+  sprout: '<path d="M12 21v-9"/><path d="M12 12C12 8 9 5.5 4.5 5.5 4.5 10 7.5 12 12 12zM12 10c0-3.5 2.5-6 7-6 0 4.5-3 6.5-7 6.5"/>',
+  broom: '<path d="M19 3 11 11"/><path d="M11 11c-2.5-1-5.5.5-6.5 3L3 21l7-1.5c2.5-1 4-4 3-6.5z"/><path d="M6.5 15.5 9 18"/>',
+  chat: '<path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
   tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8.5" cy="8.5" r="1.6"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',

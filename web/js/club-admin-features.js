@@ -35,7 +35,7 @@ const runs = (key) => canRun(profile, club, key);
 export async function initClubFeatures(theClub, theProfile, mountEl) {
   club = theClub; profile = theProfile; mount = mountEl;
   const parts = [];
-  if (["showcase", "news", "heritage", "donations", "quiz"].some(runs)) parts.push(`<div class="panel"><div class="meters" id="meters"></div></div>`);
+  if (["showcase", "news", "heritage", "donations", "quiz", "fixit"].some(runs)) parts.push(`<div class="panel"><div class="meters" id="meters"></div></div>`);
   for (const ch of CHANNEL_KEYS.filter(runs)) parts.push(`
     <section class="panel" id="${ch}-admin">
       <div class="panel-head">
