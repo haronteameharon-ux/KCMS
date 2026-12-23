@@ -39,7 +39,7 @@ create table public.clubs (
   tagline       text not null default '' check (char_length(tagline) <= 140),
   description   text not null default '' check (char_length(description) <= 3000),
   meeting_time  text not null default '' check (char_length(meeting_time) <= 120),
-  color         text not null default '#f26a55' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  color         text not null default '#a6192e' check (color ~ '^#[0-9a-fA-F]{6}$'),
   is_active     boolean not null default true,
   sort_order    int not null default 0,
   created_at    timestamptz not null default now()

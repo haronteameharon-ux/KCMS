@@ -59,7 +59,7 @@ export async function mountTrace(el, { club, profile, isAdmin = false, placesLis
   function markers() {
     const list = traces.map((t) => ({
       x: t.x, z: t.z, emoji: tagInfo(t.tag).emoji, title: `${tagInfo(t.tag).label}: ${t.description}`,
-      color: t.status === "fixed" ? "#1f9d55" : t.mine ? "#7b4dff" : "#e0457b", count: t.me_too + 1, trace: t,
+      color: t.status === "fixed" ? "#1f9d55" : t.mine ? "#681d2d" : "#a6192e", count: t.me_too + 1, trace: t,
     }));
     if (pending) list.push({ x: pending.x, z: pending.z, emoji: "📍", title: "New tag", pending: true });
     view?.setMarkers(list);

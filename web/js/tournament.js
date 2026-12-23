@@ -256,7 +256,7 @@ export function xiPitchHTML(data, xi) {
   const fake = { id: 0, home_formation: "4-3-3", away_formation: "", motm_player_id: null };
   const lineups = xi.map((r) => { const [x, y] = slots[r.slotPos][used[r.slotPos]++] ?? [50, 50]; return { match_id: 0, player_id: r.p.id, team_id: -1, starter: true, x, y, rating: Math.round(r.s.avg * 10) / 10, captain: false }; });
   const players = xi.map((r) => ({ ...r.p, team_id: -1 }));
-  const allStar = { id: -1, short_name: "XI", color: "#16143a", color2: "#f5c518" };
+  const allStar = { id: -1, short_name: "XI", color: "#681d2d", color2: "#d4ad62" };
   return pitchHTML({ match: fake, home: allStar, away: null, lineups, players, only: "home" }).replace("pitch\"", "pitch xi-pitch\"");
 }
 
@@ -399,20 +399,36 @@ export async function makePoster(data, comp, awards = []) {
   c.width = W; c.height = H;
   const g = c.getContext("2d");
   const champ = awards.find((a) => a.award === "champion");
-  const accent = data.teamById.get(champ?.team_id)?.color ?? "#2f5bea";
+  const accent = "#d4ad62";
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#16143a"); bg.addColorStop(1, "#0b2b1a");
+  bg.addColorStop(0, "#681d2d"); bg.addColorStop(.55, "#4a1420"); bg.addColorStop(1, "#2a0c13");
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   // pitch lines watermark
   g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 6;
   g.beginPath(); g.arc(W / 2, H / 2, 260, 0, Math.PI * 2); g.stroke();
   g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
   g.fillStyle = accent; g.fillRect(0, 0, W, 14);
-  const font = (w, s, fam = "Bricolage Grotesque") => `${w} ${s}px "${fam}", "Figtree", system-ui, sans-serif`;
+  // tibeb band: ivory diamonds and gold dots under the gold bar
+  for (let x = 0; x < W; x += 32) {
+    g.fillStyle = "rgba(247,243,235,.55)"; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 6, 20); g.lineTo(x + 12, 26); g.lineTo(x + 6, 32); g.fill();
+    g.fillStyle = accent; g.beginPath(); g.arc(x + 22, 26, 2.2, 0, Math.PI * 2); g.fill();
+  }
+  const font = (w, s, fam = "Fraunces") => `${w} ${s}px "${fam}", "Figtree", system-ui, sans-serif`;
+  // the school crest: crimson shield, gold ring, gold K
+  const shield = (x, y, k) => {
+    g.beginPath(); g.moveTo(x + 24 * k, y + 1.5 * k); g.lineTo(x + 45 * k, y + 7.5 * k); g.lineTo(x + 45 * k, y + 25.5 * k);
+    g.bezierCurveTo(x + 45 * k, y + 39.7 * k, x + 36.4 * k, y + 48.9 * k, x + 24 * k, y + 54.5 * k);
+    g.bezierCurveTo(x + 11.6 * k, y + 48.9 * k, x + 3 * k, y + 39.7 * k, x + 3 * k, y + 25.5 * k);
+    g.lineTo(x + 3 * k, y + 7.5 * k); g.closePath();
+  };
+  shield(70, 54, 1.25); g.fillStyle = "#a6192e"; g.fill();
+  g.save(); g.translate(70 + 24 * 1.25, 54 + 28 * 1.25); g.scale(.86, .86); g.translate(-(70 + 24 * 1.25), -(54 + 28 * 1.25));
+  shield(70, 54, 1.25); g.restore(); g.strokeStyle = accent; g.lineWidth = 2; g.stroke();
+  g.fillStyle = accent; g.textAlign = "center"; g.font = font(700, 34); g.fillText("K", 70 + 24 * 1.25, 54 + 38 * 1.25);
   const fit = (text, max, w, s, fam) => { let size = s; do { g.font = font(w, size, fam); size -= 2; } while (g.measureText(text).width > max && size > 18); return text; };
   g.fillStyle = "#ffffff"; g.textAlign = "left"; g.textBaseline = "alphabetic";
   g.font = font(700, 30, "Figtree"); g.fillStyle = "rgba(255,255,255,.75)";
-  g.fillText(`KALLAMINO SPORT CLUB${comp.season ? ` · ${comp.season}` : ""}`.toUpperCase(), 70, 100);
+  g.fillText(`KALLAMINO SPORT CLUB${comp.season ? ` · ${comp.season}` : ""}`.toUpperCase(), 150, 104);
   g.fillStyle = "#ffffff"; fit(comp.name, W - 140, 800, 92); g.fillText(comp.name, 70, 196);
   const crestAt = (t, x, y, r) => {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = t?.color ?? "#555"; g.fill();
@@ -423,9 +439,9 @@ export async function makePoster(data, comp, awards = []) {
   let y = 250;
   if (champ) {
     const t = data.teamById.get(champ.team_id);
-    g.fillStyle = "rgba(245,197,24,.16)"; roundRect(g, 60, y, W - 120, 190, 28); g.fill();
+    g.fillStyle = "rgba(212,173,98,.16)"; roundRect(g, 60, y, W - 120, 190, 28); g.fill();
     crestAt(t, 160, y + 95, 62);
-    g.fillStyle = "#f5c518"; g.font = font(800, 34, "Figtree"); g.fillText("🏆 CHAMPIONS", 250, y + 75);
+    g.fillStyle = "#d4ad62"; g.font = font(800, 34, "Figtree"); g.fillText("🏆 CHAMPIONS", 250, y + 75);
     g.fillStyle = "#fff"; fit(t?.name ?? "", W - 330, 800, 64); g.fillText(t?.name ?? "", 250, y + 140);
     y += 230;
   }
@@ -488,7 +504,7 @@ export async function makePoster(data, comp, awards = []) {
       g.textAlign = "right"; g.fillText("P", cP, ty0); g.fillText("GD", cGD, ty0); g.fillText("PTS", x + colW - 12, ty0); g.textAlign = "left";
       tb.rows.forEach((r, i) => {
         const t = data.teamById.get(r.team_id), ry = ty0 + 14 + i * rowH, mid = ry + (rowH - 6) / 2;
-        g.fillStyle = i === 0 ? "rgba(245,197,24,.18)" : i % 2 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.09)"; roundRect(g, x, ry, colW, rowH - 6, 12); g.fill();
+        g.fillStyle = i === 0 ? "rgba(212,173,98,.18)" : i % 2 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.09)"; roundRect(g, x, ry, colW, rowH - 6, 12); g.fill();
         g.textBaseline = "middle";
         g.fillStyle = "#fff"; g.font = font(800, fs, "Figtree"); g.fillText(String(r.pos), x + 16, mid);
         crestAt(t, x + 34 + fs * .6 + cr, mid, cr);
@@ -506,7 +522,7 @@ export async function makePoster(data, comp, awards = []) {
       const x = 70 + i * (w + 20);
       g.fillStyle = "rgba(255,255,255,.09)"; roundRect(g, x, top, w, 160, 20); g.fill();
       g.font = font(400, 42); g.fillStyle = "#fff"; g.fillText(it.icon, x + 20, top + 58);
-      g.fillStyle = "#f5c518"; g.font = font(800, 22, "Figtree"); g.fillText(it.label.toUpperCase(), x + 78, top + 48);
+      g.fillStyle = "#d4ad62"; g.font = font(800, 22, "Figtree"); g.fillText(it.label.toUpperCase(), x + 78, top + 48);
       g.fillStyle = "#fff"; g.font = font(700, 27, "Figtree"); const nm = it.name ?? ""; g.fillText(nm.length > 17 ? nm.slice(0, 16) + "…" : nm, x + 20, top + 104);
       g.fillStyle = "rgba(255,255,255,.72)"; g.font = font(500, 21, "Figtree"); g.fillText(it.sub || "", x + 20, top + 136);
     });

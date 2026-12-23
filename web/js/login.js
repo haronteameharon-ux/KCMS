@@ -7,7 +7,7 @@
 //                       browser closes)
 import {
   $, esc, icon, initials, busy, getClient, signIn, setActive, rememberedAccounts, forgetAccount,
-  rememberAccount, storedStudentId, storedAdminId, HOME_FOR, KIND_LABEL, currentTheme, toggleTheme,
+  rememberAccount, storedStudentId, storedAdminId, HOME_FOR, KIND_LABEL,
   installApp, isInstalled,
 } from "./core.js";
 
@@ -16,11 +16,6 @@ const form = $("#login-form");
 const errorBox = $("#login-error");
 let picked = null; // account chosen from the list, or null for "another account"
 
-// ---- theme button ----
-const themeBtn = $("#theme-btn");
-const drawThemeBtn = () => { themeBtn.innerHTML = icon(currentTheme() === "dark" ? "sun" : "moon", 18); };
-themeBtn.addEventListener("click", () => { toggleTheme(); drawThemeBtn(); });
-drawThemeBtn();
 
 // ---- install the website as an app ----
 if (!isInstalled()) {

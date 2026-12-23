@@ -9,20 +9,20 @@ import { publicUrl, downloadUrl, saveBlob, safeFileName } from "./media.js";
 // ------------------------------------------------------------------
 
 export const TEXT_BACKGROUNDS = {
-  ink:      { label: "Ink",      css: "#161827", ink: "#ffffff", stops: ["#161827"] },
-  ocean:    { label: "Ocean",    css: "linear-gradient(135deg,#3d6df2,#7a5af5)", ink: "#ffffff", stops: ["#3d6df2", "#7a5af5"] },
-  sunset:   { label: "Sunset",   css: "linear-gradient(135deg,#ff8a5b,#ff3d77)", ink: "#ffffff", stops: ["#ff8a5b", "#ff3d77"] },
-  night:    { label: "Night",    css: "linear-gradient(160deg,#0f2027,#203a43,#2c5364)", ink: "#ffffff", stops: ["#0f2027", "#203a43", "#2c5364"] },
-  paper:    { label: "Paper",    css: "#fbf5e9", ink: "#2b2118", stops: ["#fbf5e9"] },
-  lavender: { label: "Lavender", css: "#ebe4ff", ink: "#33206e", stops: ["#ebe4ff"] },
-  mint:     { label: "Mint",     css: "linear-gradient(135deg,#d4f5df,#9fdcca)", ink: "#12392c", stops: ["#d4f5df", "#9fdcca"] },
-  gold:     { label: "Gold",     css: "linear-gradient(135deg,#f9d976,#f39f86)", ink: "#3b2410", stops: ["#f9d976", "#f39f86"] },
+  ink:      { label: "Graphite", css: "#292b30", ink: "#ffffff", stops: ["#292b30"] },
+  ocean:    { label: "Crimson",  css: "linear-gradient(135deg,#a6192e,#681d2d)", ink: "#ffffff", stops: ["#a6192e", "#681d2d"] },
+  sunset:   { label: "Ember",    css: "linear-gradient(135deg,#d0603f,#a6192e)", ink: "#ffffff", stops: ["#d0603f", "#a6192e"] },
+  night:    { label: "Night",    css: "linear-gradient(160deg,#2a0c13,#4a1420,#681d2d)", ink: "#f7e9d2", stops: ["#2a0c13", "#4a1420", "#681d2d"] },
+  paper:    { label: "Ivory",    css: "#f7f3eb", ink: "#292b30", stops: ["#f7f3eb"] },
+  lavender: { label: "Rose",     css: "#ead5d8", ink: "#681d2d", stops: ["#ead5d8"] },
+  mint:     { label: "Sage",     css: "linear-gradient(135deg,#e6ecdc,#c3cfb2)", ink: "#2d3b24", stops: ["#e6ecdc", "#c3cfb2"] },
+  gold:     { label: "Gold",     css: "linear-gradient(135deg,#efdcae,#d4ad62)", ink: "#4a3410", stops: ["#efdcae", "#d4ad62"] },
 };
 
 export const TEXT_FONTS = {
   serif:   { label: "Book",       css: "Newsreader, Georgia, 'Noto Serif Ethiopic', serif", canvas: "Newsreader, Georgia, serif", weight: 450, upper: false },
   sans:    { label: "Clean",      css: "Figtree, system-ui, 'Noto Sans Ethiopic', sans-serif", canvas: "Figtree, system-ui, sans-serif", weight: 500, upper: false },
-  display: { label: "Poster",     css: "'Bricolage Grotesque', 'Noto Sans Ethiopic', sans-serif", canvas: "'Bricolage Grotesque', sans-serif", weight: 750, upper: false },
+  display: { label: "Poster",     css: "'Fraunces', 'Noto Serif Ethiopic', serif", canvas: "'Fraunces', serif", weight: 700, upper: false },
   mono:    { label: "Typewriter", css: "'Courier New', ui-monospace, monospace", canvas: "'Courier New', monospace", weight: 600, upper: false },
 };
 
@@ -271,7 +271,7 @@ export async function textToImage(post, clubName = "") {
 
   ctx.globalAlpha = 0.85;
   ctx.textAlign = "left";
-  ctx.font = `700 34px 'Bricolage Grotesque', Figtree, sans-serif`;
+  ctx.font = `700 34px 'Fraunces', Figtree, serif`;
   ctx.fillText(post.title, pad, H - pad - 40);
   ctx.globalAlpha = 0.65;
   ctx.font = `500 28px Figtree, system-ui, sans-serif`;

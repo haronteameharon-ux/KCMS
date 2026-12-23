@@ -1,5 +1,5 @@
 // Shared code for every page: database clients, remembered accounts,
-// login guard, layout (side menu / bottom menu), theme and helpers.
+// login guard, layout (side menu / bottom menu) and helpers.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { VAPID_PUBLIC_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
@@ -99,7 +99,6 @@ const STORE = {
   active: "kcms-active",          // which login this tab is using (sessionStorage)
   adminSeen: "kcms-admin-seen",   // last activity of the admin login (sessionStorage)
   accounts: "kcms-accounts",      // accounts remembered on this device (localStorage)
-  theme: "kcms-theme",            // light | dark (localStorage)
 };
 export const CLUB_ADMIN_IDLE_MS = 60 * 60 * 1000; // 1 hour
 
@@ -242,6 +241,9 @@ export function inkFor(hex) {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return lum > 0.28 ? "#141416" : "#ffffff";
 }
+
+// The school crest: a crimson shield, gold ring and a gold serif K.
+export const CREST = `<svg class="kcrest" viewBox="0 0 48 56" aria-hidden="true"><path class="c-shield" d="M24 1.5 45 7.5v18c0 14.2-8.6 23.4-21 29-12.4-5.6-21-14.8-21-29v-18z"/><path class="c-ring" d="M24 5.2 41.6 10.3v15.2c0 12-7.1 19.9-17.6 24.9C13.5 45.4 6.4 37.5 6.4 25.5V10.3z"/><text class="c-k" x="24" y="37.5" text-anchor="middle" font-size="27">K</text></svg>`;
 
 export function clubStyle(club) {
   return `--club:${esc(club.color)};--club-ink:${inkFor(club.color)}`;
@@ -460,21 +462,8 @@ export async function logout() {
   location.replace("index.html?switch=1");
 }
 
-// ------------------------------------------------------------------
-// Light / dark theme (remembered on this device)
-// ------------------------------------------------------------------
-
-export function currentTheme() {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-}
-export function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem(STORE.theme, theme);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#19191b" : "#f5f6fb");
-}
-export function toggleTheme() {
-  setTheme(currentTheme() === "dark" ? "light" : "dark");
-}
+// One look for everyone (the old dark theme was removed; forget the choice).
+try { localStorage.removeItem("kcms-theme"); } catch {}
 
 // ------------------------------------------------------------------
 // Page layout: side menu on computers, bottom menu on phones
@@ -515,15 +504,17 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
   shell.className = "app";
   shell.innerHTML = `
     <aside class="sidebar">
-      <a class="logo" href="${HOME_FOR[profile.kind]}" aria-label="${APP_NAME} home">K</a>
+      <a class="logo" href="${HOME_FOR[profile.kind]}" aria-label="${APP_NAME} home">${CREST}</a>
       <nav class="side-nav">${navLinks}</nav>
-      <button class="nav-item" data-theme-toggle title="Light / dark" aria-label="Switch light or dark theme">${icon("moon")}</button>
       ${avatarBtn("side-avatar")}
     </aside>
     <div class="main">
       <header class="topbar">
-        <div class="crumbs">${crumbs.map((c, i) =>
-          `<span class="${i === crumbs.length - 1 ? "current" : ""}">${esc(c)}</span>`).join('<span class="sep">/</span>')}</div>
+        <div class="top-left">
+          <a class="top-logo" href="${HOME_FOR[profile.kind]}" aria-label="${APP_NAME} home">${CREST}</a>
+          <div class="crumbs">${crumbs.map((c, i) =>
+            `<span class="${i === crumbs.length - 1 ? "current" : ""}">${esc(c)}</span>`).join('<span class="sep">/</span>')}</div>
+        </div>
         <div class="topbar-right">
           <button class="bell" type="button" data-bell aria-haspopup="true" aria-label="Notifications" title="Notifications">${icon("bell", 21)}<i class="bell-count" hidden></i></button>
           <button class="who" data-account-menu><b>${esc(name)}</b><small>${KIND_LABEL[profile.kind]}</small></button>
@@ -539,14 +530,13 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
   shell.querySelector("#content").append(...page.childNodes);
   page.replaceWith(shell);
 
-  $$("[data-theme-toggle]", shell).forEach((b) => b.addEventListener("click", toggleTheme));
   $$("[data-account-menu]", shell).forEach((b) =>
     b.addEventListener("click", (e) => { e.stopPropagation(); openAccountMenu(b, profile); }));
   initBell(shell.querySelector("[data-bell]"), profile);
   return shell;
 }
 
-// Small menu under the avatar: theme, switch account, log out.
+// Small menu under the avatar: switch account, install, log out.
 function openAccountMenu(anchor, profile) {
   $(".account-menu")?.remove();
   const otherAccounts = rememberedAccounts().filter((a) => a.id !== profile.id).length;
@@ -558,8 +548,6 @@ function openAccountMenu(anchor, profile) {
       <span class="avatar">${esc(initials(displayName(profile)))}</span>
       <div><b>${esc(displayName(profile))}</b><small>${esc(profile.username)} · ${KIND_LABEL[profile.kind]}</small></div>
     </div>
-    <button role="menuitem" data-am="theme">${icon(currentTheme() === "dark" ? "sun" : "moon", 18)}
-      <span>${currentTheme() === "dark" ? "Light theme" : "Dark theme"}</span></button>
     ${isInstalled() ? "" : `<button role="menuitem" data-am="install">${icon("install", 18)}<span>Install app</span></button>`}
     <button role="menuitem" data-am="switch">${icon("switch", 18)}
       <span>Switch account${otherAccounts ? ` <small class="muted">(${otherAccounts} more)</small>` : ""}</span></button>
@@ -582,7 +570,6 @@ function openAccountMenu(anchor, profile) {
 
   menu.addEventListener("click", (e) => {
     const action = e.target.closest("[data-am]")?.dataset.am;
-    if (action === "theme") { toggleTheme(); close(); }
     if (action === "switch") location.href = "index.html?switch=1";
     if (action === "install") { close(); installApp(); }
     if (action === "logout") logout();

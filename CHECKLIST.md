@@ -102,6 +102,13 @@ you saw.
 - [ ] Second visit opens fast; photos load from the phone's memory.
 - [ ] With the internet off, pages you've visited still open (data shows when back online).
 
+## 7b. New look (Crimson Heritage)
+
+- [ ] Run `supabase/sql/10_heritage_colors.sql` once; the club cards turn heritage colours.
+- [ ] The login page shows the burgundy header with the K crest; there is no light/dark button anywhere.
+- [ ] A phone that used the dark theme before opens in the new light look.
+- [ ] Remove and re-add the app on one phone: the home-screen icon is the crimson K crest.
+
 ## 8. Privacy checks (important)
 
 - [ ] Logged out, open `https://YOUR-SITE/home.html`: you're sent to the login page.

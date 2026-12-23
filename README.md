@@ -174,18 +174,26 @@ they pop up like an app's (Android, and iPhone when KCMS is added to the home sc
   Nothing comes from an app store. On iPhone it shows the steps (Safari, Share,
   Add to Home Screen), because iPhones don't allow one-tap install.
 
-## Design
+## Design: "Crimson Heritage"
 
-- Fonts: Bricolage Grotesque (headings), Figtree (text), Newsreader (the News and ዓድኻ ፍለጥ papers).
-- Colours: ink-indigo text on cool white, school blue and purple, gold only for winners.
-- The woven *tibeb* border (as on Habesha cloth) marks club posters, the News masthead
-  and contest winners.
+| Colour | Hex | Used for |
+|---|---|---|
+| Kallamino Crimson | `#A6192E` | buttons, active tabs, links, the crest shield |
+| Deep Burgundy | `#681D2D` | the side menu, headers, dark sections |
+| Warm Gold | `#D4AD62` | winners, awards, the K on the crest |
+| Academic Ivory | `#F7F3EB` | page backgrounds |
+| Graphite | `#292B30` | text |
+| Soft Rose | `#EAD5D8` | secondary backgrounds |
 
-## Themes
-
-Light theme (white, blue and purple) is the default. The moon button in the
-side menu, the avatar menu or the login page switches to the dark theme.
-Each device remembers its choice.
+- Fonts: Fraunces (headings, a classic serif), Figtree (text), Newsreader (the News and ዓድኻ ፍለጥ papers).
+- The school crest: a crimson shield with a gold ring and a gold serif K. It is on the
+  login page, the side menu, the phone top bar, the app icon and tournament posters.
+- The woven *tibeb* border (as on Habesha cloth), in crimson, burgundy and gold, marks
+  club posters, the News masthead and winners.
+- Club colours are heritage tones (crimson, burgundy, gold, rose, sage, mist, sandstone,
+  deep teal, plum, indigo). Football kit colours and player-rating colours stay as they are.
+- There is one look for everyone. The old dark theme was removed; phones that had it
+  switch back automatically.
 
 ## Folders
 
@@ -207,6 +215,7 @@ supabase/sql/
   07_girls.sql                  Role models, scholarships, Safety & support
   08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
   09_tournament.sql             Two-leg ties, third-place match, the draw, predictions, fans' vote, awards
+  10_heritage_colors.sql        Moves clubs that still use an old starter colour to the new heritage tones
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
@@ -225,7 +234,7 @@ scripts/
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
    then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
-   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`, then `supabase/sql/09_tournament.sql`.
+   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`, then `supabase/sql/09_tournament.sql`, then `supabase/sql/10_heritage_colors.sql`.
    For scholarship reminders every morning, turn on **pg_cron** first (Database → Extensions → pg_cron);
    without it, reminders are sent when students open the Scholarships tab.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
