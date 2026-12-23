@@ -391,6 +391,7 @@ function newContestDialog() {
     form.ends.value = toLocalInput(new Date(Date.now() + Number(b.dataset.days) * 864e5));
   });
   form.addEventListener("change", () => {
+    form.showError("");
     $("#pick-count", form).textContent = `${$$('input[name="entry"]:checked', form).length} chosen`;
   });
 
