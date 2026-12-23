@@ -8,6 +8,7 @@ import { initTraceAdmin } from "./club-admin-trace.js";
 import { initHealthAdmin } from "./club-admin-health.js";
 import { initGirlsAdmin } from "./club-admin-girls.js";
 import { initSportAdmin } from "./club-admin-sport.js";
+import { canRun } from "./core.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -31,7 +32,16 @@ initClubFeatures(club, profile, $("#feature-panels"))
   .then(() => initTraceAdmin(club, profile, $("#trace-panels")))
   .then(() => initHealthAdmin(club, profile, $("#health-panels")))
   .then(() => initGirlsAdmin(club, profile, $("#girls-panels")))
-  .then(() => initSportAdmin(club, profile, $("#sport-panels")));
+  .then(() => initSportAdmin(club, profile, $("#sport-panels")))
+  .then(async () => {
+    // Loaded only for clubs that use them, so other admins' pages stay light.
+    const runs = (keys) => keys.some((k) => canRun(profile, club, k));
+    if (runs(["ideas", "discoveries", "ethics", "mistakes", "library", "words", "explore"])) await (await import("./club-admin-boards.js")).initBoardsAdmin(club, profile, $("#board-panels"));
+    if (runs(["projects", "challenges", "lab", "debates", "elections", "rights", "explore", "words", "story", "guessing"])) await (await import("./club-admin-more.js")).initMoreAdmin(club, profile, $("#more-panels"));
+    const target = /^#[\w-]+$/.test(location.hash) && $(location.hash);
+    if (target && ($("#board-panels").contains(target) || $("#more-panels").contains(target))) target.scrollIntoView();
+  })
+  .catch((err) => showError(err, "Could not load part of this page. Reload to try again."));
 
 // ------------------------------------------------------------------
 async function load() {

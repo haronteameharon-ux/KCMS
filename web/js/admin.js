@@ -15,8 +15,8 @@ $("#school-name").textContent = SCHOOL_NAME;
 
 // Colours offered when creating a club. Any colour can still be chosen
 // with the "custom" picker, so nothing is fixed.
-const PALETTE = ["#a6192e", "#681d2d", "#c9d8d6", "#d4ad62", "#cbd5bc", "#ead5d8",
-                 "#dcc7a1", "#2f5d62", "#5b2a4e", "#2e3a5c"];
+const PALETTE = ["#b3142a", "#5a3022", "#d4ad62", "#f3d3d6", "#7a1220", "#8f5f3f",
+                 "#d98088", "#e8cdb5", "#f1deb8", "#3d1f16"];
 const PEOPLE_LIMIT = 1000;
 
 let clubs = [];

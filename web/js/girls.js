@@ -174,16 +174,25 @@ export function deadlineChip(deadline) {
   return `<span class="sch-due ${d <= 7 ? "soon" : ""}" title="Apply by ${esc(date)}">${txt} · ${esc(date)}</span>`;
 }
 
+// The same page serves two tabs: Scholarships, and Classes & competitions.
+const SCH_TEXT = {
+  scholarship: { title: "Scholarships", one: "scholarship", many: "scholarships", intro: "Opportunities for girls, checked and posted by the Girls Club. Save one and you'll get a reminder 7 days and 1 day before it closes." },
+  opportunity: { title: "Classes & competitions", one: "class or competition", many: "classes or competitions", intro: "Online classes, olympiads and contests, checked by the club. Save one and you'll get a reminder 7 days and 1 day before it closes." },
+};
+export const OPP_KINDS = [["competition", "Competition"], ["class", "Online class"]];
+export const showOpportunities = (body, ctx) => showScholarships(body, ctx, "opportunity");
+
 let schView = "open";
-export async function showScholarships(body, { club, profile }) {
-  body.innerHTML = `<p class="loading">Loading scholarships…</p>`;
+export async function showScholarships(body, { club, profile }, mode = "scholarship") {
+  const T = SCH_TEXT[mode];
+  body.innerHTML = `<p class="loading">Loading…</p>`;
   if (canAct(profile)) sb.rpc("scholarship_reminders").then(() => {}, () => {});
   const [sRes, vRes] = await Promise.all([
     sb.from("scholarships").select("*").eq("club_id", club.id),
     canAct(profile) ? sb.from("scholarship_saves").select("scholarship_id").eq("user_id", profile.id) : { data: [] },
   ]);
-  if (sRes.error) return showError(sRes.error, "Could not load scholarships.");
-  const all = sRes.data ?? [];
+  if (sRes.error) return showError(sRes.error, "Could not load this page.");
+  const all = (sRes.data ?? []).filter((s) => ((s.kind ?? "scholarship") === "scholarship") === (mode === "scholarship"));
   const saved = new Set((vRes.data ?? []).map((v) => v.scholarship_id));
   const isOpen = (s) => s.deadline === null || daysLeft(s.deadline) >= 0;
   const byDeadline = (a, b) => (a.deadline ?? "9999") < (b.deadline ?? "9999") ? -1 : (a.deadline ?? "9999") > (b.deadline ?? "9999") ? 1 : new Date(b.created_at) - new Date(a.created_at);
@@ -200,7 +209,7 @@ export async function showScholarships(body, { club, profile }) {
       <button type="button" class="sch-poster" data-sch="${s.id}" aria-label="Open ${esc(s.title)}">
         <img src="${esc(publicUrl(s.photo_thumb_path))}" alt="" loading="lazy" decoding="async"></button>
       <div class="sch-body">
-        ${deadlineChip(s.deadline)}
+        ${mode === "opportunity" ? `<span class="chip feature">${OPP_KINDS.find(([k]) => k === s.kind)?.[1] ?? ""}</span> ` : ""}${deadlineChip(s.deadline)}
         <h3><button type="button" class="link-btn" data-sch="${s.id}">${esc(s.title)}</button></h3>
         ${s.provider ? `<p class="muted small sch-by">${esc(s.provider)}</p>` : ""}
         ${s.benefit ? `<p class="sch-benefit">${esc(s.benefit)}</p>` : ""}
@@ -214,15 +223,15 @@ export async function showScholarships(body, { club, profile }) {
     </article>`;
 
   body.innerHTML = `
-    <div class="health-head"><div><h2>Scholarships</h2>
-      <p class="muted">Opportunities for girls, checked and posted by the Girls Club. Save one and you'll get a reminder 7 days and 1 day before it closes.</p></div></div>
+    <div class="health-head"><div><h2>${T.title}</h2>
+      <p class="muted">${T.intro}</p></div></div>
     <div class="tabs-pill" role="tablist" aria-label="Show" style="margin-bottom:1rem">
       <button type="button" data-schv="open" class="${schView === "open" ? "active" : ""}">Open (${lists.open.length})</button>
       ${canAct(profile) ? `<button type="button" data-schv="saved" class="${schView === "saved" ? "active" : ""}">Saved (${lists.saved.length})</button>` : ""}
       <button type="button" data-schv="past" class="${schView === "past" ? "active" : ""}">Closed (${lists.past.length})</button>
     </div>
     ${list.length ? `<div class="sch-list">${list.map(card).join("")}</div>`
-      : `<div class="panel">${emptyHTML(schView === "saved" ? "Nothing saved yet. Tap Save on a scholarship to get deadline reminders." : schView === "past" ? "No closed scholarships." : "No open scholarships right now. You'll get a notification when one is posted, if you're a member.")}</div>`}`;
+      : `<div class="panel">${emptyHTML(schView === "saved" ? "Nothing saved yet. Tap Save on one to get deadline reminders." : schView === "past" ? "Nothing closed yet." : `No open ${T.many} right now. Members get a notification when one is posted.`)}</div>`}`;
 
   const toggleSave = async (btn) => {
     if (btn.disabled) return;
@@ -234,13 +243,13 @@ export async function showScholarships(body, { club, profile }) {
     if (error) { btn.disabled = false; return showError(error); }
     on ? saved.delete(id) : saved.add(id);
     toast(on ? "Removed from saved" : "Saved. We'll remind you before the deadline.");
-    if (schView === "saved") return showScholarships(body, { club, profile });
+    if (schView === "saved") return showScholarships(body, { club, profile }, mode);
     $$(`[data-save="${id}"]`).forEach((b) => { b.outerHTML = saveBtn(id, !on); });
   };
 
   body.onclick = (e) => {
     const v = e.target.closest("[data-schv]");
-    if (v) { schView = v.dataset.schv; return showScholarships(body, { club, profile }); }
+    if (v) { schView = v.dataset.schv; return showScholarships(body, { club, profile }, mode); }
     const sv = e.target.closest("[data-save]");
     if (sv) return toggleSave(sv);
     const o = e.target.closest("[data-sch]");
@@ -286,7 +295,7 @@ function openScholarship(s, isSaved, canSave, open) {
             ${s.link && open ? applyBtn(s) : ""}
             ${canSave ? saveBtn(s.id, isSaved) : ""}
           </div>
-          ${s.link && open ? `<p class="hint">Apply opens ${esc(hostOf(s.link))}. Never pay anyone to apply for a scholarship. Ask the Girls Club if something looks wrong.</p>` : ""}
+          ${s.link && open ? `<p class="hint">Apply opens ${esc(hostOf(s.link))}. ${s.kind === "scholarship" || !s.kind ? "Never pay anyone to apply for a scholarship. Ask the Girls Club if something looks wrong." : "Ask the club before you pay for anything."}</p>` : ""}
         </div>
       </div>
     </form>`;

@@ -3,7 +3,7 @@
 // Values come from: Supabase dashboard -> Project Settings -> API
 //
 // The anon key is meant to be public: it can only do what the
-// security rules in supabase/schema.sql allow.
+// security rules in supabase/sql allow.
 // NEVER put the service_role key here.
 // =====================================================================
 

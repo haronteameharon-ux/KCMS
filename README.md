@@ -17,7 +17,7 @@ admin pages.
 | **Club admin** (one login per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
 | **School admin** | Add, edit, hide and delete clubs; create club admin logins; add or import students; reset passwords; turn accounts off; post school news; preview every club page | Change a club admin's work (announcements, members, welcome text), or see who joined which club (only counts) |
 
-These rules are enforced by the database itself (`supabase/schema.sql`),
+These rules are enforced by the database itself (`supabase/sql`),
 not only by hiding buttons.
 
 ## Logging in
@@ -60,6 +60,22 @@ any feature; nothing is built for one club only.
 | **Football** | Adds teams (kit colours) and players (number, position, role, status such as injured). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. The match editor has full control: status, live minute, score (counted from goals, or typed), penalties, winner, line-ups dragged on a pitch with any formation, goals/assists/cards/subs, ratings from 1 to 10 and man of the match | **Matches** (live, fixtures, results) and a match page with both line-ups on one pitch (22 players with ratings, goals, cards, subs, captain, man of the match), a timeline and ratings. **Tables** and knockout **brackets**, **Teams** with squads and player pages (season stats, average rating), **Stats** leaders. Girls and boys filters everywhere |
 | **Tournaments** | **New tournament** wizard: girls/boys/mixed → knockout, league or groups + knockout (once or home and away, two-leg knockouts, third-place match, points) → number of teams (pick, pick at random, or add new ones) → a random **draw** with optional pots that keep strong teams apart → dates. After each result the system re-ranks; when the groups end it makes the knockout itself (group winners meet runners-up of another group); when the last match ends it crowns the champion and gives the awards | Watch the **draw** replayed team by team. **Predict** scores before kick-off (exact 3 points, right result 1) with a leaderboard. Vote for the **fans' man of the match**. **Highlights** (underdog wins, 3-in-a-row streaks, big wins, hat-tricks), **team of the round**, award races, fair-play table, and when it ends: champions, runners-up, third place, Golden Boot, Golden Glove, Best Player, Playmaker, Fair Play, Top Predictor, Fans' Favourite and the Team of the Tournament. A **poster** (1080 × 1350) to share on Telegram |
 | **Field & equipment** | Keeps the equipment list, approves or declines requests with a message, marks equipment returned. The field can't be double-booked and no more items are lent than exist | See when the field is booked this week, ask to use it or borrow equipment (shows how many are free), cancel |
+| **Ideas & polls** | Checks each idea before it is public, answers it, moves it Planned → Being done → Done, pins the best. Runs polls | Share an idea (name can be hidden), support, comment, report a bad comment, vote in polls. Results show after voting |
+| **Projects** | Approves registrations, can edit any project | Members register a project (category, team, description, photo), tick off steps, write progress notes, mark it Done. Everyone can follow |
+| **Classes & competitions** | Posts an online class or competition: poster, deadline, link (same tool as Scholarships) | Open / Saved / Closed, **Apply** button, reminders 7 days and 1 day before |
+| **Weekly challenges** | Writes a multiple-choice or short-answer question with a solution. The system marks it | One answer each; result, solution and points when it closes; monthly and all-time table |
+| **The lab** | Lists equipment and parts, approves loans (never more than exist), marks them returned, checks build ideas | See what is free, ask to borrow, suggest a build. Each build shows **We can build this now** or which parts are missing |
+| **Debates** | Announces a motion, opens the second vote after the speeches, closes it, names the best speaker | Sign up as For / Against / Judge / Timekeeper; vote before and after. The side that changed more minds wins |
+| **Elections** | Sets positions, seats, who votes and when; approves candidates | Stand as a candidate, read the others, cast one secret ballot, see results when voting closes |
+| **Quotes & rights** | Edits the cards (8 rights and 4 quotes are ready) | One quote a day, and students' rights in plain words with the article they come from |
+| **Ethical experiences** | Checks stories before they are public | Share a true story about doing the right thing; name hidden by default |
+| **Discoveries** | Checks posts before they are public | A photo of something found and what they noticed; Wow and comments |
+| **Exploration challenges** | Writes clues, approves the photo proofs | Find it on campus, send a photo, earn points and ranks (Scout → Master explorer). Finds are shown after closing |
+| **Word of the day** | Adds words ahead of time, one by one or many at once (14 are ready) | A new word every day with sound; write a sentence with it |
+| **Library** | Adds and checks books, texts, quotes and students' writing | Read, like, share |
+| **Funny mistakes** | Checks posts | Share what you said and what you meant |
+| **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
+| **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
 **Several admin logins per club.** One club can have more than one admin login, each
 running different features. For example, the Mini Media & Art Club has one page but
@@ -99,6 +115,17 @@ python3 scripts/import_accounts.py club-admin --club sport --username football-a
 python3 scripts/import_accounts.py club-admin --club sport --username field-admin --manages facilities
 ```
 
+The four newest clubs (two logins each for Science and Civics, one for the others):
+
+```
+python3 scripts/import_accounts.py club-admin --club science-innovation --username science-admin --manages projects,ideas,opportunities,challenges
+python3 scripts/import_accounts.py club-admin --club science-innovation --username lab-admin --manages lab
+python3 scripts/import_accounts.py club-admin --club civics-ethics --username civics-admin --manages ideas,debates,rights,ethics
+python3 scripts/import_accounts.py club-admin --club civics-ethics --username election-admin --manages elections
+python3 scripts/import_accounts.py club-admin --club young-explorer --username explorer-admin
+python3 scripts/import_accounts.py club-admin --club english-learning --username english-admin
+```
+
 (or create them on the admin page: Clubs, key icon, tick what the login runs).
 A login with nothing ticked runs everything. Every login of a club can approve
 members, post announcements and edit the welcome page.
@@ -130,6 +157,14 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   approving only girls.
 - **Sport requests:** only the field & equipment login sees who asked; the field calendar shows times and
   purposes, not names. Football itself (teams, players, results, ratings) is open to every logged-in account.
+- **Elections are secret.** Who voted and what was voted are kept in two separate tables with nothing that joins
+  them (no names, no times on the ballots). Nobody, the admins included, can see a count before voting closes.
+  Candidates and positions lock when voting opens. The one limit to know: whoever owns the Supabase project
+  controls the server itself, so for an important election let a teacher hold that login.
+- **What students write** (ideas, discoveries, stories, library posts, proofs) is public only after the club admin
+  approves it. Comments, chain-story sentences and guessing games show at once; 3 reports hide one until the admin looks.
+  A hidden name is hidden from the admin too. Later edits to an approved project are not checked again.
+- **Student photos** go only into the student's own folder, 6 a day at most, and count toward the same 10 a week.
 - **Trace it privacy:** other students and the school admin never see who posted a tag;
   only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
   except the admin's and the poster's.
@@ -174,30 +209,24 @@ they pop up like an app's (Android, and iPhone when KCMS is added to the home sc
   Nothing comes from an app store. On iPhone it shows the steps (Safari, Share,
   Add to Home Screen), because iPhones don't allow one-tap install.
 
-## Design: "Crimson Heritage"
+## Design
 
 | Colour | Hex | Used for |
 |---|---|---|
-| Kallamino Crimson | `#A6192E` | buttons, active tabs, links, the crest shield |
-| Deep Burgundy | `#681D2D` | the side menu, headers, dark sections |
-| Warm Gold | `#D4AD62` | winners, awards, the K on the crest |
-| Academic Ivory | `#F7F3EB` | page backgrounds |
-| Graphite | `#292B30` | text |
-| Soft Rose | `#EAD5D8` | secondary backgrounds |
+| Red | `#B3142A` | buttons, active tabs, links, the logo mark |
+| Brown | `#5A3022` | the side menu, dark sections, the KCMS wordmark |
+| Gold | `#D4AD62` | winners, awards, the diamond in the logo |
+| White | `#FFFFFF` | cards and panels |
+| Light rose | `#F3D9DA` | backgrounds and secondary areas |
 
-- Fonts: Fraunces (headings, a classic serif), Figtree (text), Newsreader (the News and ዓድኻ ፍለጥ papers).
-- The logo (`web/img/kcms-logo.webp`) is the official KCMS logo: the Kallamino shield,
-  laurels, "KCMS" and "Club Management System". It is on the login page.
-- The shield on its own (`web/img/kcms-shield.webp`, cut from the logo) is used where the
-  full logo would be too small: the side menu, the phone top bar, tournament posters,
-  the browser tab icon and the phone app icon (`web/icons/`). The logo is crimson, so it
-  always sits on ivory, never directly on burgundy.
-- The woven *tibeb* border (as on Habesha cloth), in crimson, burgundy and gold, marks
-  club posters, the News masthead and winners.
-- Club colours are heritage tones (crimson, burgundy, gold, rose, sage, mist, sandstone,
-  deep teal, plum, indigo). Football kit colours and player-rating colours stay as they are.
-- There is one look for everyone. The old dark theme was removed; phones that had it
-  switch back automatically.
+- **Logo:** `web/img/kcms-logo.svg` (full, on the login page) and `web/img/kcms-mark.svg` (the K mark: side menu,
+  phone top bar, posters; the app icons in `web/icons/` are made from it). The arms of the K meet at a gold
+  diamond, the place where the clubs come together, and the nine small diamonds under the name are the nine clubs.
+  To put another logo in, replace those two files (keep the names) and the pictures in `web/icons/`.
+- Fonts: Fraunces (headings), Figtree (text), Newsreader (the News, stories and the library).
+- The woven *tibeb* border (as on Habesha cloth) marks club posters, the News masthead and winners.
+- Club colours are shades of the same five colours. Football kit colours and player-rating colours stay as they are.
+- There is one look for everyone (no dark theme).
 
 ## Folders
 
@@ -220,7 +249,13 @@ supabase/sql/
   08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
   09_tournament.sql             Two-leg ties, third-place match, the draw, predictions, fans' vote, awards
   10_heritage_colors.sql        Moves clubs that still use an old starter colour to the new heritage tones
+  11_boards_polls.sql           Ideas, discoveries, stories, mistakes, library (one system), comments, polls, student photos
+  12_science.sql                Projects, classes & competitions, weekly challenges, the lab
+  13_civics.sql                 Debates, secret-ballot elections, quotes & rights
+  14_explorer_english.sql       Exploration challenges, word of the day, chain story, guessing game, reports
+  15_red_gold_brown.sql         New club colours for databases that still have an old starter colour
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
+supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
 web/campus.html             the 3D campus map (js/campus-model.js, js/campus-view.js, js/trace.js)
@@ -234,21 +269,15 @@ scripts/
 ### 1. Create the database
 
 1. Make a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/sql/01_base.sql`, press **Run**.
-3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
-   photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
-   then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
-   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`, then `supabase/sql/09_tournament.sql`, then `supabase/sql/10_heritage_colors.sql`.
-   For scholarship reminders every morning, turn on **pg_cron** first (Database → Extensions → pg_cron);
-   without it, reminders are sent when students open the Scholarships tab.
-4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
-   (the Mini Media & Art Club gets Showcase, Contests and Kallamino News switched on;
-   the Charity & ዓድኻ ፍለጥ Club gets Donations, ዓድኻ ፍለጥ stories and Guess the place;
-   the Health & Campus Club gets Trace it, Fix-it, Clean areas, Campaigns, Ask and Tips;
-   the Girls Club gets Role models, Scholarships and Safety & support, with starting help contacts:
-   a trusted female teacher, the director's office, the EWLA free help line **7711** (Tigrigna, Amharic,
-   Afan Oromo) and the police **991**. Put real names in and check the numbers before going live;
-   the Sport Club gets Football and Field & equipment).
+2. Optional: **Database → Extensions → pg_cron** → on. It sends deadline reminders every morning; without it they
+   are sent when a student opens Scholarships or Classes & competitions.
+3. Open **SQL Editor → New query**, paste all of `supabase/setup_everything.sql`, press **Run** once.
+   It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
+   (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
+4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
+   (for example `10` to `15`), and not `99`.
+   The Girls Club starts with help contacts: a trusted female teacher, the director's office, the EWLA free help line
+   **7711** (Tigrigna, Amharic, Afan Oromo) and the police **991**. Put real names in and check the numbers before going live.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"

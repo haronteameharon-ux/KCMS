@@ -9,12 +9,12 @@ import { publicUrl, downloadUrl, saveBlob, safeFileName } from "./media.js";
 // ------------------------------------------------------------------
 
 export const TEXT_BACKGROUNDS = {
-  ink:      { label: "Graphite", css: "#292b30", ink: "#ffffff", stops: ["#292b30"] },
-  ocean:    { label: "Crimson",  css: "linear-gradient(135deg,#a6192e,#681d2d)", ink: "#ffffff", stops: ["#a6192e", "#681d2d"] },
-  sunset:   { label: "Ember",    css: "linear-gradient(135deg,#d0603f,#a6192e)", ink: "#ffffff", stops: ["#d0603f", "#a6192e"] },
-  night:    { label: "Night",    css: "linear-gradient(160deg,#2a0c13,#4a1420,#681d2d)", ink: "#f7e9d2", stops: ["#2a0c13", "#4a1420", "#681d2d"] },
-  paper:    { label: "Ivory",    css: "#f7f3eb", ink: "#292b30", stops: ["#f7f3eb"] },
-  lavender: { label: "Rose",     css: "#ead5d8", ink: "#681d2d", stops: ["#ead5d8"] },
+  ink:      { label: "Graphite", css: "#2f221d", ink: "#ffffff", stops: ["#2f221d"] },
+  ocean:    { label: "Crimson",  css: "linear-gradient(135deg,#b3142a,#5a3022)", ink: "#ffffff", stops: ["#b3142a", "#5a3022"] },
+  sunset:   { label: "Ember",    css: "linear-gradient(135deg,#d0603f,#b3142a)", ink: "#ffffff", stops: ["#d0603f", "#b3142a"] },
+  night:    { label: "Night",    css: "linear-gradient(160deg,#24110b,#3d1f16,#5a3022)", ink: "#f7e9d2", stops: ["#24110b", "#3d1f16", "#5a3022"] },
+  paper:    { label: "Ivory",    css: "#fffaf9", ink: "#2f221d", stops: ["#fffaf9"] },
+  lavender: { label: "Rose",     css: "#f3d9da", ink: "#5a3022", stops: ["#f3d9da"] },
   mint:     { label: "Sage",     css: "linear-gradient(135deg,#e6ecdc,#c3cfb2)", ink: "#2d3b24", stops: ["#e6ecdc", "#c3cfb2"] },
   gold:     { label: "Gold",     css: "linear-gradient(135deg,#efdcae,#d4ad62)", ink: "#4a3410", stops: ["#efdcae", "#d4ad62"] },
 };

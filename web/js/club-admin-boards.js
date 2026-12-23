@@ -1,0 +1,130 @@
+// Admin tools for everything students send to be checked (ideas,
+// discoveries, ethical experiences, mistakes, library posts, sentences,
+// exploration proofs), plus polls. One inbox, whatever the club.
+import { sb, $, esc, icon, toast, showError, emptyHTML, timeAgo, canRun } from "./core.js";
+import { publicUrl, remove } from "./media.js";
+import { nl, plural, isOpen, pillsHTML, formDialog, must, act, photoDialog, timeChip, inDays, nameOf } from "./kit.js";
+import { BOARDS, STAGES, VALUES, FINDS, LIB_TYPES, labelOf, sendPost, commentsHTML } from "./boards.js";
+import { refreshMeters } from "./club-admin-features.js";
+
+export const KINDS = {
+  idea: ["ideas", "Ideas", "Idea"], discovery: ["discoveries", "Discoveries", "Discovery"], ethics: ["ethics", "Experiences", "Experience"], mistake: ["mistakes", "Mistakes", "Mistake"],
+  library: ["library", "Library", "Library"], sentence: ["words", "Sentences", "Sentence"], proof: ["explore", "Exploration proofs", "Exploration proof"],
+};
+let club, profile, posts = [], view = "pending";
+
+export async function initBoardsAdmin(theClub, theProfile, mount) {
+  club = theClub; profile = theProfile;
+  const kinds = Object.keys(KINDS).filter((k) => canRun(profile, club, KINDS[k][0]));
+  const polls = canRun(profile, club, "ideas");
+  if (!kinds.length) return;
+  mount.innerHTML = `<section class="panel" id="posts-admin"><p class="loading">Loading…</p></section>${polls ? `<section class="panel" id="polls-admin"><p class="loading">Loading…</p></section>` : ""}`;
+  await Promise.all([loadPosts(kinds), polls ? loadPolls() : null]);
+}
+
+const headline = (p) => (p.kind === "mistake" ? `“${esc(p.extra.said)}”` : p.kind === "sentence" ? esc(p.body) : p.kind === "proof" ? esc(p.about ?? "Challenge") : esc(p.title));
+const typeText = (p) => labelOf(p.kind === "library" ? LIB_TYPES : p.kind === "ethics" ? VALUES : FINDS, p.extra.type ?? p.extra.value);
+
+async function loadPosts(kinds) {
+  const el = $("#posts-admin");
+  const { data, error } = await sb.rpc("posts_admin", { cid: club.id });
+  if (error) { el.innerHTML = emptyHTML("Could not load what students sent."); return showError(error, "Could not load what students sent."); }
+  posts = data ?? [];
+  const waiting = posts.filter((p) => p.status === "pending"), reported = posts.filter((p) => Number(p.reported));
+  const views = [["pending", `To check (${waiting.length})`], ...(reported.length ? [["reported", `Reported (${reported.length})`]] : []), ...kinds.map((k) => [k, KINDS[k][1]])];
+  if (!views.some(([k]) => k === view)) view = "pending";
+  const shown = view === "pending" ? waiting : view === "reported" ? reported : posts.filter((p) => p.kind === view && p.status !== "pending");
+  const own = kinds.filter((k) => BOARDS[k]);
+  el.innerHTML = `
+    <div class="panel-head"><h2>What students sent</h2><div class="tools">${waiting.length ? `<span class="chip pending">${waiting.length} to check</span>` : ""}
+      ${own.includes("library") ? `<button type="button" class="btn small" data-own="library">${icon("plus", 15)} Add to the library</button>` : own.includes("discovery") ? `<button type="button" class="btn small" data-own="discovery">${icon("plus", 15)} Post a discovery</button>` : ""}</div></div>
+    <p class="muted small">Nothing here is public until you approve it. When a student hides their name, nobody can see it, you included.</p>
+    ${pillsHTML("av", views, view)}
+    <div class="list">${shown.length ? shown.map((p) => `
+      <div class="row-item ab-row">
+        ${p.photo_thumb_path ? `<button type="button" class="story-thumb" data-photo="${esc(p.photo_path)}" aria-label="Open the photo"><img src="${esc(publicUrl(p.photo_thumb_path))}" alt="" loading="lazy"></button>` : ""}
+        <div class="who-col"><strong>${headline(p)}</strong>
+          <span>${KINDS[p.kind][2]}${p.kind === "sentence" && p.about ? ` · ${esc(p.about)}` : ""} · ${nameOf(p)} · ${timeAgo(p.created_at)}${p.status === "approved" && p.kind !== "proof" ? ` · ${plural(p.hearts, "heart")}` : ""}${Number(p.comments) ? ` · ${plural(p.comments, "comment")}` : ""}</span>
+          ${p.kind === "sentence" ? "" : p.kind === "mistake" ? `<p class="ab-text">Meant: “${esc(p.extra.meant)}”</p>` : p.body ? `<p class="ab-text">${esc(p.body.length > 180 ? `${p.body.slice(0, 180)}…` : p.body)}</p>` : ""}</div>
+        <div class="actions">${p.status !== "pending" && p.kind === "idea" && p.stage ? `<span class="chip gold">${STAGES[p.stage]}</span>` : ""}${p.status === "rejected" ? `<span class="chip off">Not approved</span>` : ""}
+          ${p.status === "pending" ? `<button type="button" class="btn small primary" data-ok="${p.id}">${icon("check", 15)} Approve</button>` : ""}
+          <button type="button" class="btn small" data-review="${p.id}">Open</button>
+          <button type="button" class="icon-btn danger" data-del="${p.id}" title="Delete" aria-label="Delete">${icon("trash", 16)}</button></div>
+      </div>`).join("") : emptyHTML(view === "pending" ? "All checked. New ones show up here." : "Nothing here.")}</div>`;
+  const reload = async () => { await loadPosts(kinds); };
+  el.onclick = async (e) => {
+    const t = (s) => e.target.closest(s), find = (id) => posts.find((p) => p.id === Number(id));
+    if (t("[data-av]")) { view = t("[data-av]").dataset.av; return reload(); }
+    if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
+    if (t("[data-ok]")) return act(t("[data-ok]"), async () => { const p = find(t("[data-ok]").dataset.ok); await must(sb.rpc("post_decide", { pid: p.id, p_status: "approved" })); await reload(); }, "Approved. The student gets a notification.");
+    if (t("[data-review]")) return reviewDialog(find(t("[data-review]").dataset.review), reload);
+    if (t("[data-del]")) {
+      if (!confirm("Delete this for good?")) return;
+      return act(t("[data-del]"), async () => { const files = await must(sb.rpc("post_delete", { pid: Number(t("[data-del]").dataset.del) })); if (files?.length) await remove(files).catch(() => {}); await reload(); refreshMeters().catch(() => {}); }, "Deleted");
+    }
+    if (t("[data-own]")) {
+      const kind = t("[data-own]").dataset.own;
+      return formDialog({ title: kind === "library" ? "Add to the library" : "Post a discovery", submitLabel: "Post", club, profile, photoPrefix: kind,
+        fields: BOARDS[kind].fields().filter((f) => f.name !== "anonymous"), onSubmit: async (v) => { await sendPost(club, kind, v); toast("Posted"); reload(); refreshMeters().catch(() => {}); } });
+    }
+  };
+}
+
+function reviewDialog(p, reload) {
+  const isIdea = p.kind === "idea", canReply = isIdea || p.kind === "discovery";
+  const form = formDialog({
+    title: p.status === "pending" ? "Check this" : "Change", submitLabel: "Save",
+    fields: [
+      { type: "html", name: "show", html: `<div class="ab-full">${p.photo_path ? `<img src="${esc(publicUrl(p.photo_path))}" alt="">` : ""}
+        <h3>${headline(p)}</h3><p class="muted small" style="margin:0 0 .5rem">${nameOf(p)}${typeText(p) ? ` · ${esc(typeText(p))}` : ""}${p.extra.place ? ` · ${esc(p.extra.place)}` : ""}${p.extra.author ? ` · by ${esc(p.extra.author)}` : ""}</p>
+        ${p.kind === "mistake" ? `<p>Meant: “${esc(p.extra.meant)}”</p>` : ""}${p.body && p.kind !== "sentence" ? `<p>${nl(p.body)}</p>` : ""}</div>` },
+      { name: "status", label: "Decision", type: "select", value: p.status === "rejected" ? "rejected" : "approved", options: [["approved", p.kind === "proof" ? "Approve and give the points" : "Approve: everyone can see it"], ["rejected", "Don't approve"]] },
+      { name: "note", label: "Private note to the writer", max: 300, value: p.admin_note, placeholder: "Why not, or how to make it better" },
+      ...(isIdea ? [{ name: "stage", label: "Where is this idea now?", type: "select", value: p.stage, options: [["", "Just shared"], ["planned", "Planned"], ["doing", "Being done"], ["done", "Done"]], hint: "Everyone who supported it is told when this changes." }] : []),
+      ...(canReply ? [{ name: "reply", label: "Public answer", type: "textarea", rows: 3, max: 1000, value: p.reply }] : []),
+      ...(["idea", "discovery", "ethics", "library", "mistake"].includes(p.kind) ? [{ name: "featured", type: "check", label: "Pin to the top", value: p.featured, hint: "Shown first, as picked by the club." }] : []),
+      ...(Number(p.comments) ? [{ type: "html", name: "comments", html: `<div class="k-comments"><h3>Comments</h3><div data-comments><p class="loading">Loading…</p></div></div>` }] : [])],
+    onSubmit: async (v) => {
+      await must(sb.rpc("post_decide", { pid: p.id, p_status: v.status, p_note: v.note, p_stage: v.stage ?? "", p_reply: v.reply ?? "", p_featured: v.featured ?? false }));
+      toast(v.status === "approved" ? "Saved" : "Not approved. The student gets a notification."); reload();
+    },
+  });
+  if (!Number(p.comments)) return;
+  const load = async () => { const { data } = await sb.rpc("post_comments", { pid: p.id }); $("[data-comments]", form).innerHTML = commentsHTML(data ?? [], { admin: true }); };
+  load();
+  form.addEventListener("click", (e) => {
+    const d = e.target.closest("[data-del-c]"), ok = e.target.closest("[data-ok-c]");
+    if (d) act(d, async () => { await must(sb.rpc("comment_delete", { comment_id: Number(d.dataset.delC) })); await load(); reload(); }, "Comment deleted");
+    if (ok) act(ok, async () => { await must(sb.rpc("reports_clear", { p_kind: "comment", p_item: Number(ok.dataset.okC) })); await load(); reload(); }, "Reports cleared");
+  });
+}
+
+// ------------------------------------------------------------------
+// Polls
+// ------------------------------------------------------------------
+async function loadPolls() {
+  const el = $("#polls-admin");
+  const { data, error } = await sb.rpc("polls_feed", { cid: club.id });
+  if (error) { el.innerHTML = emptyHTML("Could not load the polls."); return showError(error, "Could not load the polls."); }
+  el.innerHTML = `<div class="panel-head"><h2>Polls</h2><div class="tools"><button type="button" class="btn small primary" data-new>${icon("plus", 15)} New poll</button></div></div>
+    <p class="muted small">Students see the results after they vote. You see how many chose each answer, never who.</p>
+    <div class="list">${data.length ? data.map((p) => `<div class="row-item"><div class="who-col"><strong>${esc(p.question)}</strong><span>${p.options.map((o, i) => `${esc(o)}: ${p.counts?.[i] ?? 0}`).join(" · ")}</span></div>
+      <div class="actions">${timeChip(p.closes_at)}<button type="button" class="icon-btn danger" data-del="${p.id}" aria-label="Delete poll">${icon("trash", 16)}</button></div></div>`).join("") : emptyHTML("No polls yet. Ask one question a week to keep the page alive.")}</div>`;
+  el.onclick = (e) => {
+    if (e.target.closest("[data-new]")) return formDialog({
+      title: "New poll", submitLabel: "Start poll", fields: [
+        { name: "question", label: "Question", max: 200, required: true, minLength: 5, placeholder: "Where should we explore next?" },
+        { name: "options", label: "Answers, one per line", type: "textarea", rows: 5, max: 800, required: true, hint: "2 to 8 answers." },
+        { name: "closes", label: "Closes", type: "datetime", required: true, value: inDays(7) }],
+      onSubmit: async (v) => {
+        const options = [...new Set(v.options.split("\n").map((x) => x.trim()).filter(Boolean))];
+        if (options.length < 2 || options.length > 8) throw new Error("Write 2 to 8 different answers, one per line.");
+        if (!isOpen(v.closes)) throw new Error("The closing time must be in the future.");
+        await must(sb.from("club_polls").insert({ club_id: club.id, question: v.question, options, closes_at: v.closes }));
+        toast("Poll started. Members get a notification."); loadPolls();
+      },
+    });
+    const d = e.target.closest("[data-del]");
+    if (d && confirm("Delete this poll and its votes?")) act(d, async () => { await must(sb.from("club_polls").delete().eq("id", d.dataset.del)); await loadPolls(); }, "Poll deleted");
+  };
+}

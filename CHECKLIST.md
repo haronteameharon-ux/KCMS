@@ -90,6 +90,31 @@ you saw.
 - [ ] Save the final: the tournament closes, members get "🏆 … win …", and the Tables tab shows the champions and awards.
 - [ ] **Poster** downloads a picture that looks right on a phone.
 
+## 5e. Science & Innovation Club
+
+- [ ] A member registers a project; the science login approves it; the member ticks a step and writes a note.
+- [ ] A challenge: a student answers once; the solution and points show only after it closes.
+- [ ] A competition with a link: **Apply** opens it, **Save** keeps it.
+- [ ] The lab: a loan for more than is free can't be approved; a build shows the missing part.
+
+## 5f. Civics & Ethics Club
+
+- [ ] A debate: sign up, vote, open the second vote, close it: the result shows who changed more minds.
+- [ ] An election: two students stand, the admin approves them, voting opens, each student votes once.
+      Before it closes nobody sees counts, the admin included. After it closes everyone does.
+- [ ] A story with a hidden name shows "Name hidden" to the admin too.
+
+## 5g. Young Explorer Club
+
+- [ ] A student sends a photo for a challenge; the admin approves it; the points show.
+- [ ] A discovery with a photo shows only after it is approved.
+
+## 5h. English Learning Club
+
+- [ ] Today's word shows and the sound button reads it; tomorrow's word doesn't show to students.
+- [ ] Two students write a chain story in turns. Three reports hide a sentence until the admin looks.
+- [ ] A guessing game: the maker can't guess; the right answer wins 3, 2 or 1 points.
+
 ## 6. Phone notifications (if you did README step 6)
 
 - [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.
@@ -102,12 +127,10 @@ you saw.
 - [ ] Second visit opens fast; photos load from the phone's memory.
 - [ ] With the internet off, pages you've visited still open (data shows when back online).
 
-## 7b. New look (Crimson Heritage)
+## 7b. Look
 
-- [ ] Run `supabase/sql/10_heritage_colors.sql` once; the club cards turn heritage colours.
-- [ ] The login page shows the burgundy header with the K crest; there is no light/dark button anywhere.
-- [ ] A phone that used the dark theme before opens in the new light look.
-- [ ] Remove and re-add the app on one phone: the home-screen icon is the crimson K crest.
+- [ ] The login page shows the KCMS logo; the side menu and phone top bar show the red K.
+- [ ] Remove and re-add the app on one phone: the home-screen icon is the red K.
 
 ## 8. Privacy checks (important)
 

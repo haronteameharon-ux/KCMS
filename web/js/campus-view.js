@@ -5,30 +5,30 @@ import { MapControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 
 const CSS = `
 .cv { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--cv-bg, #eef0f5); border-radius: inherit;
-  --cv-card: var(--panel, rgba(255,255,255,.92)); --cv-ink: var(--text, #292b30); --cv-muted: var(--muted, #5d5b78); --cv-accent: var(--accent, #a6192e);
+  --cv-card: var(--panel, rgba(255,255,255,.92)); --cv-ink: var(--text, #2f221d); --cv-muted: var(--muted, #5d5b78); --cv-accent: var(--accent, #b3142a);
   font-family: var(--cv-font, inherit); color: var(--cv-ink); -webkit-user-select: none; user-select: none; }
 .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .cv-card { background: var(--cv-card); border-radius: 16px; box-shadow: 0 1px 2px rgba(22,20,58,.08), 0 8px 24px rgba(22,20,58,.1); }
 .cv-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .cv-label, .cv-mark { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font-family: inherit; border: 0; }
-.cv-label { white-space: nowrap; font-size: 12px; font-weight: 650; color: #292b30; background: rgba(255,255,255,.94);
+.cv-label { white-space: nowrap; font-size: 12px; font-weight: 650; color: #2f221d; background: rgba(255,255,255,.94);
   padding: 3px 8px; border-radius: 8px; box-shadow: 0 1px 3px rgba(22,20,58,.18); }
 .cv-label::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 7px; height: 7px; background: inherit; transform: translateX(-50%) rotate(45deg); }
 .cv-label.minor { font-size: 11px; font-weight: 600; }
 .cv-label.icon { padding: 2px 6px; background: #e6f0fd; }
 .cv-label.icon.far span { display: none; }
-.cv-label.on { background: #292b30; color: #fff; }
+.cv-label.on { background: #2f221d; color: #fff; }
 .cv.no-labels .cv-label:not(.on) { display: none; }
 .cv-mark { width: 38px; height: 38px; border-radius: 50%; background: #fff; font-size: 19px; line-height: 38px; text-align: center; padding: 0;
   box-shadow: 0 0 0 3px var(--mk, #e0457b), 0 4px 12px rgba(22,20,58,.3); }
 .cv-mark::after { content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--mk, #e0457b); }
-.cv-mark b { position: absolute; right: -6px; top: -6px; min-width: 19px; height: 19px; border-radius: 10px; background: #292b30; color: #fff; font-size: 11px; line-height: 19px; padding: 0 5px; font-weight: 700; }
-.cv-mark.pending { --mk: #a6192e; animation: cv-bob 1s ease-in-out infinite alternate; }
-.cv-mark.on { transform-origin: 50% 100%; box-shadow: 0 0 0 4px #292b30, 0 6px 16px rgba(41,30,32,.35); }
+.cv-mark b { position: absolute; right: -6px; top: -6px; min-width: 19px; height: 19px; border-radius: 10px; background: #2f221d; color: #fff; font-size: 11px; line-height: 19px; padding: 0 5px; font-weight: 700; }
+.cv-mark.pending { --mk: #b3142a; animation: cv-bob 1s ease-in-out infinite alternate; }
+.cv-mark.on { transform-origin: 50% 100%; box-shadow: 0 0 0 4px #2f221d, 0 6px 16px rgba(41,30,32,.35); }
 @keyframes cv-bob { to { margin-top: -6px; } }
 .cv-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; padding: 5px; }
 .cv-tools button { font: inherit; font-size: 13px; font-weight: 650; border: 0; background: transparent; color: var(--cv-ink); padding: 8px 11px; border-radius: 11px; cursor: pointer; white-space: nowrap; min-height: 36px; }
-.cv-tools button[aria-pressed="true"] { background: #292b30; color: #fff; }
+.cv-tools button[aria-pressed="true"] { background: #2f221d; color: #fff; }
 .cv button:focus-visible { outline: 2px solid var(--cv-accent); outline-offset: 2px; }
 .cv-hud { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 7px 11px; font-size: 12px; font-weight: 650; color: var(--cv-muted); pointer-events: none; }
 .cv-compass { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid rgba(22,20,58,.12); position: relative; }
@@ -48,7 +48,7 @@ const CSS = `
 .cv-places { position: absolute; right: 10px; top: 62px; bottom: 10px; width: 220px; padding: 6px; overflow-y: auto; }
 .cv-chip { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--cv-ink); background: none; border: 0; padding: 7px 9px; border-radius: 10px; cursor: pointer; }
 .cv-chip i { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; background: var(--sw); }
-.cv-chip.on { background: #292b30; color: #fff; }
+.cv-chip.on { background: #2f221d; color: #fff; }
 .cv.narrow .cv-places { top: auto; left: 10px; right: 10px; width: auto; height: 46px; display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 5px; }
 .cv.narrow .cv-places::-webkit-scrollbar { display: none; }
 .cv.narrow .cv-chip { width: auto; flex-shrink: 0; white-space: nowrap; }

@@ -256,7 +256,7 @@ export function xiPitchHTML(data, xi) {
   const fake = { id: 0, home_formation: "4-3-3", away_formation: "", motm_player_id: null };
   const lineups = xi.map((r) => { const [x, y] = slots[r.slotPos][used[r.slotPos]++] ?? [50, 50]; return { match_id: 0, player_id: r.p.id, team_id: -1, starter: true, x, y, rating: Math.round(r.s.avg * 10) / 10, captain: false }; });
   const players = xi.map((r) => ({ ...r.p, team_id: -1 }));
-  const allStar = { id: -1, short_name: "XI", color: "#681d2d", color2: "#d4ad62" };
+  const allStar = { id: -1, short_name: "XI", color: "#5a3022", color2: "#d4ad62" };
   return pitchHTML({ match: fake, home: allStar, away: null, lineups, players, only: "home" }).replace("pitch\"", "pitch xi-pitch\"");
 }
 
@@ -401,7 +401,7 @@ export async function makePoster(data, comp, awards = []) {
   const champ = awards.find((a) => a.award === "champion");
   const accent = "#d4ad62";
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#681d2d"); bg.addColorStop(.55, "#4a1420"); bg.addColorStop(1, "#2a0c13");
+  bg.addColorStop(0, "#5a3022"); bg.addColorStop(.55, "#3d1f16"); bg.addColorStop(1, "#24110b");
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   // pitch lines watermark
   g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 6;
@@ -410,17 +410,15 @@ export async function makePoster(data, comp, awards = []) {
   g.fillStyle = accent; g.fillRect(0, 0, W, 14);
   // tibeb band: ivory diamonds and gold dots under the gold bar
   for (let x = 0; x < W; x += 32) {
-    g.fillStyle = "rgba(247,243,235,.55)"; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 6, 20); g.lineTo(x + 12, 26); g.lineTo(x + 6, 32); g.fill();
+    g.fillStyle = "rgba(255,250,249,.55)"; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 6, 20); g.lineTo(x + 12, 26); g.lineTo(x + 6, 32); g.fill();
     g.fillStyle = accent; g.beginPath(); g.arc(x + 22, 26, 2.2, 0, Math.PI * 2); g.fill();
   }
   const font = (w, s, fam = "Fraunces") => `${w} ${s}px "${fam}", "Figtree", system-ui, sans-serif`;
   const fit = (text, max, w, s, fam) => { let size = s; do { g.font = font(w, size, fam); size -= 2; } while (g.measureText(text).width > max && size > 18); return text; };
-  // the school emblem (KCMS shield) on an ivory tile
-  g.fillStyle = "#f7f3eb"; roundRect(g, 66, 58, 70, 64, 16); g.fill();
-  g.strokeStyle = accent; g.lineWidth = 2; roundRect(g, 66, 58, 70, 64, 16); g.stroke();
+  // the KCMS mark
   try {
-    const logo = new Image(); logo.src = "img/kcms-shield.webp"; await logo.decode();
-    g.drawImage(logo, 74, 67, 54, 54 * 262 / 320);
+    const logo = new Image(); logo.src = "img/kcms-mark.svg"; await logo.decode();
+    g.drawImage(logo, 68, 56, 68, 68);
   } catch { /* poster still works without the emblem */ }
   g.fillStyle = "#ffffff"; g.textAlign = "left"; g.textBaseline = "alphabetic";
   g.font = font(700, 30, "Figtree"); g.fillStyle = "rgba(255,255,255,.75)";

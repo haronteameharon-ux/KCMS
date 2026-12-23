@@ -25,6 +25,22 @@ export const FEATURES = [
   { key: "support", label: "Safety & support", hint: "Rights and health info, anonymous stories and private messages to a trusted adult, help contacts. Text only" },
   { key: "football", label: "Football", hint: "Teams, players, competitions (league, knockout, groups), fixtures, line-ups on a pitch, goals, cards, ratings, man of the match, tables and stats" },
   { key: "facilities", label: "Field & equipment", hint: "Students ask to use the field or borrow equipment; the admin approves. No double bookings" },
+  { key: "ideas", label: "Ideas & polls", hint: "Students share ideas and suggestions, support each other's and comment; the admin runs polls and shows what was done" },
+  { key: "projects", label: "Projects", hint: "Members register projects (team, category, photo), tick off steps and write progress notes until they're done" },
+  { key: "opportunities", label: "Classes & competitions", hint: "Online classes and competitions with a poster, an Apply link, Save and deadline reminders" },
+  { key: "challenges", label: "Weekly challenges", hint: "Maths and science questions marked by the system, with a points table" },
+  { key: "lab", label: "The lab", hint: "Equipment to borrow, and build ideas that show which parts are missing" },
+  { key: "debates", label: "Debates", hint: "Sign up to speak or judge; the audience votes before and after" },
+  { key: "elections", label: "Elections", hint: "Secret-ballot elections: candidates, one vote each, counts hidden from everyone until voting closes" },
+  { key: "rights", label: "Quotes & rights", hint: "A quote a day, and students' rights in plain words" },
+  { key: "ethics", label: "Ethical experiences", hint: "True stories about doing the right thing; names can be hidden" },
+  { key: "discoveries", label: "Discoveries", hint: "Students post a photo of something they found and what they noticed" },
+  { key: "explore", label: "Exploration challenges", hint: "Clues to find things on campus; a photo is the proof; points and ranks" },
+  { key: "words", label: "Word of the day", hint: "One English word a day with sound; students write their own sentences" },
+  { key: "library", label: "Library", hint: "Books, texts, quotes and students' own writing" },
+  { key: "mistakes", label: "Funny mistakes", hint: "Funny English mistakes and the right way to say it; names can be hidden" },
+  { key: "story", label: "Chain story", hint: "Each student adds one sentence to a shared story" },
+  { key: "guessing", label: "Guessing game", hint: "Describe a film, singer or character in English and let others guess" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
@@ -242,8 +258,8 @@ export function inkFor(hex) {
   return lum > 0.28 ? "#141416" : "#ffffff";
 }
 
-// The school emblem: the KCMS shield (from the official logo).
-export const CREST = `<img class="klogo" src="img/kcms-shield.webp" width="320" height="262" alt="">`;
+// The KCMS mark: a K whose arms meet at a gold diamond.
+export const CREST = `<img class="klogo" src="img/kcms-mark.svg" width="240" height="240" alt="">`;
 
 export function clubStyle(club) {
   return `--club:${esc(club.color)};--club-ink:${inkFor(club.color)}`;
@@ -379,6 +395,11 @@ const ICON_PATHS = {
   phone: '<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.5 1.5C10 20.5 3.5 14 3.5 5.5A1.5 1.5 0 0 1 5 4z"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  arrowUp: '<path d="M12 20V5M6 11l6-6 6 6"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8 13.5c.8 2.2 2.2 3.2 4 3.2s3.2-1 4-3.2zM8.7 9.3h.01M15.3 9.3h.01"/>',
+  flag: '<path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12"/>',
+  sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
 };
 

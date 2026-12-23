@@ -5,7 +5,7 @@
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML, openDialog, canRun, randomId, timeAgo } from "./core.js";
 import { preparePhoto, upload, remove, publicUrl, formatBytes } from "./media.js";
 import { refreshMeters } from "./club-admin-features.js";
-import { RM_KINDS, RM_QUESTIONS, rmKind, deadlineChip, daysLeft, SUPPORT_TOPICS, topicLabel, STORY_KINDS } from "./girls.js";
+import { RM_KINDS, RM_QUESTIONS, rmKind, deadlineChip, daysLeft, SUPPORT_TOPICS, topicLabel, STORY_KINDS, OPP_KINDS } from "./girls.js";
 
 let club, profile;
 let quota = { used: 0, weekly_limit: 10 };
@@ -15,14 +15,14 @@ const nl = (t) => esc(t).replace(/\n/g, "<br>");
 
 export async function initGirlsAdmin(theClub, theProfile, mount) {
   club = theClub; profile = theProfile;
-  const panels = [["rolemodels", "rolemodels-admin"], ["scholarships", "scholarships-admin"], ["support", "support-admin"]].filter(([k]) => runs(k));
+  const panels = [["rolemodels", "rolemodels-admin"], ["scholarships", "scholarships-admin"], ["opportunities", "opportunities-admin"], ["support", "support-admin"]].filter(([k]) => runs(k));
   if (!panels.length) return;
   mount.innerHTML = panels.map(([, id]) => `<section class="panel" id="${id}"><p class="loading">Loading…</p></section>`).join("");
-  if (runs("rolemodels") || runs("scholarships")) {
+  if (runs("rolemodels") || runs("scholarships") || runs("opportunities")) {
     const m = await refreshMeters();
     if (m?.quota) quota = m.quota;
   }
-  const loaders = { rolemodels: loadRoleModels, scholarships: loadScholarships, support: loadSupport };
+  const loaders = { rolemodels: loadRoleModels, scholarships: () => loadScholarships("scholarship"), opportunities: () => loadScholarships("opportunity"), support: loadSupport };
   await Promise.all(panels.map(([k]) => loaders[k]()));
   const target = location.hash && $(location.hash);
   if (target && mount.contains(target)) target.scrollIntoView();
@@ -230,16 +230,16 @@ function roleModelDialog(m = null) {
 // =====================================================================
 // Scholarships
 // =====================================================================
-let scholarships = [], saveCounts = new Map();
-async function loadScholarships() {
+async function loadScholarships(mode) {
+  const opp = mode === "opportunity";
   const [sRes, cRes] = await Promise.all([
     sb.from("scholarships").select("*").eq("club_id", club.id).order("deadline", { ascending: true, nullsFirst: false }),
     sb.rpc("scholarship_save_counts", { cid: club.id }),
   ]);
   if (sRes.error) return showError(sRes.error, "Could not load scholarships.");
-  scholarships = sRes.data ?? [];
-  saveCounts = new Map((cRes.data ?? []).map((c) => [c.scholarship_id, Number(c.saves)]));
-  const el = $("#scholarships-admin");
+  const scholarships = (sRes.data ?? []).filter((s) => ((s.kind ?? "scholarship") !== "scholarship") === opp);
+  const saveCounts = new Map((cRes.data ?? []).map((c) => [c.scholarship_id, Number(c.saves)]));
+  const el = $(opp ? "#opportunities-admin" : "#scholarships-admin");
   const open = scholarships.filter((s) => s.deadline === null || daysLeft(s.deadline) >= 0);
   const closed = scholarships.filter((s) => !open.includes(s));
   const row = (s) => `
@@ -253,16 +253,16 @@ async function loadScholarships() {
       </div>
     </div>`;
   el.innerHTML = `
-    <div class="panel-head"><h2>Scholarships</h2>
-      <div class="tools"><button class="btn small primary" data-new-sch>${icon("plus", 15)} New scholarship</button></div></div>
-    <p class="muted small">Post the poster and the details. Check every scholarship is real before posting: a real one never asks students to pay to apply. Students who save one get reminders 7 days and 1 day before the deadline.</p>
-    <div class="list">${open.length ? open.map(row).join("") : emptyHTML("No open scholarships. Members get a notification when you post one.")}</div>
+    <div class="panel-head"><h2>${opp ? "Classes & competitions" : "Scholarships"}</h2>
+      <div class="tools"><button class="btn small primary" data-new-sch>${icon("plus", 15)} ${opp ? "New post" : "New scholarship"}</button></div></div>
+    <p class="muted small">${opp ? "Online classes, olympiads and contests: the poster, the details and the link. Students who save one get reminders 7 days and 1 day before the deadline." : "Post the poster and the details. Check every scholarship is real before posting: a real one never asks students to pay to apply. Students who save one get reminders 7 days and 1 day before the deadline."}</p>
+    <div class="list">${open.length ? open.map(row).join("") : emptyHTML("Nothing open. Members get a notification when you post one.")}</div>
     ${closed.length ? `<details style="margin-top:1rem"><summary class="muted" style="cursor:pointer;font-weight:650">Closed (${closed.length})</summary>
       <p class="hint">Delete closed ones to free storage.</p><div class="list">${closed.map(row).join("")}</div></details>` : ""}`;
   el.onclick = async (e) => {
-    if (e.target.closest("[data-new-sch]")) return scholarshipDialog();
+    if (e.target.closest("[data-new-sch]")) return scholarshipDialog(null, mode);
     const ed = e.target.closest("[data-edit-sch]");
-    if (ed) return scholarshipDialog(scholarships.find((s) => s.id === Number(ed.dataset.editSch)));
+    if (ed) return scholarshipDialog(scholarships.find((s) => s.id === Number(ed.dataset.editSch)), mode);
     const del = e.target.closest("[data-del-sch]");
     if (del) {
       const s = scholarships.find((x) => x.id === Number(del.dataset.delSch));
@@ -271,24 +271,26 @@ async function loadScholarships() {
       if (error) return showError(error);
       await remove([s.photo_path, s.photo_thumb_path]).catch(() => {});
       toast("Deleted");
-      loadScholarships();
+      loadScholarships(mode);
     }
   };
 }
 
-function scholarshipDialog(s = null) {
-  if (!s && photosLeft() < 1) return toast("A scholarship needs its poster, and you've used this week's photos. They reset on Monday.", "error");
+function scholarshipDialog(s = null, mode = "scholarship") {
+  const opp = mode === "opportunity";
+  if (!s && photosLeft() < 1) return toast("This needs a poster, and you've used this week's photos. They reset on Monday.", "error");
   const v = s ?? { title: "", provider: "", benefit: "", who_for: "", grades: "", deadline: "", how_to_apply: "", documents: "", link: "", contact: "" };
   const form = openDialog({
-    title: s ? "Edit scholarship" : "New scholarship",
-    submitLabel: s ? "Save" : "Post scholarship",
+    title: opp ? (s ? "Edit" : "New class or competition") : s ? "Edit scholarship" : "New scholarship",
+    submitLabel: s ? "Save" : opp ? "Post" : "Post scholarship",
     body: `
       <div class="field photo-pick"></div>
+      ${opp ? `<div class="field" style="margin-top:.95rem"><label for="sc-kind">Kind</label><select id="sc-kind" name="kind">${OPP_KINDS.map(([k, l]) => `<option value="${k}" ${s?.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
       <div class="field" style="margin-top:.95rem"><label for="sc-title">Name</label>
-        <input id="sc-title" name="title" maxlength="120" value="${esc(v.title)}" placeholder="Girls in Science Award" required></div>
+        <input id="sc-title" name="title" maxlength="120" value="${esc(v.title)}" placeholder="${opp ? "National AI Olympiad" : "Girls in Science Award"}" required></div>
       <div class="row two" style="margin-top:.95rem">
         <div class="field"><label for="sc-provider">From (optional)</label><input id="sc-provider" name="provider" maxlength="120" value="${esc(v.provider)}" placeholder="Mekelle University"></div>
-        <div class="field"><label for="sc-benefit">What she gets (optional)</label><input id="sc-benefit" name="benefit" maxlength="150" value="${esc(v.benefit)}" placeholder="Full tuition and a laptop"></div>
+        <div class="field"><label for="sc-benefit">${opp ? "What you get (optional)" : "What she gets (optional)"}</label><input id="sc-benefit" name="benefit" maxlength="150" value="${esc(v.benefit)}" placeholder="${opp ? "Certificate, and a place on the national team" : "Full tuition and a laptop"}"></div>
       </div>
       <div class="row two" style="margin-top:.95rem">
         <div class="field"><label for="sc-grades">Grades (optional)</label><input id="sc-grades" name="grades" maxlength="40" value="${esc(v.grades)}" placeholder="Grade 11 and 12"></div>
@@ -296,13 +298,13 @@ function scholarshipDialog(s = null) {
           <small class="hint" style="margin:.2rem 0 0">Leave empty if there's no deadline.</small></div>
       </div>
       <div class="field" style="margin-top:.95rem"><label for="sc-who">Who can apply (optional)</label>
-        <textarea id="sc-who" name="who_for" maxlength="400" style="min-height:70px" placeholder="Girls with a grade 10 average of 80% or more who want to study science">${esc(v.who_for)}</textarea></div>
+        <textarea id="sc-who" name="who_for" maxlength="400" style="min-height:70px" placeholder="${opp ? "Grade 9 to 12 students who know some Python" : "Girls with a grade 10 average of 80% or more who want to study science"}">${esc(v.who_for)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-docs">Documents needed, one per line (optional)</label>
         <textarea id="sc-docs" name="documents" maxlength="1000" style="min-height:80px" placeholder="Grade 10 report card&#10;Letter from the school director&#10;Passport photo">${esc(v.documents)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-how">How to apply (optional)</label>
-        <textarea id="sc-how" name="how_to_apply" maxlength="2000" style="min-height:80px" placeholder="Fill in the form online, or bring the documents to the Girls Club room">${esc(v.how_to_apply)}</textarea></div>
+        <textarea id="sc-how" name="how_to_apply" maxlength="2000" style="min-height:80px" placeholder="Fill in the form online, or bring the documents to the club room">${esc(v.how_to_apply)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-contact">Questions to (optional)</label>
-        <input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="Ms. Tirhas, Girls Club room"></div>
+        <input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="${opp ? "Mr. Dawit, ICT lab" : "Ms. Tirhas, Girls Club room"}"></div>
       <section class="sch-link-box">
         <h3>${icon("link", 16)} Link</h3>
         <div class="field"><label for="sc-link" class="sr-only">Link</label>
@@ -330,6 +332,7 @@ function scholarshipDialog(s = null) {
     const values = {};
     for (const k of ["title", "provider", "benefit", "who_for", "grades", "how_to_apply", "documents", "link", "contact"]) values[k] = form[k].value.trim();
     values.deadline = form.deadline.value || null;
+    if (opp) values.kind = form.kind.value;
     if (!s && !photo.prepared) return form.showError("Add the poster.");
     if (values.title.length < 2) return form.showError("Give it a name.");
     if (values.link && !/^https?:\/\/\S+$/i.test(values.link)) return form.showError("The link must start with https://");
@@ -338,8 +341,8 @@ function scholarshipDialog(s = null) {
       try { await saveWithPhoto({ table: "scholarships", row: s, values, photo, prefix: "scholarship" }); }
       catch (err) { return form.showError("Could not save. " + friendly(err)); }
       form.close();
-      toast(s ? "Saved" : "Scholarship posted. Members get a notification.");
-      loadScholarships();
+      toast(s ? "Saved" : "Posted. Members get a notification.");
+      loadScholarships(mode);
     });
   });
 }

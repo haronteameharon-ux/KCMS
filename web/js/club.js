@@ -28,6 +28,18 @@ const backHref = profile.kind === "school_admin" ? "admin.html#clubs" : HOME_FOR
 $("#back-link").href = backHref;
 $("#back-link").innerHTML = `${icon("back", 16)} ${isStudent ? "All clubs" : "Back to dashboard"}`;
 
+// Newer features: tab, label, the file it lives in and its function.
+const MORE_TABS = [
+  ["projects", "Projects", "science", "showProjects"], ["challenges", "Challenges", "science", "showChallenges"], ["lab", "The lab", "science", "showLab"],
+  ["opportunities", "Classes & competitions", "girls", "showOpportunities"],
+  ["words", "Word of the day", "english", "showWords"], ["story", "Chain story", "english", "showStory"], ["guessing", "Guessing game", "english", "showGuessing"],
+  ["mistakes", "Funny mistakes", "boards", "showMistakes"], ["library", "Library", "boards", "showLibrary"],
+  ["explore", "Exploration", "english", "showExplore"], ["discoveries", "Discoveries", "boards", "showDiscoveries"],
+  ["elections", "Elections", "civics", "showElections"], ["debates", "Debates", "civics", "showDebates"],
+  ["ideas", "Ideas & polls", "boards", "showIdeas"], ["ethics", "Ethical experiences", "boards", "showEthics"], ["rights", "Quotes & rights", "civics", "showRights"],
+];
+const MODULES = { science: () => import("./science.js"), civics: () => import("./civics.js"), boards: () => import("./boards.js"), english: () => import("./english.js"), girls: () => import("./girls.js") };
+
 // Page state
 let status = null;             // my membership: null | pending | approved
 let posts = [];                // showcase posts (with media)
@@ -98,6 +110,7 @@ async function renderHero() {
 
   const hero = $("#club-hero");
   hero.setAttribute("style", clubStyle(club));
+  hero.classList.toggle("is-member", status === "approved");
   hero.innerHTML = `
     <div class="meta">
       <span class="chip light">${members} ${members === 1 ? "member" : "members"}</span>
@@ -130,7 +143,7 @@ $("#club-hero").addEventListener("click", async (e) => {
       if (err) return showError(err);
       toast(action === "leave" ? "You left the club." : "Request cancelled.");
       await renderHero();
-      if (currentTab === "announcements") showTab("announcements");
+      if (currentTab === "announcements" || MORE_TABS.some(([k]) => k === currentTab)) showTab(currentTab);
     });
   }
 });
@@ -159,6 +172,7 @@ function tabList() {
       { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" }, { key: "predict", label: "Predict", icon: "star" });
   }
   if (hasFeature(club, "facilities")) tabs.push({ key: "requests", label: "Field & equipment", icon: "map" });
+  for (const [key, label] of MORE_TABS) if (hasFeature(club, key)) tabs.push({ key, label });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
   if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
@@ -187,6 +201,8 @@ async function showTab(key) {
   currentTab = key;
   if (key !== "trace" && traceView) { traceView.destroy(); traceView = null; }
   $$("#club-tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === key));
+  const bar = $("#club-tabs"), on = $("#club-tabs .active");
+  if (on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
   history.replaceState(null, "", `${location.pathname}${location.search}#${key}`);
   const body = $("#club-body");
   body.onchange = null;
@@ -217,6 +233,16 @@ async function showTab(key) {
     if (currentTab !== key) return;
     const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships, support: g.showSupport }[key];
     return fn(body, { club, profile, isMember: status === "approved" });
+  }
+  const extra = MORE_TABS.find(([k]) => k === key);
+  if (extra) {
+    body.onclick = null;
+    const mod = await MODULES[extra[2]]();
+    if (currentTab !== key) return;
+    // Each page draws into its own box, so a slow page can't draw over the next tab.
+    const box = document.createElement("div");
+    body.replaceChildren(box);
+    return mod[extra[3]](box, { club, profile, isMember: status === "approved" });
   }
   return showNews(body);
 }
