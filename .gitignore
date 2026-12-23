@@ -1,0 +1,12 @@
+# secrets
+scripts/.env
+.env
+
+# generated login lists (contain passwords)
+*-logins.csv
+students*.csv
+
+.DS_Store
+node_modules/
+__pycache__/
+supabase/.temp/

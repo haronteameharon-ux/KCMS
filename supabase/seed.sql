@@ -1,0 +1,43 @@
+-- =====================================================================
+-- OPTIONAL starting data: the 9 clubs from the school's club template.
+-- Run after schema.sql if you want them. Everything here can be changed
+-- or removed later from the admin page, so nothing is fixed in the code.
+-- =====================================================================
+
+insert into public.clubs (slug, name, tagline, description, color, sort_order) values
+  ('mini-media-art', 'Mini Media & Art Club',
+   'Draw, write, report and create.',
+   'To develop students'' communication, reporting, artistic, and creative skills through school media, drawing, writing, and other artistic activities.',
+   '#f26a55', 1),
+  ('charity-adikha-flet', 'Charity & ዓድኻ ፍለጥ Club',
+   'Help others and know your country.',
+   'To develop students'' spirit of helping others, volunteerism, social responsibility, and knowledge of their local community, culture, history, and environment.',
+   '#f6c945', 2),
+  ('health-campus', 'Health & Campus Beautification Club',
+   'A cleaner, healthier school.',
+   'To promote personal hygiene, healthy lifestyles, sanitation, environmental awareness, waste management, and environmental conservation.',
+   '#9fd9a8', 3),
+  ('girls', 'Girls Club',
+   'Confidence, leadership and opportunity.',
+   'To empower girls by promoting confidence, leadership, academic achievement, gender equality, self-protection, and active participation in school activities.',
+   '#f2a6c6', 4),
+  ('sport', 'Sport Club',
+   'Play, compete and stay fit.',
+   'To promote physical fitness, teamwork, discipline, sportsmanship, talent development, and healthy competition among students.',
+   '#6c6cf2', 5),
+  ('science-innovation', 'Science & Innovation Club',
+   'Ideas, experiments and builds.',
+   'To develop scientific thinking, creativity, technological skills, experimentation, innovation, and problem-solving abilities.',
+   '#b8ecf4', 6),
+  ('civics-ethics', 'Civics & Ethics Club',
+   'Good citizens, fair choices.',
+   'To promote good citizenship, ethical behavior, honesty, respect for diversity, democratic values, peace, human rights, and responsibility.',
+   '#d9c6a5', 7),
+  ('young-explorer', 'Young Explorer Club',
+   'Curious minds, hands-on discovery.',
+   'To develop children''s curiosity, creativity, teamwork, and problem-solving skills through exploration and hands-on learning.',
+   '#5fc4b0', 8),
+  ('english-learning', 'English Learning Club',
+   'Speak, read and write with confidence.',
+   'To improve students'' English language skills through interactive activities, group discussions, and regular practice, while building confidence and effective communication skills.',
+   '#b48cf2', 9);

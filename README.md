@@ -1,1 +1,123 @@
 # KCMS
+
+Kallamino Club Management System: one place for the school's clubs.
+Students log in, see their clubs and the news, and ask to join new
+clubs. Each club has its own admin login, and the school has one big
+admin page.
+
+Nothing about the clubs is written into the code. Clubs, logins and
+announcements all live in the database and are managed from the
+admin pages.
+
+## Who can do what
+
+| Account | Can do | Can't do |
+|---|---|---|
+| **Student** | Log in (stays logged in on the device), see all clubs, ask to join, cancel or leave, read school news and news of clubs they're in | See inside clubs they haven't joined |
+| **Club admin** (one login per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
+| **School admin** | Add, edit, hide and delete clubs; create club admin logins; add or import students; reset passwords; turn accounts off; post school news; preview every club page | Change a club admin's work (announcements, members, welcome text), or see who joined which club (only counts) |
+
+These rules are enforced by the database itself (`supabase/schema.sql`),
+not only by hiding buttons.
+
+## Folders
+
+```
+web/                        the website (HTML, CSS, JavaScript) - this is what gets hosted
+  index.html                login
+  home.html                 student home: my clubs, all clubs, announcements
+  club.html?c=<name>        club page: welcome + Join for visitors, news for members
+  club-admin.html           club admin dashboard
+  admin.html                school admin dashboard
+  js/config.js              <- the only file you edit to connect the website
+supabase/
+  schema.sql                database tables + security rules (run once)
+  seed.sql                  optional: the school's 9 clubs as starting data
+  functions/manage-accounts server function for creating logins and resetting passwords
+scripts/
+  import_accounts.py        Python tool: first school admin + student list import
+```
+
+## Setup (about 20 minutes)
+
+### 1. Create the database
+
+1. Make a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, press **Run**.
+3. Optional: do the same with `supabase/seed.sql` to add the 9 clubs.
+4. **Authentication → Sign In / Providers → Email**:
+   - turn **off** "Allow new users to sign up" (only the school creates accounts)
+   - turn **off** "Confirm email"
+
+### 2. Add the server function
+
+Creating logins needs a secret key, so it runs on Supabase's servers, never in the website.
+
+**Easiest (in the browser):** Supabase dashboard → **Edge Functions → Deploy a new function → Via editor**.
+Name it exactly `manage-accounts`, paste `supabase/functions/manage-accounts/index.ts`, and deploy.
+
+**Or with the command line:**
+
+```bash
+npx supabase login
+npx supabase link --project-ref YOUR-PROJECT-ID
+npx supabase functions deploy manage-accounts
+```
+
+If you change the email domain from `kcms.school`, add a secret called
+`EMAIL_DOMAIN` under **Edge Functions → Secrets** with the same value.
+
+### 3. Create the first school admin
+
+The admin page can only be used after someone can log in, so the first
+account is made with the Python tool (Python 3, no extra packages):
+
+```bash
+cp scripts/.env.example scripts/.env     # then fill in URL + service_role key
+python3 scripts/import_accounts.py school-admin --username admin --name "Your Name"
+```
+
+The `service_role` key is secret. `scripts/.env` is already in `.gitignore`,
+so it is never uploaded.
+
+### 4. Connect the website
+
+Edit `web/js/config.js` and paste your **Project URL** and **anon public key**
+(Supabase → Project Settings → API).
+
+Try it on your computer:
+
+```bash
+python3 -m http.server 8000 --directory web
+# open http://localhost:8000
+```
+
+### 5. Put it online (free)
+
+[Cloudflare Pages](https://pages.cloudflare.com) → **Create → Pages → Connect to Git** → choose this repository.
+
+- Build command: *(leave empty)*
+- Build output directory: `web`
+
+Every push to GitHub updates the site. The site tells search engines not
+to list it (`robots.txt`, `_headers`, `noindex` tags), and nothing can be
+read without logging in.
+
+### 6. Fill it in
+
+Log in as the school admin, then:
+
+1. **Clubs → key icon**: create a login for each club and give it to that club's leaders.
+2. **People → Import list**: paste or upload the student list
+   (`full_name, grade, username, password`). Download the logins file and hand them out.
+   For a very long list you can also use:
+   `python3 scripts/import_accounts.py students students.csv`
+
+## Good to know
+
+- **Free plan pause:** Supabase pauses a free project after a week with no
+  activity (e.g. long holidays). Open the Supabase dashboard and press
+  **Restore** before school starts again.
+- **Backups:** the free plan has no automatic backups. Export the tables
+  now and then (Table Editor → Export to CSV).
+- **Forgotten passwords:** the school admin resets them in **People → key icon**.

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#19191b">
+  <title>Club dashboard · KCMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="club-admin">
+  <div id="page">
+    <section id="hero" class="panel club club-hero"><p class="loading">Loading…</p></section>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="split">
+      <div class="stack">
+        <section class="panel" id="requests-panel">
+          <div class="panel-head"><h2>Join requests</h2><span class="chip" id="requests-count"></span></div>
+          <div id="requests" class="list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Announcements</h2></div>
+          <form id="post-form" novalidate>
+            <div class="field">
+              <input id="post-title" maxlength="150" placeholder="Title" aria-label="Announcement title" required>
+            </div>
+            <div class="field">
+              <textarea id="post-body" maxlength="5000" placeholder="Only your members will see this." aria-label="Announcement text" required></textarea>
+            </div>
+            <div class="form-actions" style="margin-top:.8rem"><button class="btn primary" type="submit">Post to members</button></div>
+          </form>
+          <div id="announcements" class="notes" style="margin-top:1.2rem"></div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel">
+          <div class="panel-head"><h2>Members</h2><span class="chip" id="members-count"></span></div>
+          <label class="search-pill" style="margin-bottom:.6rem">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <input id="member-search" type="search" placeholder="Search members" aria-label="Search members">
+          </label>
+          <div id="members" class="list"></div>
+        </section>
+
+        <section class="panel mint">
+          <div class="panel-head"><h2>Welcome page</h2></div>
+          <p class="muted small">This is what students see before they join.</p>
+          <form id="about-form" novalidate>
+            <div class="field">
+              <label for="about-tagline" style="color:inherit">Short line</label>
+              <input id="about-tagline" maxlength="140" placeholder="e.g. Draw, write, report and create.">
+            </div>
+            <div class="field">
+              <label for="about-description" style="color:inherit">What this club is about</label>
+              <textarea id="about-description" maxlength="3000"></textarea>
+            </div>
+            <div class="field">
+              <label for="about-meeting" style="color:inherit">Meeting time and place</label>
+              <input id="about-meeting" maxlength="120" placeholder="e.g. Friday 3:30 pm, Room 12">
+            </div>
+            <div class="form-actions"><button class="btn dark" type="submit">Save welcome page</button></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .panel.mint input, .panel.mint textarea { background: rgba(255,255,255,.65); color: var(--ink); }
+    .panel.mint input:focus, .panel.mint textarea:focus { border-color: var(--ink); }
+  </style>
+  <script type="module" src="js/club-admin.js"></script>
+</body>
+</html>

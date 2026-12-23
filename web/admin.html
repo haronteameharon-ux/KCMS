@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#19191b">
+  <title>School admin · KCMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="admin">
+  <div id="page">
+    <section class="hello">
+      <h1>School dashboard</h1>
+      <p id="school-name"></p>
+    </section>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="split">
+      <div class="stack">
+        <!-- CLUBS -->
+        <section class="panel" id="clubs">
+          <div class="panel-head">
+            <h2>Clubs</h2>
+            <div class="tools"><button class="btn small primary" id="add-club">+ Add club</button></div>
+          </div>
+          <div id="club-list" class="list"><p class="loading">Loading…</p></div>
+        </section>
+
+        <!-- PEOPLE -->
+        <section class="panel" id="people">
+          <div class="panel-head">
+            <h2>People</h2>
+            <div class="tools">
+              <button class="btn small" id="import-students">Import list</button>
+              <button class="btn small primary" id="add-student">Add student</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem">
+            <div class="tabs-pill" id="people-tabs" role="tablist">
+              <button class="active" data-kind="student">Students</button>
+              <button data-kind="club_admin">Club admins</button>
+              <button data-kind="school_admin">School admins</button>
+            </div>
+            <label class="search-pill" style="flex:1;min-width:180px;margin:0">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+              <input id="people-search" type="search" placeholder="Search name, username or grade" aria-label="Search people">
+            </label>
+          </div>
+          <div id="people-list" class="list"><p class="loading">Loading…</p></div>
+          <p class="muted small" id="people-more" style="margin:.6rem 0 0"></p>
+        </section>
+      </div>
+
+      <div class="stack">
+        <!-- SCHOOL NEWS -->
+        <section class="panel violet" id="news">
+          <div class="panel-head"><h2>School announcement</h2></div>
+          <form id="news-form" novalidate>
+            <div class="field"><input id="news-title" maxlength="150" placeholder="Title" aria-label="Title" required></div>
+            <div class="field"><textarea id="news-body" maxlength="5000" placeholder="Every student will see this on their home page." aria-label="Announcement text" required></textarea></div>
+            <div class="form-actions" style="margin-top:.8rem"><button class="btn" type="submit">Post to everyone</button></div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Posted news</h2></div>
+          <div id="news-list" class="notes"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .panel.violet input, .panel.violet textarea { background: rgba(255,255,255,.16); color: #fff; }
+    .panel.violet input::placeholder, .panel.violet textarea::placeholder { color: rgba(255,255,255,.7); }
+    .panel.violet input:focus, .panel.violet textarea:focus { border-color: #fff; }
+    .club-desc { font-size: .8rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

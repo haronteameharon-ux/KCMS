@@ -1,0 +1,526 @@
+import {
+  sb, $, $$, esc, requireUser, renderShell, displayName, initials, showError, toast, busy,
+  emptyHTML, announcementHTML, clubStyle, icon, openDialog, manageAccounts, makePassword,
+  USERNAME_RE, SCHOOL_NAME,
+} from "./core.js";
+
+const profile = await requireUser(["school_admin"]);
+const hashSection = location.hash.slice(1);
+renderShell(profile, {
+  active: ["clubs", "people", "news"].includes(hashSection) ? hashSection : "dashboard",
+  crumbs: ["Dashboard", "Overview"],
+});
+$("#school-name").textContent = SCHOOL_NAME;
+
+// Colours offered when creating a club. Any colour can still be chosen
+// with the "custom" picker, so nothing is fixed.
+const PALETTE = ["#f26a55", "#6c6cf2", "#b8ecf4", "#f6c945", "#9fd9a8", "#f2a6c6",
+                 "#d9c6a5", "#5fc4b0", "#b48cf2", "#6fa8f2"];
+const PEOPLE_LIMIT = 1000;
+
+let clubs = [];
+let counts = new Map();
+let people = [];
+let news = [];
+let peopleKind = "student";
+
+await loadAll();
+if (hashSection) $(`#${hashSection}`)?.scrollIntoView();
+
+// ------------------------------------------------------------------
+// Loading
+// ------------------------------------------------------------------
+async function loadAll() {
+  await Promise.all([loadClubs(), loadPeople(), loadNews()]);
+  renderStats();
+}
+
+async function loadClubs() {
+  const [cRes, nRes] = await Promise.all([
+    sb.from("clubs").select("*").order("sort_order").order("name"),
+    sb.rpc("club_counts"),
+  ]);
+  if (cRes.error) showError(cRes.error, "Could not load clubs.");
+  clubs = cRes.data ?? [];
+  counts = new Map((nRes.data ?? []).map((c) => [c.club_id, { members: Number(c.members), pending: Number(c.pending) }]));
+  renderClubs();
+}
+
+async function loadPeople() {
+  const { data, error } = await sb.from("profiles")
+    .select("id, username, full_name, grade, kind, club_id, is_disabled, created_at")
+    .order("full_name").limit(PEOPLE_LIMIT);
+  if (error) showError(error, "Could not load people.");
+  people = data ?? [];
+  renderPeople();
+}
+
+async function loadNews() {
+  const { data, error } = await sb.from("announcements").select("*")
+    .is("club_id", null).order("created_at", { ascending: false }).limit(50);
+  if (error) showError(error, "Could not load news.");
+  news = data ?? [];
+  $("#news-list").innerHTML = news.length
+    ? news.map((a) => announcementHTML(a, { canDelete: true })).join("")
+    : emptyHTML("No school announcements yet.");
+}
+
+// ------------------------------------------------------------------
+// Rendering
+// ------------------------------------------------------------------
+function renderStats() {
+  let members = 0, pending = 0;
+  counts.forEach((c) => { members += c.members; pending += c.pending; });
+  const students = people.filter((p) => p.kind === "student").length;
+  $("#stats").innerHTML = `
+    <div class="stat panel coral"><span class="label">Clubs</span><b>${clubs.filter((c) => c.is_active).length}</b></div>
+    <div class="stat panel sky"><span class="label">Students</span><b>${students}</b></div>
+    <div class="stat panel yellow"><span class="label">Club members</span><b>${members}</b></div>
+    <div class="stat panel violet"><span class="label">Waiting to join</span><b>${pending}</b></div>`;
+}
+
+function clubAdminsOf(clubId) {
+  return people.filter((p) => p.kind === "club_admin" && p.club_id === clubId);
+}
+
+function renderClubs() {
+  $("#club-list").innerHTML = clubs.length
+    ? clubs.map((c) => {
+        const n = counts.get(c.id) ?? { members: 0, pending: 0 };
+        const admins = clubAdminsOf(c.id);
+        return `
+          <div class="row-item" data-club="${c.id}" style="${clubStyle(c)}">
+            <span class="swatch-dot"></span>
+            <div class="who-col">
+              <strong>${esc(c.name)}</strong>
+              <span class="club-desc">${esc(c.tagline || c.description || "No welcome text yet")}</span>
+              <div style="display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem">
+                <span class="chip">${n.members} members</span>
+                ${n.pending ? `<span class="chip pending">${n.pending} waiting</span>` : ""}
+                ${c.is_active ? "" : `<span class="chip off">Hidden</span>`}
+                ${admins.length
+                  ? admins.map((a) => `<span class="chip">${icon("key", 12)} ${esc(a.username)}</span>`).join("")
+                  : `<span class="chip off">No admin login</span>`}
+              </div>
+            </div>
+            <div class="actions">
+              <button class="icon-btn" data-action="login" title="Club admin login" aria-label="Club admin login">${icon("key", 18)}</button>
+              <button class="icon-btn" data-action="edit" title="Edit club" aria-label="Edit club">${icon("edit", 18)}</button>
+              <a class="icon-btn" href="club.html?c=${encodeURIComponent(c.slug)}" title="See club page" aria-label="See club page">${icon("eye", 18)}</a>
+            </div>
+          </div>`;
+      }).join("")
+    : emptyHTML("No clubs yet. Press “Add club” to create the first one.");
+}
+
+function renderPeople() {
+  $$("#people-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.kind === peopleKind));
+  const q = $("#people-search").value.trim().toLowerCase();
+  const clubName = new Map(clubs.map((c) => [c.id, c.name]));
+  const list = people.filter((p) => p.kind === peopleKind
+    && (!q || `${p.full_name} ${p.username} ${p.grade}`.toLowerCase().includes(q)));
+
+  $("#people-list").innerHTML = list.length
+    ? list.slice(0, 200).map((p) => {
+        const sub = peopleKind === "club_admin"
+          ? `${p.username} · ${clubName.get(p.club_id) ?? "?"}`
+          : [p.username, p.grade && `Grade ${p.grade}`].filter(Boolean).join(" · ");
+        const self = p.id === profile.id;
+        return `
+          <div class="row-item" data-user="${p.id}" data-name="${esc(displayName(p))}" data-username="${esc(p.username)}">
+            <span class="avatar">${esc(initials(displayName(p)))}</span>
+            <div class="who-col"><strong>${esc(displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
+            <div class="actions">
+              ${p.is_disabled ? `<span class="chip off">Off</span>` : ""}
+              <button class="icon-btn" data-action="password" title="Reset password" aria-label="Reset password">${icon("key", 17)}</button>
+              ${self ? "" : `
+                <button class="icon-btn" data-action="toggle" title="${p.is_disabled ? "Turn on" : "Turn off"}" aria-label="${p.is_disabled ? "Turn on" : "Turn off"}">${icon(p.is_disabled ? "check" : "ban", 17)}</button>
+                ${p.kind === "school_admin" ? "" : `<button class="icon-btn danger" data-action="delete" title="Delete account" aria-label="Delete account">${icon("trash", 17)}</button>`}`}
+            </div>
+          </div>`;
+      }).join("")
+    : emptyHTML(q ? "Nobody matches your search." : "No accounts here yet.");
+
+  const more = [];
+  if (list.length > 200) more.push(`Showing 200 of ${list.length}. Search to find others.`);
+  if (people.length >= PEOPLE_LIMIT) more.push(`Only the first ${PEOPLE_LIMIT} accounts are loaded.`);
+  $("#people-more").textContent = more.join(" ");
+}
+
+// ------------------------------------------------------------------
+// Clubs: add / edit
+// ------------------------------------------------------------------
+function slugify(text) {
+  return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+}
+
+function swatchesHTML(selected) {
+  const custom = !PALETTE.includes(selected);
+  return `<div class="swatches">
+    ${PALETTE.map((c) => `<label><input type="radio" name="color" value="${c}" ${c === selected ? "checked" : ""}><span style="--c:${c}"></span></label>`).join("")}
+    <label title="Custom colour"><input type="radio" name="color" value="custom" ${custom ? "checked" : ""}><span style="--c:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></span></label>
+    <input type="color" name="custom" value="${custom ? selected : "#888888"}" aria-label="Custom colour" style="width:52px;padding:.2rem;min-height:38px">
+  </div>`;
+}
+
+function clubDialog(club = null) {
+  const isNew = !club;
+  const c = club ?? { name: "", slug: "", color: PALETTE[clubs.length % PALETTE.length], is_active: true, sort_order: clubs.length + 1 };
+  const form = openDialog({
+    title: isNew ? "Add a club" : "Edit club",
+    submitLabel: isNew ? "Create club" : "Save",
+    body: `
+      <div class="field"><label for="f-name">Club name</label><input id="f-name" name="name" maxlength="80" value="${esc(c.name)}" required></div>
+      <div class="row two" style="margin-top:.85rem">
+        <div class="field"><label for="f-slug">Web address name</label><input id="f-slug" name="slug" maxlength="50" value="${esc(c.slug)}" placeholder="e.g. chess" autocapitalize="none"></div>
+        <div class="field"><label for="f-order">Order in lists</label><input id="f-order" name="sort_order" type="number" min="0" max="999" value="${c.sort_order}"></div>
+      </div>
+      <p class="hint">Appears in the link: club.html?c=<b id="slug-preview">${esc(c.slug || "…")}</b></p>
+      <div class="field"><label>Colour</label>${swatchesHTML(c.color)}</div>
+      ${isNew ? `<div class="field"><label for="f-desc">Starting welcome text (the club admin can change it later)</label><textarea id="f-desc" name="description" maxlength="3000"></textarea></div>` : `
+        <div class="field"><label>Welcome text (written by the club admin)</label>
+          <div class="code-box" style="font-family:inherit;white-space:pre-line;max-height:140px;overflow:auto">${esc(club.description) || "Nothing written yet."}</div></div>`}
+      <div class="field"><label style="display:flex;gap:.6rem;align-items:center;color:var(--text)">
+        <input type="checkbox" name="is_active" style="width:auto;min-height:0" ${c.is_active ? "checked" : ""}> Show this club to students</label></div>
+      ${isNew ? "" : `<div class="field"><button type="button" class="btn small danger" id="delete-club">${icon("trash", 15)} Delete club</button>
+        <p class="hint">Deletes its members list, requests, announcements and its club admin login.</p></div>`}`,
+  });
+
+  const nameInput = $("#f-name", form), slugInput = $("#f-slug", form);
+  let slugTouched = !isNew;
+  slugInput.addEventListener("input", () => { slugTouched = true; $("#slug-preview", form).textContent = slugInput.value || "…"; });
+  nameInput.addEventListener("input", () => {
+    if (!slugTouched) { slugInput.value = slugify(nameInput.value); $("#slug-preview", form).textContent = slugInput.value || "…"; }
+  });
+
+  $("#delete-club", form)?.addEventListener("click", async () => {
+    if (prompt(`This can't be undone. Type the club's web address name "${club.slug}" to delete it.`) !== club.slug) return;
+    const { error } = await sb.from("clubs").delete().eq("id", club.id);
+    if (error) return showError(error, "Could not delete the club.");
+    form.close();
+    toast("Club deleted");
+    await loadAll();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const color = fd.get("color") === "custom" ? fd.get("custom") : fd.get("color");
+    const values = {
+      name: String(fd.get("name")).trim(),
+      slug: slugify(String(fd.get("slug") || fd.get("name"))),
+      color,
+      sort_order: Number(fd.get("sort_order")) || 0,
+      is_active: fd.get("is_active") === "on",
+    };
+    if (values.name.length < 2) return form.showError("Give the club a name.");
+    if (values.slug.length < 2) return form.showError("The web address name needs at least 2 letters or numbers.");
+    if (isNew) values.description = String(fd.get("description") ?? "").trim();
+
+    await busy(e.submitter, async () => {
+      const { error } = isNew
+        ? await sb.from("clubs").insert(values)
+        : await sb.from("clubs").update(values).eq("id", club.id);
+      if (error) {
+        return form.showError(/duplicate key/.test(error.message)
+          ? "Another club already uses that web address name." : "Could not save. " + error.message);
+      }
+      form.close();
+      toast(isNew ? "Club created. Now give it a club admin login." : "Club saved");
+      await loadAll();
+    });
+  });
+}
+
+// ------------------------------------------------------------------
+// Club admin login for a club
+// ------------------------------------------------------------------
+function credentialsHTML(username, password) {
+  return `<div class="code-box">username: <b>${esc(username)}</b><br>password: <b>${esc(password)}</b></div>
+    <p class="hint">Copy this now. The password won't be shown again.</p>`;
+}
+
+function clubLoginDialog(club) {
+  const admins = clubAdminsOf(club.id);
+  const form = openDialog({
+    title: `${club.name} login`,
+    submitLabel: "Create login",
+    body: `
+      <p class="muted small">Anyone you give this username and password to can manage this club: approve members, post announcements and edit its welcome page.</p>
+      ${admins.length ? `<div class="list" style="margin-bottom:1rem">${admins.map((a) => `
+        <div class="row-item"><span class="avatar">${icon("key", 16)}</span>
+          <div class="who-col"><strong>${esc(a.username)}</strong><span>${a.is_disabled ? "Turned off" : "Active"}</span></div></div>`).join("")}
+        <p class="hint">To reset a password or turn a login off, use People → Club admins.</p></div>` : ""}
+      <div class="row two">
+        <div class="field"><label for="l-user">New username</label><input id="l-user" name="username" autocapitalize="none" value="${esc(`${club.slug}-admin`.slice(0, 32))}"></div>
+        <div class="field"><label for="l-pass">Password</label><input id="l-pass" name="password" value="${makePassword()}"></div>
+      </div>
+      <div id="l-result"></div>`,
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = form.username.value.trim().toLowerCase();
+    const password = form.password.value;
+    if (!USERNAME_RE.test(username)) return form.showError("Username: 3–32 characters, letters, numbers, dot, dash or underscore.");
+    if (password.length < 6) return form.showError("Password must be at least 6 characters.");
+    form.showError("");
+    await busy(e.submitter, async () => {
+      try {
+        await manageAccounts({ action: "create", kind: "club_admin", club_id: club.id, username, password, full_name: `${club.name} admin` });
+        $("#l-result", form).innerHTML = credentialsHTML(username, password);
+        e.submitter.classList.add("hidden");
+        toast("Club admin login created");
+        await loadPeople();
+        renderClubs();
+      } catch (err) {
+        form.showError(err.message);
+      }
+    });
+  });
+}
+
+// ------------------------------------------------------------------
+// People: add, import, reset, turn off, delete
+// ------------------------------------------------------------------
+function addStudentDialog() {
+  const form = openDialog({
+    title: "Add a student",
+    submitLabel: "Create account",
+    body: `
+      <div class="field"><label for="s-name">Full name</label><input id="s-name" name="full_name" maxlength="100" required></div>
+      <div class="row two" style="margin-top:.85rem">
+        <div class="field"><label for="s-grade">Grade / section</label><input id="s-grade" name="grade" maxlength="20" placeholder="e.g. 10A"></div>
+        <div class="field"><label for="s-user">Username</label><input id="s-user" name="username" autocapitalize="none" placeholder="e.g. abel.t"></div>
+      </div>
+      <div class="field"><label for="s-pass">Password</label><input id="s-pass" name="password" value="${makePassword()}"></div>
+      <div id="s-result"></div>`,
+  });
+  form.full_name.addEventListener("input", () => {
+    if (form.username.dataset.touched) return;
+    const parts = form.full_name.value.toLowerCase().normalize("NFKD").replace(/[^a-z\s]/g, "").trim().split(/\s+/);
+    form.username.value = parts[0] ? (parts[0] + (parts[1] ? "." + parts[1][0] : "")).slice(0, 32) : "";
+  });
+  form.username.addEventListener("input", () => { form.username.dataset.touched = "1"; });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const values = {
+      full_name: form.full_name.value.trim(),
+      grade: form.grade.value.trim(),
+      username: form.username.value.trim().toLowerCase(),
+      password: form.password.value,
+    };
+    if (!values.full_name) return form.showError("Enter the student's name.");
+    if (!USERNAME_RE.test(values.username)) return form.showError("Username: 3–32 characters, letters, numbers, dot, dash or underscore.");
+    if (values.password.length < 6) return form.showError("Password must be at least 6 characters.");
+    form.showError("");
+    await busy(e.submitter, async () => {
+      try {
+        await manageAccounts({ action: "create", kind: "student", ...values });
+        $("#s-result", form).innerHTML = credentialsHTML(values.username, values.password);
+        e.submitter.classList.add("hidden");
+        toast("Student account created");
+        await loadPeople();
+        renderStats();
+      } catch (err) {
+        form.showError(err.message);
+      }
+    });
+  });
+}
+
+// Small CSV reader that understands quoted values.
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === "," || ch === ";" || ch === "\t") { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.some((v) => v.trim())) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((v) => v.trim())) rows.push(row);
+  return rows;
+}
+
+function importDialog() {
+  const form = openDialog({
+    title: "Import students",
+    submitLabel: "Create accounts",
+    body: `
+      <p class="muted small">Paste a list or choose a CSV file. First row must be the headings:<br>
+        <code>full_name, grade, username, password</code><br>Leave password empty to make one up.</p>
+      <div class="field"><input type="file" name="file" accept=".csv,text/csv"></div>
+      <div class="field"><textarea name="csv" placeholder="full_name,grade,username,password&#10;Abel Tesfay,10A,abel.t,&#10;Sara Haile,11B,sara.h," style="font-family:ui-monospace,monospace;font-size:.85rem"></textarea></div>
+      <p class="hint" id="i-preview"></p>
+      <div id="i-result"></div>`,
+  });
+
+  let rows = [];
+  const preview = () => {
+    const table = parseCSV(form.csv.value);
+    const head = (table.shift() ?? []).map((h) => h.trim().toLowerCase());
+    const idx = (k) => head.indexOf(k);
+    if (idx("username") < 0) { rows = []; $("#i-preview", form).textContent = table.length ? "The first row needs a “username” heading." : ""; return; }
+    rows = table.map((r) => ({
+      full_name: (r[idx("full_name")] ?? "").trim(),
+      grade: (r[idx("grade")] ?? "").trim(),
+      username: (r[idx("username")] ?? "").trim().toLowerCase(),
+      password: (r[idx("password")] ?? "").trim() || makePassword(),
+    })).filter((r) => r.username);
+    const bad = rows.filter((r) => !USERNAME_RE.test(r.username)).length;
+    $("#i-preview", form).textContent = `${rows.length} students found${bad ? `, ${bad} with a username that isn't allowed` : ""}.`;
+  };
+  form.csv.addEventListener("input", preview);
+  form.file.addEventListener("change", async () => {
+    const file = form.file.files[0];
+    if (file) { form.csv.value = await file.text(); preview(); }
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!rows.length) return form.showError("Add at least one student.");
+    if (rows.length > 500) return form.showError("Import at most 500 students at a time.");
+    form.showError("");
+    await busy(e.submitter, async () => {
+      try {
+        const { results } = await manageAccounts({ action: "bulk_create", rows });
+        const ok = results.filter((r) => r.ok).length;
+        const byName = new Map(rows.map((r) => [r.username, r]));
+        // Logins file to print and hand out.
+        const csv = ["full_name,grade,username,password,result",
+          ...results.map((r) => {
+            const s = byName.get(r.username) ?? {};
+            return [s.full_name, s.grade, r.username, r.ok ? s.password : "", r.ok ? "created" : `FAILED: ${r.error}`]
+              .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+          })].join("\n");
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        $("#i-result", form).innerHTML = `
+          <p><b>${ok} created</b>, ${results.length - ok} failed.</p>
+          <a class="btn small primary" href="${url}" download="student-logins.csv">${icon("upload", 15)} Download logins (CSV)</a>
+          <p class="hint">Keep this file private. It has every password.</p>
+          <div class="result-list">${results.filter((r) => !r.ok).map((r) =>
+            `<span class="bad">${esc(r.username)}: ${esc(r.error)}</span>`).join("")}</div>`;
+        e.submitter.classList.add("hidden");
+        await loadPeople();
+        renderStats();
+      } catch (err) {
+        form.showError(err.message);
+      }
+    });
+  });
+}
+
+function resetPasswordDialog(userId, username) {
+  const form = openDialog({
+    title: "Reset password",
+    submitLabel: "Set new password",
+    body: `<p class="muted small">For <b>${esc(username)}</b>. They'll use the new password next time they log in.</p>
+      <div class="field"><label for="r-pass">New password</label><input id="r-pass" name="password" value="${makePassword()}"></div>
+      <div id="r-result"></div>`,
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const password = form.password.value;
+    if (password.length < 6) return form.showError("Password must be at least 6 characters.");
+    await busy(e.submitter, async () => {
+      try {
+        await manageAccounts({ action: "reset_password", user_id: userId, password });
+        $("#r-result", form).innerHTML = credentialsHTML(username, password);
+        e.submitter.classList.add("hidden");
+        toast("Password changed");
+      } catch (err) { form.showError(err.message); }
+    });
+  });
+}
+
+// ------------------------------------------------------------------
+// Events
+// ------------------------------------------------------------------
+$("#add-club").addEventListener("click", () => clubDialog());
+
+$("#club-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const club = clubs.find((c) => c.id === Number(btn.closest("[data-club]").dataset.club));
+  if (btn.dataset.action === "edit") clubDialog(club);
+  if (btn.dataset.action === "login") clubLoginDialog(club);
+});
+
+$("#people-tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-kind]");
+  if (!btn) return;
+  peopleKind = btn.dataset.kind;
+  renderPeople();
+});
+$("#people-search").addEventListener("input", renderPeople);
+$("#add-student").addEventListener("click", addStudentDialog);
+$("#import-students").addEventListener("click", importDialog);
+
+$("#people-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const row = btn.closest(".row-item");
+  const { user: userId, name, username } = row.dataset;
+  const person = people.find((p) => p.id === userId);
+
+  if (btn.dataset.action === "password") return resetPasswordDialog(userId, username);
+
+  if (btn.dataset.action === "toggle") {
+    const disable = !person.is_disabled;
+    if (disable && !confirm(`Turn off ${name}'s account? They won't be able to log in until you turn it back on.`)) return;
+    await busy(btn, async () => {
+      try {
+        await manageAccounts({ action: "set_disabled", user_id: userId, disabled: disable });
+        toast(disable ? `${name} is turned off` : `${name} is turned back on`);
+        await loadPeople();
+        renderClubs();
+      } catch (err) { toast(err.message, "error"); }
+    });
+  }
+
+  if (btn.dataset.action === "delete") {
+    if (!confirm(`Delete ${name}'s account for good? Their club memberships go too. This can't be undone.`)) return;
+    await busy(btn, async () => {
+      try {
+        await manageAccounts({ action: "delete", user_id: userId });
+        toast(`${name}'s account was deleted`);
+        await loadAll();
+      } catch (err) { toast(err.message, "error"); }
+    });
+  }
+});
+
+$("#news-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = $("#news-title").value.trim();
+  const body = $("#news-body").value.trim();
+  if (!title || !body) return toast("Add a title and some text.", "error");
+  await busy(e.submitter, async () => {
+    const { error } = await sb.from("announcements").insert({ club_id: null, author_id: profile.id, title, body });
+    if (error) return showError(error, "Could not post.");
+    e.target.reset();
+    toast("Posted to everyone");
+    await loadNews();
+  });
+});
+
+$("#news-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-delete-announcement]");
+  if (!btn || !confirm("Delete this announcement?")) return;
+  const { error } = await sb.from("announcements").delete().eq("id", btn.dataset.deleteAnnouncement);
+  if (error) return showError(error);
+  toast("Announcement deleted");
+  await loadNews();
+});

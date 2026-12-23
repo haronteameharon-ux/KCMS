@@ -1,0 +1,7 @@
+# Cloudflare Pages headers: keep the system out of search engines
+# and add basic browser security.
+/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

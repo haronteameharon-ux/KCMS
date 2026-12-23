@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#19191b">
+  <title>Log in · KCMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="login">
+  <main class="auth">
+    <div class="auth-card">
+      <div class="auth-blocks" aria-hidden="true">
+        <div class="b1"><small>Kallamino</small><h1>Club<br>Hub</h1></div>
+        <div class="b2"><small>Join clubs</small></div>
+        <div class="b3"><small>Stay updated</small></div>
+      </div>
+
+      <h2>Log in</h2>
+      <p class="lead">Use the username and password your school gave you.</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" autocapitalize="none"
+                 spellcheck="false" placeholder="e.g. abel.t" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div id="login-error" class="form-error hidden" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn primary block" type="submit">Log in</button>
+        </div>
+      </form>
+
+      <p class="auth-foot">You'll stay logged in on this device until you log out.<br>Forgot your password? Ask the school admin.</p>
+    </div>
+  </main>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

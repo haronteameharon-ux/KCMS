@@ -1,0 +1,185 @@
+import {
+  sb, $, esc, requireUser, renderShell, displayName, initials, showError, toast, busy,
+  emptyHTML, announcementHTML, formatDate, clubStyle, icon,
+} from "./core.js";
+
+const profile = await requireUser(["club_admin"]);
+
+const { data: club, error: clubErr } = await sb.from("clubs").select("*").eq("id", profile.club_id).single();
+renderShell(profile, { active: "dashboard", crumbs: ["Dashboard", club?.name ?? "Club"], club });
+if (clubErr || !club) {
+  $("#hero").classList.remove("club");
+  $("#hero").innerHTML = `<h1>Club not found</h1><p class="muted">This account's club was removed. Ask the school admin.</p>`;
+  throw new Error("club missing");
+}
+document.title = `${club.name} dashboard · KCMS`;
+
+let members = [];
+let requests = [];
+let announcements = [];
+
+await load();
+fillAboutForm();
+
+// ------------------------------------------------------------------
+async function load() {
+  const [mRes, aRes] = await Promise.all([
+    sb.from("memberships")
+      .select("user_id, status, requested_at, decided_at, profile:profiles(full_name, username, grade)")
+      .eq("club_id", club.id),
+    sb.from("announcements").select("*").eq("club_id", club.id)
+      .order("created_at", { ascending: false }).limit(50),
+  ]);
+  if (mRes.error) showError(mRes.error, "Could not load members.");
+  if (aRes.error) showError(aRes.error, "Could not load announcements.");
+
+  const all = mRes.data ?? [];
+  requests = all.filter((m) => m.status === "pending")
+    .sort((a, b) => a.requested_at.localeCompare(b.requested_at));
+  members = all.filter((m) => m.status === "approved")
+    .sort((a, b) => displayName(a.profile).localeCompare(displayName(b.profile)));
+  announcements = aRes.data ?? [];
+
+  renderHero();
+  renderStats();
+  renderRequests();
+  renderMembers($("#member-search").value);
+  renderAnnouncements();
+}
+
+function renderHero() {
+  $("#hero").setAttribute("style", clubStyle(club));
+  $("#hero").innerHTML = `
+    <div class="panel-head" style="margin:0">
+      <span class="chip light">Club dashboard</span>
+      <a class="round-btn" href="club.html?c=${encodeURIComponent(club.slug)}" title="See the club page" aria-label="See the club page">${icon("arrow", 18)}</a>
+    </div>
+    <h1>${esc(club.name)}</h1>
+    <p class="tagline" style="margin:0">${esc(club.tagline) || "Manage your members, requests and announcements."}</p>`;
+}
+
+function renderStats() {
+  $("#stats").innerHTML = `
+    <div class="stat panel violet"><span class="label">Members</span><b>${members.length}</b></div>
+    <div class="stat panel yellow"><span class="label">Waiting</span><b>${requests.length}</b></div>
+    <div class="stat panel sky"><span class="label">Announcements</span><b>${announcements.length}</b></div>
+    <div class="stat panel coral"><span class="label">New this week</span><b>${
+      members.filter((m) => m.decided_at && Date.now() - new Date(m.decided_at) < 7 * 864e5).length}</b></div>`;
+}
+
+function personRow(m, actions) {
+  const p = m.profile ?? {};
+  const sub = [p.username, p.grade && `Grade ${p.grade}`].filter(Boolean).join(" · ");
+  return `
+    <div class="row-item" data-user="${esc(m.user_id)}" data-name="${esc(displayName(p))}">
+      <span class="avatar">${esc(initials(displayName(p)))}</span>
+      <div class="who-col"><strong>${esc(displayName(p))}</strong><span>${esc(sub)}</span></div>
+      <div class="actions">${actions}</div>
+    </div>`;
+}
+
+function renderRequests() {
+  $("#requests-count").textContent = requests.length ? `${requests.length} waiting` : "None";
+  $("#requests").innerHTML = requests.length
+    ? requests.map((m) => personRow(m, `
+        <span class="muted small">${formatDate(m.requested_at)}</span>
+        <button class="btn small primary" data-action="approve">${icon("check", 16)} Approve</button>
+        <button class="icon-btn danger" data-action="decline" title="Decline" aria-label="Decline">${icon("x", 18)}</button>`)).join("")
+    : emptyHTML("No one is waiting to join.");
+}
+
+function renderMembers(query = "") {
+  const q = query.trim().toLowerCase();
+  const list = members.filter((m) =>
+    !q || `${m.profile?.full_name} ${m.profile?.username} ${m.profile?.grade}`.toLowerCase().includes(q));
+  $("#members-count").textContent = `${members.length}`;
+  $("#members").innerHTML = list.length
+    ? list.map((m) => personRow(m,
+        `<button class="icon-btn danger" data-action="remove" title="Remove from club" aria-label="Remove from club">${icon("trash", 17)}</button>`)).join("")
+    : emptyHTML(q ? "No member matches." : "No members yet. Approve requests to add them.");
+}
+
+function renderAnnouncements() {
+  $("#announcements").innerHTML = announcements.length
+    ? announcements.map((a) => announcementHTML(a, { canDelete: true })).join("")
+    : emptyHTML("Nothing posted yet.");
+}
+
+function fillAboutForm() {
+  $("#about-tagline").value = club.tagline;
+  $("#about-description").value = club.description;
+  $("#about-meeting").value = club.meeting_time;
+}
+
+// ------------------------------------------------------------------
+// Actions
+// ------------------------------------------------------------------
+
+$("#requests").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const row = btn.closest(".row-item");
+  const approve = btn.dataset.action === "approve";
+  await busy(btn, async () => {
+    const q = approve
+      ? sb.from("memberships").update({ status: "approved" })
+      : sb.from("memberships").delete();
+    const { error } = await q.eq("club_id", club.id).eq("user_id", row.dataset.user);
+    if (error) return showError(error);
+    toast(approve ? `${row.dataset.name} is now a member` : "Request declined");
+    await load();
+  });
+});
+
+$("#members").addEventListener("click", async (e) => {
+  const btn = e.target.closest('[data-action="remove"]');
+  if (!btn) return;
+  const row = btn.closest(".row-item");
+  if (!confirm(`Remove ${row.dataset.name} from ${club.name}?`)) return;
+  const { error } = await sb.from("memberships").delete()
+    .eq("club_id", club.id).eq("user_id", row.dataset.user);
+  if (error) return showError(error);
+  toast(`${row.dataset.name} was removed`);
+  await load();
+});
+
+$("#member-search").addEventListener("input", (e) => renderMembers(e.target.value));
+
+$("#post-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = $("#post-title").value.trim();
+  const body = $("#post-body").value.trim();
+  if (!title || !body) return toast("Add a title and some text.", "error");
+  await busy(e.submitter, async () => {
+    const { error } = await sb.from("announcements").insert({ club_id: club.id, author_id: profile.id, title, body });
+    if (error) return showError(error, "Could not post.");
+    e.target.reset();
+    toast("Posted to members");
+    await load();
+  });
+});
+
+$("#announcements").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-delete-announcement]");
+  if (!btn || !confirm("Delete this announcement?")) return;
+  const { error } = await sb.from("announcements").delete().eq("id", btn.dataset.deleteAnnouncement);
+  if (error) return showError(error);
+  toast("Announcement deleted");
+  await load();
+});
+
+$("#about-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const changes = {
+    tagline: $("#about-tagline").value.trim(),
+    description: $("#about-description").value.trim(),
+    meeting_time: $("#about-meeting").value.trim(),
+  };
+  await busy(e.submitter, async () => {
+    const { error } = await sb.from("clubs").update(changes).eq("id", club.id);
+    if (error) return showError(error, "Could not save.");
+    Object.assign(club, changes);
+    renderHero();
+    toast("Welcome page saved");
+  });
+});
