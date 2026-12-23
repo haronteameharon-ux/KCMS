@@ -1,8 +1,9 @@
 import {
   sb, $, $$, esc, requireUser, renderShell, displayName, initials, showError, toast, busy,
   emptyHTML, announcementHTML, clubStyle, icon, openDialog, manageAccounts, makePassword,
-  USERNAME_RE, SCHOOL_NAME,
+  USERNAME_RE, SCHOOL_NAME, FEATURES,
 } from "./core.js";
+import { formatBytes } from "./media.js";
 
 const profile = await requireUser(["school_admin"]);
 const hashSection = location.hash.slice(1);
@@ -20,6 +21,7 @@ const PEOPLE_LIMIT = 1000;
 
 let clubs = [];
 let counts = new Map();
+let storageUse = new Map();
 let people = [];
 let news = [];
 let peopleKind = "student";
@@ -36,10 +38,12 @@ async function loadAll() {
 }
 
 async function loadClubs() {
-  const [cRes, nRes] = await Promise.all([
+  const [cRes, nRes, sRes] = await Promise.all([
     sb.from("clubs").select("*").order("sort_order").order("name"),
     sb.rpc("club_counts"),
+    sb.rpc("club_storage_usage"),
   ]);
+  storageUse = new Map((sRes.data ?? []).map((r) => [r.club_id, Number(r.bytes)]));
   if (cRes.error) showError(cRes.error, "Could not load clubs.");
   clubs = cRes.data ?? [];
   counts = new Map((nRes.data ?? []).map((c) => [c.club_id, { members: Number(c.members), pending: Number(c.pending) }]));
@@ -98,6 +102,8 @@ function renderClubs() {
                 <span class="chip">${n.members} members</span>
                 ${n.pending ? `<span class="chip pending">${n.pending} waiting</span>` : ""}
                 ${c.is_active ? "" : `<span class="chip off">Hidden</span>`}
+                ${(c.features ?? []).map((f) => `<span class="chip feature">${esc(FEATURES.find((x) => x.key === f)?.label ?? f)}</span>`).join("")}
+                ${(c.features ?? []).includes("showcase") ? `<span class="chip" title="Photo storage used">${formatBytes(storageUse.get(c.id) ?? 0)} / ${c.storage_limit_mb} MB</span>` : ""}
                 ${admins.length
                   ? admins.map((a) => `<span class="chip">${icon("key", 12)} ${esc(a.username)}</span>`).join("")
                   : `<span class="chip off">No admin login</span>`}
@@ -165,7 +171,7 @@ function swatchesHTML(selected) {
 
 function clubDialog(club = null) {
   const isNew = !club;
-  const c = club ?? { name: "", slug: "", color: PALETTE[clubs.length % PALETTE.length], is_active: true, sort_order: clubs.length + 1 };
+  const c = club ?? { name: "", slug: "", color: PALETTE[clubs.length % PALETTE.length], is_active: true, sort_order: clubs.length + 1, features: [], storage_limit_mb: 200 };
   const form = openDialog({
     title: isNew ? "Add a club" : "Edit club",
     submitLabel: isNew ? "Create club" : "Save",
@@ -180,6 +186,15 @@ function clubDialog(club = null) {
       ${isNew ? `<div class="field"><label for="f-desc">Starting welcome text (the club admin can change it later)</label><textarea id="f-desc" name="description" maxlength="3000"></textarea></div>` : `
         <div class="field"><label>Welcome text (written by the club admin)</label>
           <div class="code-box" style="font-family:inherit;white-space:pre-line;max-height:140px;overflow:auto">${esc(club.description) || "Nothing written yet."}</div></div>`}
+      <div class="field"><label>Features</label>
+        <div class="feature-list">${FEATURES.map((f) => `
+          <label class="feature-toggle">
+            <input type="checkbox" name="features" value="${f.key}" ${(c.features ?? []).includes(f.key) ? "checked" : ""}>
+            <span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></span>
+          </label>`).join("")}</div></div>
+      <div class="field"><label for="f-storage">Photo storage limit (MB)</label>
+        <input id="f-storage" name="storage_limit_mb" type="number" min="0" max="100000" value="${c.storage_limit_mb ?? 200}">
+        <p class="hint">${club ? `Used now: ${formatBytes(storageUse.get(club.id) ?? 0)}. ` : ""}Photos are shrunk to about 0.3 MB each, so 200 MB holds roughly 600 photos.</p></div>
       <div class="field"><label style="display:flex;gap:.6rem;align-items:center;color:var(--text)">
         <input type="checkbox" name="is_active" style="width:auto;min-height:0" ${c.is_active ? "checked" : ""}> Show this club to students</label></div>
       ${isNew ? "" : `<div class="field"><button type="button" class="btn small danger" id="delete-club">${icon("trash", 15)} Delete club</button>
@@ -212,6 +227,8 @@ function clubDialog(club = null) {
       color,
       sort_order: Number(fd.get("sort_order")) || 0,
       is_active: fd.get("is_active") === "on",
+      features: fd.getAll("features").map(String),
+      storage_limit_mb: Math.max(0, Math.min(100000, Number(fd.get("storage_limit_mb")) || 0)),
     };
     if (values.name.length < 2) return form.showError("Give the club a name.");
     if (values.slug.length < 2) return form.showError("The web address name needs at least 2 letters or numbers.");

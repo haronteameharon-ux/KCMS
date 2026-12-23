@@ -35,6 +35,40 @@ shows both accounts, and **Switch account** in the avatar menu moves between the
 If a device only has a student account, the login page is skipped completely.
 Each remembered account has an **×** to forget it on that device (useful on shared computers).
 
+## Club features (switched on per club)
+
+The school admin turns features on in **Clubs → edit (pencil)**. Any club can use
+any feature; nothing is built for one club only.
+
+| Feature | Club admin | Students (members or not) |
+|---|---|---|
+| **Showcase** | Posts photos (up to 10 per post), writing (poems, stories, ideas) shown on a coloured background, and Telegram video links | Browse, open, like, download photos, save writing as a picture |
+| **Contests & Collection** | Starts a contest (e.g. "Artwork of the Month"), picks entries from the Showcase, sets the end time, sees live results | Vote once per contest (can change until it ends); results appear when voting ends |
+
+**How space is saved**
+
+- Photos are shrunk on the phone before upload: a high-quality copy (max 2560 px,
+  about 0.2–0.5 MB) for viewing and downloading, and a small thumbnail for the grid.
+- Writing is stored as text plus a style. It uses no photo storage at all.
+- Videos are Telegram links only.
+- Contests and their votes are deleted **1 day after voting ends**. The winners are copied
+  into the club's **Collection**, which is never deleted (ties: all top entries win).
+- Each club has a storage limit (default 200 MB, about 600 photos), set by the school admin.
+  The club admin sees a storage meter.
+
+Photos are in a public bucket with random, unguessable file names, so the site
+doesn't need to create a new link for every view and phones can cache them.
+
+## Speed
+
+- `web/sw.js` keeps the app files, fonts and photos on the device. Pages open
+  instantly and photos are downloaded once.
+- Home and Showcase draw immediately from the copy saved last time, then refresh.
+- Photos are uploaded with a 1-year cache time (their files never change).
+- After a big update, change `VERSION` at the top of `web/sw.js` so every phone
+  drops its old copy.
+- The site can be installed to the home screen (manifest + icons included).
+
 ## Themes
 
 Light theme (white, blue and purple) is the default. The moon button in the
@@ -51,10 +85,12 @@ web/                        the website (HTML, CSS, JavaScript) - this is what g
   club-admin.html           club admin dashboard
   admin.html                school admin dashboard
   js/config.js              <- the only file you edit to connect the website
-supabase/
-  schema.sql                database tables + security rules (run once)
-  seed.sql                  optional: the school's 9 clubs as starting data
-  functions/manage-accounts server function for creating logins and resetting passwords
+supabase/sql/
+  01_base.sql               accounts, clubs, join requests, announcements + security rules
+  02_showcase_contests.sql  Showcase, Contests, Collection, photo storage
+  99_seed_optional.sql      optional: the school's 9 clubs as starting data
+supabase/functions/manage-accounts   server function for creating logins and resetting passwords
+web/sw.js                   speed cache (app files, fonts, photos)
 scripts/
   import_accounts.py        Python tool: first school admin + student list import
 ```
@@ -64,9 +100,12 @@ scripts/
 ### 1. Create the database
 
 1. Make a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, press **Run**.
-3. Optional: do the same with `supabase/seed.sql` to add the 9 clubs.
-4. **Authentication → Sign In / Providers → Email**:
+2. Open **SQL Editor → New query**, paste all of `supabase/sql/01_base.sql`, press **Run**.
+3. Do the same with `supabase/sql/02_showcase_contests.sql`. This also creates the
+   photo storage bucket called `media`.
+4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
+   (the Mini Media & Art Club gets Showcase and Contests switched on).
+5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"
 

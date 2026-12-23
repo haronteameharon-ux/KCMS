@@ -2,6 +2,7 @@ import {
   sb, $, esc, requireUser, renderShell, displayName, initials, showError, toast, busy,
   emptyHTML, announcementHTML, formatDate, clubStyle, icon,
 } from "./core.js";
+import { initClubFeatures } from "./club-admin-features.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -20,6 +21,7 @@ let announcements = [];
 
 await load();
 fillAboutForm();
+initClubFeatures(club, profile, $("#feature-panels"));
 
 // ------------------------------------------------------------------
 async function load() {

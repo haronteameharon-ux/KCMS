@@ -5,6 +5,27 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } 
 
 export { SCHOOL_NAME, APP_NAME };
 
+// Features the school admin can switch on per club.
+// Add a new feature here once it's built; nothing else is club-specific.
+export const FEATURES = [
+  { key: "showcase", label: "Showcase", hint: "Photos, writing and Telegram video links posted by the club admin" },
+  { key: "contests", label: "Contests & Collection", hint: "Votes like “Artwork of the Month”; winners are kept forever" },
+];
+export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
+
+// Saved copies of data so pages draw instantly, then refresh.
+export function cacheGet(key) {
+  try { return JSON.parse(localStorage.getItem(`kcms-cache:${key}`))?.data ?? null; } catch { return null; }
+}
+export function cacheSet(key, data) {
+  try { localStorage.setItem(`kcms-cache:${key}`, JSON.stringify({ t: Date.now(), data })); } catch { /* storage full: ignore */ }
+}
+
+// Offline / speed cache for the app files, fonts and photos (see sw.js).
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 // ------------------------------------------------------------------
 // Two logins at once
 //
@@ -171,6 +192,13 @@ export function clubStyle(club) {
   return `--club:${esc(club.color)};--club-ink:${inkFor(club.color)}`;
 }
 
+// Random folder/file names. Works on plain http too (crypto.randomUUID
+// only exists on https), e.g. when running on a school computer.
+export function randomId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Readable random password for handing out (no 0/O, 1/l/I).
 export function makePassword(length = 8) {
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -261,6 +289,15 @@ const ICON_PATHS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   switch: '<path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/>',
   lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.3 4c2 0 3.4 1.1 4.7 2.7C13.3 5.1 14.7 4 16.7 4c3.4 0 5.7 3.3 4.5 6.7C19.5 15.4 12 20 12 20z"/>',
+  heartFill: '<path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.3 4c2 0 3.4 1.1 4.7 2.7C13.3 5.1 14.7 4 16.7 4c3.4 0 5.7 3.3 4.5 6.7C19.5 15.4 12 20 12 20z" fill="currentColor"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
 };
 
 export function icon(name, size = 20) {
