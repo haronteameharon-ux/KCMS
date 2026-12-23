@@ -281,7 +281,7 @@ async function pledgesDialog(needId) {
           <div class="actions">
             ${p.status === "received"
               ? `<span class="chip ok">${icon("check", 13)} Received</span><button type="button" class="btn-text" data-undo="${p.id}" style="margin:0 .3rem">Undo</button>`
-              : `<button type="button" class="btn small primary" data-receive="${p.id}">${icon("check", 14)} Received</button>`}
+              : `<button type="button" class="btn small primary" data-receive="${p.id}">${icon("check", 14)} Mark received</button>`}
             <button type="button" class="icon-btn danger" data-remove-pledge="${p.id}" aria-label="Remove">${icon("trash", 16)}</button>
           </div>
         </div>`).join("") : emptyHTML("No promises yet.")}`;
