@@ -186,8 +186,12 @@ they pop up like an app's (Android, and iPhone when KCMS is added to the home sc
 | Soft Rose | `#EAD5D8` | secondary backgrounds |
 
 - Fonts: Fraunces (headings, a classic serif), Figtree (text), Newsreader (the News and ዓድኻ ፍለጥ papers).
-- The school crest: a crimson shield with a gold ring and a gold serif K. It is on the
-  login page, the side menu, the phone top bar, the app icon and tournament posters.
+- The logo (`web/img/kcms-logo.webp`) is the official KCMS logo: the Kallamino shield,
+  laurels, "KCMS" and "Club Management System". It is on the login page.
+- The shield on its own (`web/img/kcms-shield.webp`, cut from the logo) is used where the
+  full logo would be too small: the side menu, the phone top bar, tournament posters,
+  the browser tab icon and the phone app icon (`web/icons/`). The logo is crimson, so it
+  always sits on ivory, never directly on burgundy.
 - The woven *tibeb* border (as on Habesha cloth), in crimson, burgundy and gold, marks
   club posters, the News masthead and winners.
 - Club colours are heritage tones (crimson, burgundy, gold, rose, sage, mist, sandstone,

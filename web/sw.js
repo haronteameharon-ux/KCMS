@@ -8,7 +8,7 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v13";
+const VERSION = "kcms-v14";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;
@@ -21,7 +21,7 @@ const SHELL = [
   "js/news.js", "js/news-page.js", "js/charity.js", "js/club-admin-charity.js",
   "js/campus-places.js", "js/campus-model.js", "js/campus-view.js", "js/trace.js", "js/campus-page.js", "js/club-admin-trace.js",
   "js/health.js", "js/club-admin-health.js", "js/girls.js", "js/club-admin-girls.js", "js/sport.js", "js/club-admin-sport.js", "js/tournament.js",
-  "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
+  "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.png", "img/kcms-logo.webp", "img/kcms-shield.webp",
 ];
 
 self.addEventListener("install", (event) => {

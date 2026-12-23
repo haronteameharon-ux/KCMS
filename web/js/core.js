@@ -242,8 +242,8 @@ export function inkFor(hex) {
   return lum > 0.28 ? "#141416" : "#ffffff";
 }
 
-// The school crest: a crimson shield, gold ring and a gold serif K.
-export const CREST = `<svg class="kcrest" viewBox="0 0 48 56" aria-hidden="true"><path class="c-shield" d="M24 1.5 45 7.5v18c0 14.2-8.6 23.4-21 29-12.4-5.6-21-14.8-21-29v-18z"/><path class="c-ring" d="M24 5.2 41.6 10.3v15.2c0 12-7.1 19.9-17.6 24.9C13.5 45.4 6.4 37.5 6.4 25.5V10.3z"/><text class="c-k" x="24" y="37.5" text-anchor="middle" font-size="27">K</text></svg>`;
+// The school emblem: the KCMS shield (from the official logo).
+export const CREST = `<img class="klogo" src="img/kcms-shield.webp" width="320" height="262" alt="">`;
 
 export function clubStyle(club) {
   return `--club:${esc(club.color)};--club-ink:${inkFor(club.color)}`;

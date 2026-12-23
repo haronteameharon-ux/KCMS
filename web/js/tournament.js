@@ -414,18 +414,14 @@ export async function makePoster(data, comp, awards = []) {
     g.fillStyle = accent; g.beginPath(); g.arc(x + 22, 26, 2.2, 0, Math.PI * 2); g.fill();
   }
   const font = (w, s, fam = "Fraunces") => `${w} ${s}px "${fam}", "Figtree", system-ui, sans-serif`;
-  // the school crest: crimson shield, gold ring, gold K
-  const shield = (x, y, k) => {
-    g.beginPath(); g.moveTo(x + 24 * k, y + 1.5 * k); g.lineTo(x + 45 * k, y + 7.5 * k); g.lineTo(x + 45 * k, y + 25.5 * k);
-    g.bezierCurveTo(x + 45 * k, y + 39.7 * k, x + 36.4 * k, y + 48.9 * k, x + 24 * k, y + 54.5 * k);
-    g.bezierCurveTo(x + 11.6 * k, y + 48.9 * k, x + 3 * k, y + 39.7 * k, x + 3 * k, y + 25.5 * k);
-    g.lineTo(x + 3 * k, y + 7.5 * k); g.closePath();
-  };
-  shield(70, 54, 1.25); g.fillStyle = "#a6192e"; g.fill();
-  g.save(); g.translate(70 + 24 * 1.25, 54 + 28 * 1.25); g.scale(.86, .86); g.translate(-(70 + 24 * 1.25), -(54 + 28 * 1.25));
-  shield(70, 54, 1.25); g.restore(); g.strokeStyle = accent; g.lineWidth = 2; g.stroke();
-  g.fillStyle = accent; g.textAlign = "center"; g.font = font(700, 34); g.fillText("K", 70 + 24 * 1.25, 54 + 38 * 1.25);
   const fit = (text, max, w, s, fam) => { let size = s; do { g.font = font(w, size, fam); size -= 2; } while (g.measureText(text).width > max && size > 18); return text; };
+  // the school emblem (KCMS shield) on an ivory tile
+  g.fillStyle = "#f7f3eb"; roundRect(g, 66, 58, 70, 64, 16); g.fill();
+  g.strokeStyle = accent; g.lineWidth = 2; roundRect(g, 66, 58, 70, 64, 16); g.stroke();
+  try {
+    const logo = new Image(); logo.src = "img/kcms-shield.webp"; await logo.decode();
+    g.drawImage(logo, 74, 67, 54, 54 * 262 / 320);
+  } catch { /* poster still works without the emblem */ }
   g.fillStyle = "#ffffff"; g.textAlign = "left"; g.textBaseline = "alphabetic";
   g.font = font(700, 30, "Figtree"); g.fillStyle = "rgba(255,255,255,.75)";
   g.fillText(`KALLAMINO SPORT CLUB${comp.season ? ` · ${comp.season}` : ""}`.toUpperCase(), 150, 104);
