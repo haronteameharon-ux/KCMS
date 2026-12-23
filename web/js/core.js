@@ -1,7 +1,7 @@
 // Shared code for every page: database clients, remembered accounts,
 // login guard, layout (side menu / bottom menu), theme and helpers.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
+import { VAPID_PUBLIC_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
 export { SCHOOL_NAME, APP_NAME };
 
@@ -14,6 +14,7 @@ export const FEATURES = [
   { key: "donations", label: "Donations", hint: "Donation drives, an item board and the organizations the club helps. Donor names stay private" },
   { key: "heritage", label: "Know your country", hint: "Stories about local history and culture (ዓድኻ ፍለጥ)" },
   { key: "quiz", label: "Guess the place", hint: "A photo and 4 choices; answer revealed when it closes; monthly leaderboard" },
+  { key: "trace", label: "Trace it", hint: "Students tag problems (trash, no soap, broken tap…) on the 3D campus map. Tags clear after 7 days" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
@@ -346,6 +347,9 @@ const ICON_PATHS = {
   gift: '<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v3.5h-19zM12 9v11.5M12 9c-1.5-3.5-6-4.5-6-1.5S10 9 12 9zm0 0c1.5-3.5 6-4.5 6-1.5S14 9 12 9z"/>',
   pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>',
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 16.8v.2"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+  tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8.5" cy="8.5" r="1.6"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.6 4M16 6h3.5a3.5 3.5 0 0 1-3.6 4M12 13v4M8 20h8M9.5 17h5"/>',
@@ -457,16 +461,19 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
     student: [
       { key: "home", href: "home.html", icon: "home", label: "Home" },
       { key: "clubs", href: "home.html#all-clubs", icon: "grid", label: "Clubs" },
+      { key: "map", href: "campus.html", icon: "map", label: "Map" },
     ],
     club_admin: [
       { key: "dashboard", href: "club-admin.html", icon: "home", label: "Dashboard" },
       { key: "view", href: club ? `club.html?c=${encodeURIComponent(club.slug)}` : "club.html", icon: "eye", label: "Club page" },
+      { key: "map", href: "campus.html", icon: "map", label: "Map" },
     ],
     school_admin: [
       { key: "dashboard", href: "admin.html", icon: "home", label: "Dashboard" },
       { key: "clubs", href: "admin.html#clubs", icon: "grid", label: "Clubs" },
       { key: "people", href: "admin.html#people", icon: "users", label: "People" },
       { key: "news", href: "admin.html#news", icon: "megaphone", label: "News" },
+      { key: "map", href: "campus.html", icon: "map", label: "Map" },
     ],
   }[profile.kind] ?? [];
 
@@ -493,6 +500,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
         <div class="crumbs">${crumbs.map((c, i) =>
           `<span class="${i === crumbs.length - 1 ? "current" : ""}">${esc(c)}</span>`).join('<span class="sep">/</span>')}</div>
         <div class="topbar-right">
+          <button class="bell" type="button" data-bell aria-haspopup="true" aria-label="Notifications" title="Notifications">${icon("bell", 21)}<i class="bell-count" hidden></i></button>
           <button class="who" data-account-menu><b>${esc(name)}</b><small>${KIND_LABEL[profile.kind]}</small></button>
           ${avatarBtn("top-avatar")}
         </div>
@@ -509,6 +517,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
   $$("[data-theme-toggle]", shell).forEach((b) => b.addEventListener("click", toggleTheme));
   $$("[data-account-menu]", shell).forEach((b) =>
     b.addEventListener("click", (e) => { e.stopPropagation(); openAccountMenu(b, profile); }));
+  initBell(shell.querySelector("[data-bell]"), profile);
   return shell;
 }
 
@@ -602,4 +611,115 @@ export function openDialog({ title, body, submitLabel = "Save", danger = false }
   };
   form.close = () => dlg.close();
   return form;
+}
+
+
+// ------------------------------------------------------------------
+// Notifications: the bell, its panel, and phone notifications.
+// Rows are written by the database (see 05_trace_notifications.sql).
+// ------------------------------------------------------------------
+export function timeAgo(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
+let bellTimer = 0;
+async function refreshBell(btn) {
+  const { count, error } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  if (error) return;
+  const badge = btn.querySelector(".bell-count");
+  badge.hidden = !count;
+  badge.textContent = count > 9 ? "9+" : String(count);
+  btn.setAttribute("aria-label", count ? `Notifications, ${count} new` : "Notifications");
+}
+function initBell(btn, profile) {
+  if (!btn) return;
+  refreshBell(btn);
+  clearInterval(bellTimer);
+  bellTimer = setInterval(() => { if (!document.hidden) refreshBell(btn); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBell(btn); });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); openBell(btn, profile); });
+}
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!VAPID_PUBLIC_KEY;
+async function pushState() {
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return "off";
+  const { data } = await sb.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+  return data ? "on" : "off";
+}
+function b64ToBytes(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+async function turnPushOn() {
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser settings.");
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC_KEY) }));
+  const j = sub.toJSON();
+  const { error } = await sb.rpc("save_push_subscription", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (error) throw error;
+}
+async function turnPushOff() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+}
+async function openBell(anchor, profile) {
+  if ($(".bell-panel")) { $(".bell-panel").remove(); return; }
+  const panel = document.createElement("div");
+  panel.className = "bell-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Notifications");
+  panel.innerHTML = `<div class="bp-head"><b>Notifications</b></div><div class="bp-list"><p class="muted small" style="padding:1rem">Loading…</p></div><div class="bp-foot"></div>`;
+  document.body.appendChild(panel);
+  const r = anchor.getBoundingClientRect();
+  panel.style.top = `${Math.round(r.bottom + 8)}px`;
+  if (innerWidth > 560) panel.style.left = `${Math.max(8, Math.min(r.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+
+  const close = () => { panel.remove(); document.removeEventListener("click", outside); document.removeEventListener("keydown", onKey); };
+  const outside = (e) => { if (!panel.contains(e.target) && !anchor.contains(e.target)) close(); };
+  const onKey = (e) => { if (e.key === "Escape") { close(); anchor.focus(); } };
+  setTimeout(() => { document.addEventListener("click", outside); document.addEventListener("keydown", onKey); });
+
+  const { data, error } = await sb.from("notifications").select("id, kind, title, body, link, created_at, read_at")
+    .order("created_at", { ascending: false }).limit(30);
+  const list = panel.querySelector(".bp-list");
+  if (error) { list.innerHTML = `<p class="muted small" style="padding:1rem">Could not load notifications.</p>`; return; }
+  list.innerHTML = data.length ? data.map((n) => `
+    <a class="bp-item ${n.read_at ? "" : "new"}" href="${esc(n.link || "#")}" data-id="${n.id}">
+      <b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ""}<small>${timeAgo(n.created_at)}</small>
+    </a>`).join("") : `<div class="bp-empty">${icon("bell", 26)}<p>Nothing yet. You'll hear about join requests, club news, contests and your Trace it tags here.</p></div>`;
+  if (data.some((n) => !n.read_at)) {
+    await sb.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+    refreshBell(anchor);
+  }
+
+  // Phone notifications switch
+  const foot = panel.querySelector(".bp-foot");
+  const drawFoot = async () => {
+    const st = await pushState();
+    if (st === "unsupported") { foot.innerHTML = isInstalled() || !VAPID_PUBLIC_KEY ? "" : `<p class="muted small">Install the app to get notifications on your phone.</p>`; return; }
+    foot.innerHTML = st === "blocked"
+      ? `<p class="muted small">Phone notifications are blocked. Allow them for this site in your browser settings.</p>`
+      : `<div class="bp-push"><span>${icon("bell", 17)} Phone notifications</span>
+          <button type="button" class="btn small ${st === "on" ? "" : "primary"}" data-push="${st === "on" ? "off" : "on"}">${st === "on" ? "Turn off" : "Turn on"}</button></div>`;
+  };
+  foot.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-push]"); if (!b) return;
+    b.disabled = true;
+    try { b.dataset.push === "on" ? await turnPushOn() : await turnPushOff(); toast(b.dataset.push === "on" ? "Phone notifications on" : "Phone notifications off"); }
+    catch (err) { toast(err.message || "Could not change phone notifications", "error"); }
+    drawFoot();
+  });
+  drawFoot();
 }

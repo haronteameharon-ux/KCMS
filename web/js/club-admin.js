@@ -4,6 +4,7 @@ import {
 } from "./core.js";
 import { initClubFeatures } from "./club-admin-features.js";
 import { initCharityAdmin } from "./club-admin-charity.js";
+import { initTraceAdmin } from "./club-admin-trace.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -23,7 +24,8 @@ let announcements = [];
 await load();
 fillAboutForm();
 initClubFeatures(club, profile, $("#feature-panels"))
-  .then(() => initCharityAdmin(club, profile, $("#charity-panels")));
+  .then(() => initCharityAdmin(club, profile, $("#charity-panels")))
+  .then(() => initTraceAdmin(club, profile, $("#trace-panels")));
 
 // ------------------------------------------------------------------
 async function load() {

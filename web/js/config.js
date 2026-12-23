@@ -18,3 +18,8 @@ export const EMAIL_DOMAIN = "kcms.school";
 
 export const SCHOOL_NAME = "Kallamino Special High School";
 export const APP_NAME = "KCMS";
+
+// Phone notifications (optional). The PUBLIC VAPID key, made with
+// "npx web-push generate-vapid-keys". Leave empty to turn the feature off.
+// The private key goes only into Supabase secrets, never here.
+export const VAPID_PUBLIC_KEY = "";

@@ -8,17 +8,18 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v5";
+const VERSION = "kcms-v6";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;
 
 const SHELL = [
-  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html",
+  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html", "campus.html",
   "css/style.css",
   "js/config.js", "js/core.js", "js/login.js", "js/home.js", "js/club.js",
   "js/club-admin.js", "js/club-admin-features.js", "js/admin.js", "js/media.js", "js/showcase.js",
   "js/news.js", "js/news-page.js", "js/charity.js", "js/club-admin-charity.js",
+  "js/campus-model.js", "js/campus-view.js", "js/trace.js", "js/campus-page.js", "js/club-admin-trace.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
 ];
 
@@ -83,3 +84,29 @@ async function trim(cache, maxEntries) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - maxEntries; i++) await cache.delete(keys[i]);
 }
+
+// ---- Phone notifications ----------------------------------------------
+// The send-push function sends { title, body, link }.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || "KCMS", {
+    body: data.body || "",
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png",
+    tag: data.id ? `n${data.id}` : undefined,
+    data: { link: data.link || "home.html" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = event.notification.data?.link || "home.html";
+  const url = new URL(link.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(link) ? "home.html" : link, self.registration.scope).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const same = wins.find((w) => w.url === url) ?? wins[0];
+    if (same) { await same.focus(); if (same.url !== url) return same.navigate(url); return; }
+    return self.clients.openWindow(url);
+  })());
+});

@@ -1,6 +1,6 @@
 import {
   sb, $, $$, esc, requireUser, renderShell, showError, toast, busy, emptyHTML, formatDate,
-  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, cacheGet, cacheSet, openDialog,
+  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, cacheGet, cacheSet, openDialog, canRun,
 } from "./core.js";
 import {
   postCardHTML, openViewer, contestHTML, awardCardHTML, likeButtonHTML,
@@ -38,6 +38,7 @@ let currentTab = null;
 let contests = [];
 let myVotes = new Map();
 let articles = [];
+let traceView = null;
 let paperSection = "All";
 let paperChannel = "news";
 let needs = [];
@@ -144,6 +145,7 @@ function tabList() {
   if (hasFeature(club, "donations")) tabs.push({ key: "donations", label: "Donations", icon: "gift" });
   if (hasFeature(club, "heritage")) tabs.push({ key: "heritage", label: "Know your country", icon: "news" });
   if (hasFeature(club, "quiz")) tabs.push({ key: "quiz", label: "Guess the place", icon: "help" });
+  if (hasFeature(club, "trace")) tabs.push({ key: "trace", label: "Trace it", icon: "tag" });
   if (hasFeature(club, "contests")) {
     tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
     tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
@@ -167,6 +169,7 @@ function setupTabs() {
 
 async function showTab(key) {
   currentTab = key;
+  if (key !== "trace" && traceView) { traceView.destroy(); traceView = null; }
   $$("#club-tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === key));
   history.replaceState(null, "", `${location.pathname}${location.search}#${key}`);
   const body = $("#club-body");
@@ -176,6 +179,7 @@ async function showTab(key) {
   if (key === "news" || key === "heritage") return showPaper(body, key);
   if (key === "donations") return showDonations(body);
   if (key === "quiz") return showQuiz(body);
+  if (key === "trace") return showTrace(body);
   return showNews(body);
 }
 
@@ -599,3 +603,13 @@ $("#club-body").addEventListener("click", async (e) => {
   const g = e.target.closest("[data-guess]");
   if (g) return guess(Number(g.dataset.quiz), Number(g.dataset.guess), g);
 });
+
+// ------------------------------------------------------------------
+// Trace it (Health & Campus Club): tags on the 3D campus map
+// ------------------------------------------------------------------
+async function showTrace(body) {
+  traceView?.destroy();
+  const { mountTrace } = await import("./trace.js");
+  const isAdmin = profile.kind === "club_admin" && profile.club_id === club.id && canRun(profile, club, "trace");
+  traceView = await mountTrace(body, { club, profile, isAdmin });
+}

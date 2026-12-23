@@ -48,6 +48,7 @@ any feature; nothing is built for one club only.
 | **Donations** | Starts donation drives (money or things, with a goal, deadline and cover photo), puts small needs on the item board, lists the organizations the club helps, and marks promises as received | Promise to give ("I'll give"), see progress bars (solid = received, striped = promised), cancel their own promise before it's handed in |
 | **ዓድኻ ፍለጥ stories** | Writes local history and culture stories in its own paper (same editor as the News) | Read the stories, filter by section |
 | **Guess the place** | Posts a photo of a place with 4 choices, the right answer, a short story and a closing time; sees live results | One guess per quiz; the answer, everyone's percentages and the story appear when it closes. Monthly leaderboard of the top 10 |
+| **Trace it** | Sees every tag with who posted it, marks it **Fixed** (the student is told) or deletes it | Tap a spot on the 3D campus map, pick a tag (🗑️ trash, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe, ✏️ other) and describe the place. Others can tap **Me too**. Tags clear themselves after **7 days**. Max 5 tags a day per student |
 
 **Several admin logins per club.** One club can have more than one admin login, each
 running different features. For example, the Mini Media & Art Club has one page but
@@ -63,6 +64,12 @@ The Charity & ዓድኻ ፍለጥ Club also has two logins:
 ```
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username charity-admin --manages donations
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username adikha-admin --manages heritage,quiz
+```
+
+The Health & Campus Club's Trace it admin:
+
+```
+python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages trace
 ```
 
 (or create them on the admin page: Clubs, key icon, tick what the login runs).
@@ -84,11 +91,35 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 - **Donor privacy:** only the club's donations admin sees who promised what. Other
   students see totals and the number of people helping. The school admin sees neither.
 - The answer to a quiz is stored apart from the quiz, so it can't be read before it closes.
+- **Trace it privacy:** other students and the school admin never see who posted a tag;
+  only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
+  except the admin's and the poster's.
 - Each club has a storage limit (default 200 MB, about 600 photos), set by the school admin.
   The club admin sees a storage meter.
 
 Photos are in a public bucket with random, unguessable file names, so the site
 doesn't need to create a new link for every view and phones can cache them.
+
+## Campus map
+
+**Map** in the menu opens a 3D model of the whole campus for every account: turn it,
+zoom in, tap any building to see what it is. It also shows the water taps and the
+Trace it tags. The model is in `web/js/campus-model.js` (places, names and notes are
+in the `PLACES` list at the top, so renaming a building is a one-line change). It was
+traced from satellite screenshots, so positions are close (about 5–15 m), not surveyed.
+
+## Notifications
+
+The bell at the top of every page shows what's new, for example:
+
+- **Club admins:** a new join request. **Health admin:** a new Trace it tag.
+- **Students:** your join request was approved, a new announcement in your club, a new
+  contest or quiz, your gift was received, your Trace it tag was fixed.
+- **Everyone:** school-wide news.
+
+Opening the bell marks them read. They're written by the database itself, so nobody can
+fake one. After the one-time setup below, the bell also offers **Phone notifications**:
+they pop up like an app's (Android, and iPhone when KCMS is added to the home screen).
 
 ## Speed
 
@@ -131,8 +162,11 @@ supabase/sql/
   02_showcase_contests.sql  Showcase, Contests, Collection, photo storage
   03_news_admins_limits.sql Kallamino News, split club admins, weekly photo limit, contest types
   04_charity_heritage_quiz.sql  Donations, organizations, ዓድኻ ፍለጥ stories, Guess the place
+  05_trace_notifications.sql    Trace it tags, notifications, phone notification devices
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
+supabase/functions/send-push         server function that sends phone notifications
+web/campus.html             the 3D campus map (js/campus-model.js, js/campus-view.js, js/trace.js)
 web/sw.js                   speed cache (app files, fonts, photos)
 scripts/
   import_accounts.py        Python tool: first school admin + student list import
@@ -146,10 +180,11 @@ scripts/
 2. Open **SQL Editor → New query**, paste all of `supabase/sql/01_base.sql`, press **Run**.
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
-   then `supabase/sql/04_charity_heritage_quiz.sql`.
+   then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
    (the Mini Media & Art Club gets Showcase, Contests and Kallamino News switched on;
-   the Charity & ዓድኻ ፍለጥ Club gets Donations, ዓድኻ ፍለጥ stories and Guess the place).
+   the Charity & ዓድኻ ፍለጥ Club gets Donations, ዓድኻ ፍለጥ stories and Guess the place;
+   the Health & Campus Club gets Trace it).
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"
@@ -208,7 +243,26 @@ Every push to GitHub updates the site. The site tells search engines not
 to list it (`robots.txt`, `_headers`, `noindex` tags), and nothing can be
 read without logging in.
 
-### 6. Fill it in
+### 6. Phone notifications (optional, about 10 minutes)
+
+The bell works without this. This step makes notifications pop up on phones.
+
+1. Make a key pair once: `npx web-push generate-vapid-keys`. It prints a **public** and a
+   **private** key.
+2. Put the **public** key in `web/js/config.js` as `VAPID_PUBLIC_KEY`.
+3. Supabase → **Edge Functions → Secrets**, add:
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (never put this one in the website),
+   `VAPID_SUBJECT` (`mailto:` + the school's email) and `PUSH_WEBHOOK_SECRET`
+   (any long random text).
+4. Deploy the function without login checks (it checks the secret instead):
+   `npx supabase functions deploy send-push --no-verify-jwt`
+5. Supabase → **Database → Webhooks → Create**: table `notifications`, event **Insert**,
+   type **Supabase Edge Functions**, function `send-push`, method POST, and add a header
+   `x-webhook-secret` with the same text as `PUSH_WEBHOOK_SECRET`.
+
+Each person then turns it on from the bell: **Phone notifications → Turn on**.
+
+### 7. Fill it in
 
 Log in as the school admin, then:
 
