@@ -1198,3 +1198,10 @@ button.quiz-option:active { transform: scale(.98); }
 .sup-admin-row .who-col strong { font-weight: 600; }
 .sup-topic-pick { flex-wrap: wrap; border-radius: 18px; }
 #scholarships-admin .who-col span .sch-due { margin-right: .3rem; }
+.sch-link-box { margin-top: 1.1rem; padding: .9rem 1rem 1rem; border-radius: 16px; background: var(--girls-soft); }
+.sch-link-box h3 { display: flex; align-items: center; gap: .4rem; font-size: 1rem; margin: 0 0 .5rem; }
+.sch-link-box .hint { margin: .45rem 0 0; }
+.sch-link-check a { font-weight: 650; }
+.sch-apply .icon { margin-right: .1rem; }
+.sch-save.on { background: var(--girls-soft); color: var(--girls-ink); }
+.sch-save.on .icon { color: #d63f7c; }

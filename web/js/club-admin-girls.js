@@ -301,13 +301,30 @@ function scholarshipDialog(s = null) {
         <textarea id="sc-docs" name="documents" maxlength="1000" style="min-height:80px" placeholder="Grade 10 report card&#10;Letter from the school director&#10;Passport photo">${esc(v.documents)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-how">How to apply (optional)</label>
         <textarea id="sc-how" name="how_to_apply" maxlength="2000" style="min-height:80px" placeholder="Fill in the form online, or bring the documents to the Girls Club room">${esc(v.how_to_apply)}</textarea></div>
-      <div class="row two" style="margin-top:.95rem">
-        <div class="field"><label for="sc-link">Application page (optional)</label><input id="sc-link" name="link" type="url" maxlength="500" value="${esc(v.link)}" placeholder="https://"></div>
-        <div class="field"><label for="sc-contact">Questions to (optional)</label><input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="Ms. Tirhas, Girls Club room"></div>
-      </div>`,
+      <div class="field" style="margin-top:.95rem"><label for="sc-contact">Questions to (optional)</label>
+        <input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="Ms. Tirhas, Girls Club room"></div>
+      <section class="sch-link-box">
+        <h3>${icon("link", 16)} Link</h3>
+        <div class="field"><label for="sc-link" class="sr-only">Link</label>
+          <input id="sc-link" name="link" type="url" inputmode="url" maxlength="500" value="${esc(v.link)}" placeholder="https://"></div>
+        <p class="hint">Paste the address of the application page, starting with https://. Students get an <b>Apply</b> button that opens it.
+          Leave it empty if they apply on paper.</p>
+        <p class="hint sch-link-check" hidden></p>
+      </section>`,
   });
   const photo = photoPicker(form, { current: s?.photo_thumb_path, label: "Poster", hint: "A photo of the poster or flyer." });
   form.addEventListener("input", () => form.showError(""));
+  // Show where the Apply button will go, so a typo is easy to spot.
+  const linkCheck = $(".sch-link-check", form);
+  const showLink = () => {
+    const val = form.link.value.trim();
+    let host = "";
+    try { if (/^https?:\/\/\S+$/i.test(val)) host = new URL(val).hostname; } catch {}
+    linkCheck.hidden = !val;
+    linkCheck.innerHTML = host ? `Apply will open <b>${esc(host)}</b>. <a href="${esc(val)}" target="_blank" rel="noopener noreferrer">Test the link</a>` : "The link must start with https://";
+  };
+  form.link.addEventListener("input", showLink);
+  showLink();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const values = {};
@@ -315,7 +332,7 @@ function scholarshipDialog(s = null) {
     values.deadline = form.deadline.value || null;
     if (!s && !photo.prepared) return form.showError("Add the poster.");
     if (values.title.length < 2) return form.showError("Give it a name.");
-    if (values.link && !/^https?:\/\/\S+$/i.test(values.link)) return form.showError("The application page must start with https://");
+    if (values.link && !/^https?:\/\/\S+$/i.test(values.link)) return form.showError("The link must start with https://");
     if (!s && values.deadline && daysLeft(values.deadline) < 0) return form.showError("That deadline has already passed.");
     await busy(e.submitter, async () => {
       try { await saveWithPhoto({ table: "scholarships", row: s, values, photo, prefix: "scholarship" }); }

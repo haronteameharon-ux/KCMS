@@ -206,6 +206,7 @@ export async function showScholarships(body, { club, profile }) {
         ${s.benefit ? `<p class="sch-benefit">${esc(s.benefit)}</p>` : ""}
         ${s.grades ? `<p class="muted small">For ${esc(s.grades)}</p>` : ""}
         <div class="sch-actions">
+          ${s.link && isOpen(s) ? applyBtn(s, "small") : ""}
           <button type="button" class="btn small" data-sch="${s.id}">Details</button>
           ${canAct(profile) && isOpen(s) ? saveBtn(s.id, saved.has(s.id)) : ""}
         </div>
@@ -245,16 +246,21 @@ export async function showScholarships(body, { club, profile }) {
     const o = e.target.closest("[data-sch]");
     if (o) {
       const s = all.find((x) => x.id === Number(o.dataset.sch));
-      const dlg = openScholarship(s, saved.has(s.id), canAct(profile) && isOpen(s));
+      const dlg = openScholarship(s, saved.has(s.id), canAct(profile) && isOpen(s), isOpen(s));
       dlg.addEventListener("click", (ev) => { const b = ev.target.closest("[data-save]"); if (b) toggleSave(b); });
     }
   };
 }
 
-const saveBtn = (id, on) => `<button type="button" class="btn small ${on ? "primary" : "ghost"} sch-save" data-save="${id}" aria-pressed="${on}">
+const hostOf = (url) => { try { return new URL(url).hostname; } catch { return "the application page"; } };
+// Opens the application page the admin added under "Link", in a new tab.
+const applyBtn = (s, size = "") => `<a class="btn primary ${size} sch-apply" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer"
+  aria-label="Apply for ${esc(s.title)} (opens ${esc(hostOf(s.link))})">${icon("link", size ? 15 : 16)} Apply</a>`;
+
+const saveBtn = (id, on) => `<button type="button" class="btn small ${on ? "on" : "ghost"} sch-save" data-save="${id}" aria-pressed="${on}">
   ${icon(on ? "bookmarkFill" : "bookmark", 15)} ${on ? "Saved" : "Save"}</button>`;
 
-function openScholarship(s, isSaved, canSave) {
+function openScholarship(s, isSaved, canSave, open) {
   const docs = s.documents.split("\n").map((d) => d.replace(/^[-•*\s]+/, "").trim()).filter(Boolean);
   const dlg = document.createElement("dialog");
   dlg.className = "dialog sch-dialog";
@@ -277,10 +283,10 @@ function openScholarship(s, isSaved, canSave) {
           ${s.how_to_apply ? `<h3>How to apply</h3><p>${nl(s.how_to_apply)}</p>` : ""}
           ${s.contact ? `<p class="muted small">Questions? ${esc(s.contact)}</p>` : ""}
           <div class="sch-dialog-actions">
-            ${s.link ? `<a class="btn primary" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${icon("link", 16)} Open the application page</a>` : ""}
+            ${s.link && open ? applyBtn(s) : ""}
             ${canSave ? saveBtn(s.id, isSaved) : ""}
           </div>
-          ${s.link ? `<p class="hint">Opens ${esc(new URL(s.link).hostname)}. Never pay anyone to apply for a scholarship. Ask the Girls Club if something looks wrong.</p>` : ""}
+          ${s.link && open ? `<p class="hint">Apply opens ${esc(hostOf(s.link))}. Never pay anyone to apply for a scholarship. Ask the Girls Club if something looks wrong.</p>` : ""}
         </div>
       </div>
     </form>`;
