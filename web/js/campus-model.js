@@ -3,6 +3,7 @@
 // 0,0 = middle of the main school building. Traced from satellite screenshots,
 // so positions are close (about 5-15 m), not surveyed.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
+import { mergeGeometries } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js/+esm";
 import { C, PLACES, nearestPlace } from "./campus-places.js";
 
 export { THREE, PLACES, nearestPlace };
@@ -106,8 +107,31 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     const t = -rad(rot), c = Math.cos(t), s = Math.sin(t);
     return [x + lx * c + lz * s, z - lx * s + lz * c];
   };
+  // Obstacles are bucketed into a grid so "is this spot free?" stays fast.
+  const CELL = 24, PADMAX = 2.5, grid = new Map();
+  let gridCount = -1;
+  const cellKey = (cx, cz) => (cx + 500) * 1000 + (cz + 500);
+  const addToGrid = (o, x0, z0, x1, z1) => {
+    for (let cx = Math.floor((x0 - PADMAX) / CELL); cx <= Math.floor((x1 + PADMAX) / CELL); cx++)
+      for (let cz = Math.floor((z0 - PADMAX) / CELL); cz <= Math.floor((z1 + PADMAX) / CELL); cz++) {
+        const k = cellKey(cx, cz); let l = grid.get(k); if (!l) grid.set(k, (l = { c: [], r: [], s: [] })); l[o.t].push(o.o);
+      }
+  };
+  const buildGrid = () => {
+    grid.clear();
+    for (const c of circles) addToGrid({ t: "c", o: c }, c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r);
+    for (const r of rects) addToGrid({ t: "r", o: r }, r.x0, r.z0, r.x1, r.z1);
+    for (const g of segs) addToGrid({ t: "s", o: g }, Math.min(g.ax, g.bx) - g.r, Math.min(g.az, g.bz) - g.r, Math.max(g.ax, g.bx) + g.r, Math.max(g.az, g.bz) + g.r);
+    gridCount = circles.length + rects.length + segs.length;
+  };
   const blocked = (x, z, pad = 1) => {
     if (x < BOARD.x0 + 3 || x > BOARD.x1 - 3 || z < BOARD.z0 + 3 || z > BOARD.z1 - 3) return true;
+    if (gridCount !== circles.length + rects.length + segs.length) buildGrid();
+    const cell = grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!cell) return false;
+    return blockedBy(cell.c, cell.r, cell.s, x, z, Math.min(pad, PADMAX));
+  };
+  const blockedBy = (circles, rects, segs, x, z, pad) => {
     for (const c of circles) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < (c.r + pad) ** 2) return true; }
     for (const r of rects) if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true;
     for (const s of segs) {
@@ -600,10 +624,10 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
       }
     }
     // the hillside
-    for (let i = 0; i < (lite ? 4200 : 8500); i++) {
+    for (let i = 0; i < (lite ? 7000 : 15000); i++) {
       const x = BOARD.x0 + rnd() * (BOARD.x1 - BOARD.x0), z = BOARD.z0 + rnd() * (BOARD.z1 - BOARD.z0);
       const core = x > -80 && x < 140 && z > -360 && z < 100;
-      const keep = core ? 0.55 : z < -150 ? 0.5 : z > 180 ? 0.16 : 0.5;
+      const keep = core ? 0.62 : z < -150 ? 0.6 : z > 180 ? 0.22 : 0.58;
       if (rnd() > keep || blocked(x, z, 1.2)) continue;
       const r = rnd();
       if (r < 0.1) tree(x, z, 2.2 + rnd() * 1.4, "acacia");
@@ -630,10 +654,7 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     scene.add(hm);
   }
   {
-    const canopyGeo = new THREE.IcosahedronGeometry(1, 1);
-    const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 1, 5); trunkGeo.translate(0, 0.5, 0);
-    const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
-    canopyMat.onBeforeCompile = (shader) => {
+    const swayShader = (shader) => {
       shader.uniforms.uTime = sway.uTime;
       shader.vertexShader = "uniform float uTime;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef USE_INSTANCING
@@ -643,12 +664,18 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
           transformed.z += cos(uTime * 1.2 + ph * 1.3) * 0.04 * k;
         #endif`);
     };
-    const canopy = new THREE.InstancedMesh(canopyGeo, canopyMat, trees.length);
+    const big = trees.filter((t) => t.kind !== "bush" && t.kind !== "flower");
+    const small = trees.filter((t) => t.kind === "bush" || t.kind === "flower");
+    const treeMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+    treeMat.onBeforeCompile = swayShader;
+    const smallMat = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
+    const treeMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, lite ? 0 : 1), treeMat, big.length);
+    const smallMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), smallMat, small.length);
+    const trunkGeo = new THREE.CylinderGeometry(0.12, 0.2, 1, 5); trunkGeo.translate(0, 0.5, 0);
+    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: C.trunk, roughness: 1 }), big.length);
     const FLOWERS = [0xe8739a, 0xf2c14e, 0xef6f5e, 0xc9a0e8, 0xf4efe6, 0x8fb06f];
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: C.trunk, roughness: 1 }), trees.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    let nt = 0;
-    trees.forEach((t, i) => {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const place = (t, i, mesh, trunkIdx) => {
       const s = t.s, j = 0.9 + Math.random() * 0.2;
       let th = 0, cy, sx, sy, base;
       if (t.kind === "palm") { th = 6 + Math.random() * 2.5; cy = th + 0.4; sx = 2.5; sy = 0.75; base = C.palm; }
@@ -659,21 +686,62 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
       else if (t.kind === "flower") { cy = s * 0.42; sx = s; sy = s * 0.62; base = FLOWERS[Math.floor(Math.random() * FLOWERS.length)]; }
       else { th = s * 0.75; cy = th + s * 0.75; sx = s; sy = s * 0.85; base = C.canopy; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
-      m.compose(new THREE.Vector3(t.x, cy, t.z), q, new THREE.Vector3(sx * j, sy * j, sx * j));
-      canopy.setMatrixAt(i, m);
+      m.compose(v.set(t.x, cy, t.z), q, sc.set(sx * j, sy * j, sx * j));
+      mesh.setMatrixAt(i, m);
       col.setHex(base).offsetHSL((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08);
-      canopy.setColorAt(i, col);
-      if (th > 0) {
+      mesh.setColorAt(i, col);
+      if (th > 0 && trunkIdx != null) {
         const tw = t.kind === "palm" ? 1.3 : t.kind === "acacia" ? 0.9 + s * 0.1 : 1 + s * 0.15;
-        m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(tw, th + 0.2, tw));
-        trunks.setMatrixAt(nt++, m);
+        m.compose(v.set(t.x, 0, t.z), q, sc.set(tw, th + 0.2, tw));
+        trunks.setMatrixAt(trunkIdx.n++, m);
       }
-    });
-    trunks.count = nt;
-    canopy.castShadow = trunks.castShadow = true;
-    canopy.receiveShadow = true;
-    scene.add(canopy, trunks);
+    };
+    const tc = { n: 0 };
+    big.forEach((t, i) => place(t, i, treeMesh, tc));
+    small.forEach((t, i) => place(t, i, smallMesh, null));
+    trunks.count = tc.n;
+    treeMesh.castShadow = trunks.castShadow = true;
+    treeMesh.receiveShadow = smallMesh.receiveShadow = true;
+    for (const im of [treeMesh, smallMesh, trunks]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+    scene.add(treeMesh, smallMesh, trunks);
   }
 
-  return { scene, sun, pickables, places: PLACES, sway };
+  // ---- Merge the static meshes (hundreds of draw calls -> a few dozen) -----
+  // Picking uses one box per mesh, worked out before the merge.
+  scene.updateMatrixWorld(true);
+  const pickBoxes = pickables.map((mesh) => {
+    const box = new THREE.Box3().setFromObject(mesh);
+    box.min.y -= 0.2; box.max.y += 0.2;
+    return { place: mesh.userData.place, box };
+  });
+  {
+    const groups = new Map();
+    scene.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      const attrs = Object.keys(o.geometry.attributes).filter((a) => ["position", "normal", "uv"].includes(a)).sort().join(",");
+      const key = `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${attrs}`;
+      let g = groups.get(key); if (!g) groups.set(key, (g = { material: o.material, cast: o.castShadow, receive: o.receiveShadow, attrs: attrs.split(","), meshes: [] }));
+      g.meshes.push(o);
+    });
+    for (const g of groups.values()) {
+      if (g.meshes.length < 2) continue;
+      const geoms = g.meshes.map((o) => {
+        const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        for (const a of Object.keys(src.attributes)) if (!g.attrs.includes(a)) src.deleteAttribute(a);
+        src.clearGroups();
+        return src.applyMatrix4(o.matrixWorld);
+      });
+      const merged = mergeGeometries(geoms, false);
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, g.material);
+      mesh.castShadow = g.cast; mesh.receiveShadow = g.receive;
+      for (const o of g.meshes) o.parent.remove(o);
+      geoms.forEach((x) => x.dispose());
+      scene.add(mesh);
+    }
+  }
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
+
+  return { scene, sun, pickBoxes, places: PLACES, sway };
 }

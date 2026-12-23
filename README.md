@@ -97,6 +97,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 - **Donor privacy:** only the club's donations admin sees who promised what. Other
   students see totals and the number of people helping. The school admin sees neither.
 - The answer to a quiz is stored apart from the quiz, so it can't be read before it closes.
+- **Nothing works without logging in:** the website's public key can only log people in;
+  every table and database function is closed to it.
 - **Ask is anonymous to everyone,** the club admin and the school admin included: questions are only ever read
   through database functions that never return who asked. The asker still gets a notification when answered.
 - **Trace it privacy:** other students and the school admin never see who posted a tag;
@@ -182,7 +184,7 @@ scripts/
   import_accounts.py        Python tool: first school admin + student list import
 ```
 
-## Setup (about 20 minutes)
+## Setup (about 30 minutes)
 
 ### 1. Create the database
 
@@ -282,6 +284,10 @@ Log in as the school admin, then:
    (`full_name, grade, username, password`). Download the logins file and hand them out.
    For a very long list you can also use:
    `python3 scripts/import_accounts.py students students.csv`
+
+### 8. Check it works
+
+Go through [CHECKLIST.md](CHECKLIST.md) once with a few test accounts (about 30 minutes).
 
 ## Good to know
 

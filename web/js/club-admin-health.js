@@ -2,11 +2,11 @@
 // Campaigns, Ask inbox, Tip of the week. Each panel only shows for a
 // login that runs that feature.
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML, openDialog, canRun, randomId, timeAgo } from "./core.js";
-import { preparePhoto, upload, remove, publicUrl, formatBytes } from "./media.js";
+import { preparePhoto, upload, remove } from "./media.js";
 import { PLACE_NAMES } from "./campus-places.js";
 import { TEXT_BACKGROUNDS, TEXT_FONTS, textCardHTML } from "./showcase.js";
 import { refreshMeters } from "./club-admin-features.js";
-import { stepsHTML, fixPhotosHTML, openPhoto, mondayISO, weekLabel, rankClasses, todayISO, campaignKind, ASK_SAFETY } from "./health.js";
+import { stepsHTML, fixPhotosHTML, openPhoto, mondayISO, weekLabel, rankClasses, todayISO, campaignKind } from "./health.js";
 
 let club, profile, mount;
 const runs = (k) => canRun(profile, club, k);

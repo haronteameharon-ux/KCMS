@@ -95,11 +95,15 @@ export async function mountTrace(el, { club, profile, isAdmin = false, placesLis
   }
 
   // ---- actions ---------------------------------------------------------
+  const busyIds = new Set();   // ignore double taps while a Me too is saving
   async function meToo(t) {
+    if (busyIds.has(t.id)) return;
+    busyIds.add(t.id);
     const q = t.i_me_too
       ? sb.from("trace_metoo").delete().eq("trace_id", t.id).eq("user_id", profile.id)
       : sb.from("trace_metoo").insert({ trace_id: t.id, user_id: profile.id });
     const { error } = await q;
+    busyIds.delete(t.id);
     if (error) return showError(error);
     await load();
   }

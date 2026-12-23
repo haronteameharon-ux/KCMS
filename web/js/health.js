@@ -81,6 +81,9 @@ export async function showFixit(body, { club, profile }) {
     const r = reports.find((x) => String(x.id) === (t("[data-fix-metoo]")?.dataset.fixMetoo ?? t("[data-fix-withdraw]")?.dataset.fixWithdraw));
     if (!r) return;
     if (t("[data-fix-metoo]")) {
+      const btn = t("[data-fix-metoo]");
+      if (btn.disabled) return;
+      btn.disabled = true;
       const { error: err } = r.i_me_too
         ? await sb.from("fixit_metoo").delete().eq("report_id", r.id).eq("user_id", profile.id)
         : await sb.from("fixit_metoo").insert({ report_id: r.id, user_id: profile.id });

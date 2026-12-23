@@ -19,6 +19,16 @@
 
 
 -- ---------------------------------------------------------------------
+-- 0. NOTHING IS FOR PEOPLE WHO AREN'T LOGGED IN
+-- The website's public key ("anon") can only log people in. Database
+-- functions made from here on can't be called with it; logged-in users
+-- and the server still can. (Tables are closed to it by the rules below.)
+-- ---------------------------------------------------------------------
+alter default privileges revoke execute on functions from public;
+alter default privileges in schema public revoke execute on functions from public, anon;
+
+
+-- ---------------------------------------------------------------------
 -- 1. TABLES
 -- ---------------------------------------------------------------------
 

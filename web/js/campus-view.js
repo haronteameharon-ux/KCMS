@@ -1,7 +1,7 @@
 // Interactive viewer for the campus model, mounted inside any element.
 // Used by the Campus map page, the Trace it tab and the standalone model page.
 import { THREE, buildCampus, BOARD, NORTH, nearestPlace } from "./campus-model.js";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js/+esm";
+import { MapControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/MapControls.js/+esm";
 
 const CSS = `
 .cv { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--cv-bg, #eef0f5); border-radius: inherit;
@@ -36,6 +36,8 @@ const CSS = `
 .cv-needle::before { content: ""; position: absolute; left: 50%; top: 11px; transform: translateX(-50%); border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 9px solid #d24b3c; }
 .cv-needle::after { content: ""; position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 9px solid #c9c6d6; }
 .cv-needle i { position: absolute; left: 50%; top: 1px; transform: translateX(-50%); font-size: 9px; font-style: normal; line-height: 1; color: #d24b3c; }
+.cv-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: .45rem .8rem; border-radius: 999px; background: rgba(22,20,58,.78); color: #fff; font-size: .78rem; white-space: nowrap; pointer-events: none; transition: opacity .4s; }
+.cv-hint.gone { opacity: 0; }
 .cv-scale span { display: block; height: 6px; border: 1.5px solid currentColor; border-top: 0; width: 60px; margin-bottom: 3px; }
 .cv-info { position: absolute; left: 10px; bottom: 66px; width: min(340px, calc(100% - 20px)); padding: 14px 15px; }
 .cv-info[hidden] { display: none; }
@@ -71,7 +73,7 @@ export function mountCampus(el, opts = {}) {
   el.innerHTML = `
     <div class="cv ${placesList ? "has-places" : ""}">
       <div class="cv-loading">Building the campus…</div>
-      <canvas tabindex="0" aria-label="3D map of the campus. Drag to turn, pinch or scroll to zoom, tap a place."></canvas>
+      <canvas tabindex="0" aria-label="3D map of the campus. Drag to move, pinch or scroll to zoom, two fingers or right-drag to turn. Arrow keys move the map."></canvas>
       <div class="cv-labels"></div>
       ${tools ? `<div class="cv-card cv-tools" role="toolbar" aria-label="Map view">
         <button type="button" data-v="home">Overview</button>
@@ -84,6 +86,7 @@ export function mountCampus(el, opts = {}) {
         <div class="cv-compass" title="North"><div class="cv-needle"><i>N</i></div></div>
         <div class="cv-scale"><span></span><em style="font-style:normal">50 m</em></div>
       </div>
+      <div class="cv-hint" aria-hidden="true">Drag to move · Pinch to zoom · Two fingers to turn</div>
       <div class="cv-card cv-banner" hidden><span></span><button type="button">Cancel</button></div>
     </div>`;
   const root = el.querySelector(".cv"), canvas = root.querySelector("canvas"), labelBox = root.querySelector(".cv-labels");
@@ -99,8 +102,11 @@ export function mountCampus(el, opts = {}) {
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // the campus doesn't move: draw shadows once
+  renderer.shadowMap.needsUpdate = true;
 
-  const { scene, pickables, places, sway } = buildCampus({ shadowSize: lite ? 1024 : innerWidth < 760 ? 2048 : 4096, lite });
+  const t0 = performance.now();
+  const { scene, pickBoxes, places, sway } = buildCampus({ shadowSize: lite ? 1024 : innerWidth < 760 ? 2048 : 4096, lite });
   const dark = document.documentElement.dataset.theme === "dark";
   const [skyTop, skyLow] = dark ? ["#121131", "#2a2852"] : ["#c9d8f0", "#f2eee6"];
   {
@@ -114,19 +120,52 @@ export function mountCampus(el, opts = {}) {
   scene.fog = new THREE.Fog(new THREE.Color(skyLow), 1200, 2600);
   root.style.setProperty("--cv-bg", skyLow);
 
+  const buildMs = Math.round(performance.now() - t0);
   const camera = new THREE.PerspectiveCamera(38, 1, 6, 5000);
-  const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true; controls.dampingFactor = 0.06;
-  controls.rotateSpeed = 0.65; controls.panSpeed = 0.9; controls.zoomToCursor = true;
-  controls.maxPolarAngle = (82 * Math.PI) / 180; controls.minDistance = 24; controls.maxDistance = 1500;
-  controls.screenSpacePanning = false; controls.autoRotateSpeed = 0.6;
+  // Moves like a photo or map: drag to move, pinch or scroll to zoom,
+  // two fingers or right-drag to turn and tilt, within limits so the
+  // view never goes under the ground, round the back or off the board.
+  const controls = new MapControls(camera, canvas);
+  const deg = (d) => (d * Math.PI) / 180;
+  Object.assign(controls, {
+    enableDamping: true, dampingFactor: 0.12, screenSpacePanning: false, zoomToCursor: true,
+    rotateSpeed: 0.5, panSpeed: 1, keyPanSpeed: 18,
+    minPolarAngle: 0, maxPolarAngle: deg(62), minAzimuthAngle: deg(-40), maxAzimuthAngle: deg(115),
+    minDistance: 22, maxDistance: 1050,
+  });
+  controls.listenToKeyEvents(canvas);
+  // Keep the view on the board. The further out you are, the closer to the
+  // middle it is held, so zooming out re-centres like a photo viewer.
+  const BX = (BOARD.x0 + BOARD.x1) / 2, BZ = (BOARD.z0 + BOARD.z1) / 2, HX = (BOARD.x1 - BOARD.x0) / 2, HZ = (BOARD.z1 - BOARD.z0) / 2;
+  const clampTarget = () => {
+    const t = controls.target, d = camera.position.distanceTo(t);
+    const m = 15 + d * 0.32, mx = Math.min(HX, m), mz = Math.min(HZ, m);
+    const cx = Math.min(BX + HX - mx, Math.max(BX - HX + mx, t.x)), cz = Math.min(BZ + HZ - mz, Math.max(BZ - HZ + mz, t.z));
+    if (cx !== t.x || cz !== t.z || t.y !== 0) {
+      camera.position.x += cx - t.x; camera.position.z += cz - t.z; camera.position.y -= t.y;
+      t.set(cx, 0, cz);
+    }
+  };
+  let dirty = true, raf = 0, visible = true;
+  let inFrame = false;
+  const wake = () => { if (!raf && !inFrame && visible) raf = requestAnimationFrame(frame); };
+  const redraw = () => { dirty = true; wake(); };
+  controls.addEventListener("change", wake);
+  const hintEl = q(".cv-hint");
+  if (window.matchMedia("(pointer: fine)").matches) hintEl.textContent = "Drag to move · Scroll to zoom · Right-drag to turn";
+  let hintSeen = false;
+  try { hintSeen = localStorage.getItem("kcms-map-hint") === "1"; } catch {}
+  const hideHint = () => { hintEl.classList.add("gone"); try { localStorage.setItem("kcms-map-hint", "1"); } catch {} };
+  if (hintSeen) hintEl.hidden = true;
+  else { controls.addEventListener("start", hideHint); setTimeout(hideHint, 7000); }
+  const lastCam = new THREE.Vector3(Infinity, 0, 0), lastTgt = new THREE.Vector3(), lastQ = new THREE.Quaternion();
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const home = () => small()
     ? { t: new THREE.Vector3(15, 0, -120), p: new THREE.Vector3(250, 640, 330) }
     : { t: new THREE.Vector3(placesList ? 75 : 30, 0, -150), p: new THREE.Vector3(placesList ? 430 : 385, 410, 220) };
   let fly = null;
-  const flyTo = (t, p, ms = 1100) => { fly = { t0: performance.now(), ms: still ? 1 : ms, fromT: controls.target.clone(), toT: t, fromP: camera.position.clone(), toP: p }; };
+  const flyTo = (t, p, ms = 1100) => { redraw(); fly = { t0: performance.now(), ms: still ? 1 : ms, fromT: controls.target.clone(), toT: t, fromP: camera.position.clone(), toP: p }; };
 
   // ---- labels and list ----------------------------------------------------
   const byId = Object.fromEntries(places.map((p) => [p.id, p]));
@@ -163,6 +202,7 @@ export function mountCampus(el, opts = {}) {
   }
   function select(id, { fly = true } = {}) {
     const p = byId[id]; if (!p) return;
+    redraw();
     current = id;
     places.forEach((o) => { o.el.classList.toggle("on", o.id === id); o.chip?.classList.toggle("on", o.id === id); });
     p.chip?.scrollIntoView({ block: "nearest", inline: "center", behavior: still ? "auto" : "smooth" });
@@ -176,6 +216,7 @@ export function mountCampus(el, opts = {}) {
     onPlace?.(p);
   }
   function clearSel() {
+    redraw();
     current = null; info.hidden = true; ring.visible = false;
     places.forEach((o) => { o.el.classList.remove("on"); o.chip?.classList.remove("on"); });
   }
@@ -200,6 +241,7 @@ export function mountCampus(el, opts = {}) {
   // ---- markers (Trace it tags) -------------------------------------------
   let markers = [];
   function setMarkers(list) {
+    redraw();
     markers.forEach((m) => m.el.remove());
     markers = (list ?? []).map((m) => {
       const b = document.createElement("button");
@@ -239,6 +281,7 @@ export function mountCampus(el, opts = {}) {
     hasZoomPt = !!ray.ray.intersectPlane(plane, zoomPt);
     const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
     zoomV += Math.max(-0.6, Math.min(0.6, d * 0.0016));
+    redraw();
   }, { capture: true, passive: false });
   let down = null;
   canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; fly = null; });
@@ -255,8 +298,11 @@ export function mountCampus(el, opts = {}) {
       cb({ x: Math.round(hitP.x * 10) / 10, z: Math.round(hitP.z * 10) / 10, near: near.place, distance: near.distance });
       return;
     }
-    const hit = ray.intersectObjects(pickables, false)[0];
-    if (hit) select(hit.object.userData.place); else clearSel();
+    let best = null, bestD = Infinity;
+    for (const pb of pickBoxes) {
+      if (ray.ray.intersectBox(pb.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bestD) { bestD = d; best = pb.place; } }
+    }
+    if (best) select(best); else clearSel();
   });
 
   // ---- loop ------------------------------------------------------------------
@@ -269,12 +315,12 @@ export function mountCampus(el, opts = {}) {
     if (!w || !h) return;
     root.classList.toggle("narrow", w < 760);
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    redraw();
   }
   const ro = new ResizeObserver(resize); ro.observe(root); resize();
   const h0 = home(); camera.position.copy(h0.p); controls.target.copy(h0.t); controls.update();
 
-  let raf = 0, visible = true;
-  const io = new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible && !raf) raf = requestAnimationFrame(frame); });
+  const io = new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible) redraw(); });
   io.observe(root);
   const place2d = (el, x, y, z, w, h) => {
     v3.set(x, y, z).project(camera);
@@ -283,9 +329,12 @@ export function mountCampus(el, opts = {}) {
     if (vis) el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * w}px, ${(-v3.y * 0.5 + 0.5) * h}px) translate(-50%, -100%)`;
     return vis;
   };
+  let lastDraw = 0;
+  const animate = !still && !lite;   // swaying trees on capable devices
   function frame(now) {
     raf = 0;
     if (!visible) return;
+    inFrame = true;
     if (fly) {
       const k = Math.min(1, (now - fly.t0) / fly.ms), e = ease(k);
       controls.target.lerpVectors(fly.fromT, fly.toT, e);
@@ -301,8 +350,17 @@ export function mountCampus(el, opts = {}) {
       tA.copy(camera.position).sub(pivot); camera.position.addScaledVector(tA, k);
       tB.copy(controls.target).sub(pivot); controls.target.addScaledVector(tB, k);
     }
-    if (!still) sway.uTime.value = now / 1000;
     controls.update();
+    clampTarget();
+    // Only draw when the view really changed (the controls' glide never quite stops).
+    const camMoved = camera.position.distanceToSquared(lastCam) > 1e-6 || controls.target.distanceToSquared(lastTgt) > 1e-6
+      || 1 - Math.abs(camera.quaternion.dot(lastQ)) > 1e-9;
+    const moving = camMoved || !!fly || Math.abs(zoomV) > 0.0005;
+    const swayDue = animate && now - lastDraw > 33;
+    if (!dirty && !moving && !swayDue) { inFrame = false; if (animate) raf = requestAnimationFrame(frame); return; }
+    lastCam.copy(camera.position); lastTgt.copy(controls.target); lastQ.copy(camera.quaternion);
+    dirty = false; lastDraw = now;
+    if (animate) sway.uTime.value = now / 1000;
     if (ring.visible) { const s = ring.userData.r * (1 + 0.04 * Math.sin(now / 300)); ring.scale.set(s, s, 1); }
     const w = root.clientWidth, h = root.clientHeight, dist = camera.position.distanceTo(controls.target);
     for (const p of places) {
@@ -322,16 +380,21 @@ export function mountCampus(el, opts = {}) {
     const step = [5, 10, 20, 50, 100, 200, 500].find((s) => s * pxPerM >= 46) ?? 500;
     scaleEl.style.width = `${Math.round(step * pxPerM)}px`; scaleTxt.textContent = `${step} m`;
     renderer.render(scene, camera);
-    raf = requestAnimationFrame(frame);
+    inFrame = false;
+    if (!raf && (dirty || moving || animate)) raf = requestAnimationFrame(frame);
   }
   q(".cv-loading").remove();
   raf = requestAnimationFrame(frame);
+  window.__frames = () => renderer.info.render.frame;
+  window.__campusInfo = () => ({ buildMs, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, lite,
+    polarDeg: Math.round(controls.getPolarAngle() * 180 / Math.PI), azimuthDeg: Math.round(controls.getAzimuthalAngle() * 180 / Math.PI),
+    target: [Math.round(controls.target.x), Math.round(controls.target.z)], distance: Math.round(camera.position.distanceTo(controls.target)) });
 
   return {
     places, select, clear: clearSel, setMarkers, startPlacing, stopPlacing, lite,
     focusOn: (x, z, dist = 70) => focus(x, z, dist),
     home: () => { clearSel(); const h = home(); flyTo(h.t, h.p, 1100); },
-    setSpin: (on) => { controls.autoRotate = on; },
+
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose(); renderer.dispose(); el.innerHTML = ""; },
   };
 }

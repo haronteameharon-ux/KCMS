@@ -596,3 +596,9 @@ create trigger fixit_photos_storage_limit before insert on public.fixit_photos
 update public.clubs set features = (
   select array_agg(distinct f) from unnest(features || array['fixit', 'clean', 'campaigns', 'ask', 'tips']) as f)
  where slug = 'health-campus';
+
+-- ---------------------------------------------------------------------
+-- 7. Safety net: no database function can be called without logging in
+-- (01 already does this for new installs; this also covers older ones).
+-- ---------------------------------------------------------------------
+revoke execute on all functions in schema public from public, anon;

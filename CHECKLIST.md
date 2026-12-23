@@ -1,0 +1,76 @@
+# After setup: check that everything works
+
+Do this once, after the Setup steps in the README, on a phone and a computer.
+It takes about 30 minutes. Make a few test accounts first (School admin →
+People → Import list), for example two students and one login for each club,
+and delete them afterwards.
+
+Tick each line. If something doesn't work, note the page, the account and what
+you saw.
+
+## 1. Logging in
+
+- [ ] A student logs in with the username and password from the list.
+- [ ] Closing and opening the browser: the student is still logged in.
+- [ ] A club admin login asks for the password again after 1 hour without use,
+      and after the browser is closed.
+- [ ] The school admin is logged out when the browser is closed.
+- [ ] A disabled account can't log in (School admin → People → turn it off).
+- [ ] The account picker shows both accounts on a phone used by a student who is
+      also a club admin.
+
+## 2. Joining clubs and announcements
+
+- [ ] A student asks to join a club. The club admin gets a bell notification.
+- [ ] The club admin approves. The student gets "You're in …".
+- [ ] A club announcement reaches members only. School news reaches everyone.
+- [ ] The school admin sees member **counts**, not names.
+
+## 3. Mini Media & Art Club
+
+- [ ] The Media admin posts a photo (from a phone camera), a text piece and a Telegram link.
+- [ ] Photos open full size and download.
+- [ ] A contest: students vote, results show at the end, the winner appears in the Collection.
+- [ ] The Art admin can't edit the Media admin's posts.
+- [ ] After 10 photos in a week, the 11th is refused with a clear message.
+- [ ] Kallamino News: write a story with a cover photo; it shows on everyone's home page.
+
+## 4. Charity & ዓድኻ ፍለጥ Club
+
+- [ ] A student promises to give. Only the charity admin sees the student's name.
+- [ ] The charity admin marks it received. The student gets "Thank you!".
+- [ ] A Guess the place quiz: one guess per student; the answer appears when it closes.
+
+## 5. Health & Campus Club
+
+- [ ] **Map** in the menu opens the 3D campus. Drag moves it, pinch or scroll zooms,
+      two fingers (or right-drag) turn it. It can't go off the board or under the ground.
+- [ ] Trace it: a student tags a spot. The Campus admin gets a notification and sees who
+      posted it; another student doesn't.
+- [ ] Fix-it: a report moves Seen → Fixing → Fixed with before/after photos. The student
+      is told at each step.
+- [ ] Clean areas: scores saved for this week show in the ranking.
+- [ ] Campaigns: a student signs up, the admin ticks who came, the top helpers update.
+- [ ] Ask: a question arrives with **no name** for the Health admin. A private reply reaches
+      only the student who asked.
+- [ ] Tip of the week shows on the Tips tab.
+
+## 6. Phone notifications (if you did README step 6)
+
+- [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.
+- [ ] Approve a join request from another device: the phone shows a notification.
+- [ ] Tapping it opens the right page.
+
+## 7. Speed and install
+
+- [ ] **Install app** (avatar menu) adds KCMS to the home screen.
+- [ ] Second visit opens fast; photos load from the phone's memory.
+- [ ] With the internet off, pages you've visited still open (data shows when back online).
+
+## 8. Privacy checks (important)
+
+- [ ] Logged out, open `https://YOUR-SITE/home.html`: you're sent to the login page.
+- [ ] A student can't see another student's promises, Trace it/Fix-it names, or questions.
+- [ ] The school admin can't see who joined which club, who donated, or who asked what.
+
+When all lines are ticked, delete the test accounts.

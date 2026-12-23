@@ -347,7 +347,7 @@ async function showCollection(body) {
   awards = aRes.data ?? [];
   const winners = wRes.data ?? [];
   if (currentTab !== "collection") return;
-  const { cleanWinnerHTML } = clean ? await import("./health.js") : { cleanWinnerHTML: null };
+  const cleanWinnerHTML = winners.length ? (await import("./health.js")).cleanWinnerHTML : () => "";
   body.innerHTML = awards.length || winners.length
     ? `<div class="showcase-grid">${winners.map(cleanWinnerHTML).join("")}${awards.map(awardCardHTML).join("")}</div>`
     : `<div class="panel">${emptyHTML(clean ? "No winners yet. Each month's cleanest class gets a gold banner here, kept forever." : "No winners yet. Contest winners are kept here forever.")}</div>`;
