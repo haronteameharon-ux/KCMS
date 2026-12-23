@@ -68,6 +68,18 @@ you saw.
 - [ ] Tap **Call 991** / **Call 7711** on a phone: it opens the dialler with the number.
 - [ ] The girls-admin login can't open the support inbox.
 
+## 5c. Sport Club
+
+- [ ] The football login adds 4 teams with colours and their players ("Add several" is quickest).
+- [ ] New competition → Knockout → tick the teams → **Make bracket**. Semi-finals and a final appear.
+- [ ] Edit a semi-final: Line-ups (Start / Bench, drag a player), Events (a goal: the score changes), Ratings and
+      man of the match, Details → Full time. Members get "Full time: …". The winner appears in the final.
+- [ ] A drawn knockout match with penalties sends the penalty winner through.
+- [ ] A league: **Make fixtures**, play a few, check the table order and points.
+- [ ] On a phone, the match page shows both line-ups on the pitch without names going off the edge.
+- [ ] A student asks for the field at a time that's already booked: the field login can't approve it.
+- [ ] Equipment: approving more balls than you have is refused; after "Returned" they're free again.
+
 ## 6. Phone notifications (if you did README step 6)
 
 - [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.

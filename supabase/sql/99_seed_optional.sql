@@ -55,3 +55,6 @@ update public.clubs set features = array['trace', 'fixit', 'clean', 'campaigns',
 -- Girls Club: role models, scholarships, safety & support (with starting help contacts).
 update public.clubs set features = array['rolemodels', 'scholarships', 'support'] where slug = 'girls';
 select public.seed_support_contacts(id) from public.clubs where slug = 'girls';
+
+-- Sport Club: football (teams, players, competitions, matches) and field & equipment requests.
+update public.clubs set features = array['football', 'facilities'] where slug = 'sport';

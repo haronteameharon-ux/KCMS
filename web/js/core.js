@@ -23,6 +23,8 @@ export const FEATURES = [
   { key: "rolemodels", label: "Role models", hint: "Interviews with women and girls students can look up to: one photo and their answers" },
   { key: "scholarships", label: "Scholarships", hint: "Scholarship posters with deadlines; students save them and get reminders" },
   { key: "support", label: "Safety & support", hint: "Rights and health info, anonymous stories and private messages to a trusted adult, help contacts. Text only" },
+  { key: "football", label: "Football", hint: "Teams, players, competitions (league, knockout, groups), fixtures, line-ups on a pitch, goals, cards, ratings, man of the match, tables and stats" },
+  { key: "facilities", label: "Field & equipment", hint: "Students ask to use the field or borrow equipment; the admin approves. No double bookings" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
@@ -364,6 +366,10 @@ const ICON_PATHS = {
   bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
   tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8.5" cy="8.5" r="1.6"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 7.5 3.8 2.8-1.5 4.4h-4.6l-1.5-4.4zM12 3.5v4M15.8 10.3l4-1.3M14.3 14.7l2.4 3.6M9.7 14.7l-2.4 3.6M8.2 10.3l-4-1.3"/>',
+  table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9 9.5v10"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  shirt: '<path d="M8 3.5 3.5 6.5 5.5 10l2-1v11.5h9V9l2 1 2-3.5L16 3.5c-.5 1.5-2 2.5-4 2.5S8.5 5 8 3.5z"/>',
   cap: '<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.5 3.4 2.2 5.5 2.2s4-.7 5.5-2.2v-5M21.5 9v5"/>',
   shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   bookmark: '<path d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>',

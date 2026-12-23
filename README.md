@@ -57,6 +57,8 @@ any feature; nothing is built for one club only.
 | **Role models** | Posts an interview: one photo, who she is, and her answers (1 to 8 questions; suggested questions are one tap away). Sees students' suggestions of who to interview | Read the interviews, filter by teacher / student / alumna / professional, tap **Inspired me**, suggest someone |
 | **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
 | **Safety & support** | Text only. Posts information (rights, body & health, staying safe, feeling well), reads an anonymous inbox, shares stories with names taken out, replies privately, keeps the **Who to talk to** list | Members: read the information and shared stories, share a story or send a private message to the trusted adult (anonymous), see private replies. Everyone: the red "In danger right now?" box and the help contacts |
+| **Football** | Adds teams (kit colours) and players (number, position, role, status such as injured). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. The match editor has full control: status, live minute, score (counted from goals, or typed), penalties, winner, line-ups dragged on a pitch with any formation, goals/assists/cards/subs, ratings from 1 to 10 and man of the match | **Matches** (live, fixtures, results) and a match page with both line-ups on one pitch (22 players with ratings, goals, cards, subs, captain, man of the match), a timeline and ratings. **Tables** and knockout **brackets**, **Teams** with squads and player pages (season stats, average rating), **Stats** leaders. Girls and boys filters everywhere |
+| **Field & equipment** | Keeps the equipment list, approves or declines requests with a message, marks equipment returned. The field can't be double-booked and no more items are lent than exist | See when the field is booked this week, ask to use it or borrow equipment (shows how many are free), cancel |
 
 **Several admin logins per club.** One club can have more than one admin login, each
 running different features. For example, the Mini Media & Art Club has one page but
@@ -89,6 +91,13 @@ python3 scripts/import_accounts.py club-admin --club girls --username girls-admi
 python3 scripts/import_accounts.py club-admin --club girls --username support-admin --manages support
 ```
 
+The Sport Club has two logins, one for football and one for the field and equipment:
+
+```
+python3 scripts/import_accounts.py club-admin --club sport --username football-admin --manages football
+python3 scripts/import_accounts.py club-admin --club sport --username field-admin --manages facilities
+```
+
 (or create them on the admin page: Clubs, key icon, tick what the login runs).
 A login with nothing ticked runs everything. Every login of a club can approve
 members, post announcements and edit the welcome page.
@@ -118,6 +127,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   screen). Private messages are never shared. Messages nobody acts on are cleared after 60 days.
   Accounts don't record whether a student is a girl, so the club admin keeps the club girls-only by
   approving only girls.
+- **Sport requests:** only the field & equipment login sees who asked; the field calendar shows times and
+  purposes, not names. Football itself (teams, players, results, ratings) is open to every logged-in account.
 - **Trace it privacy:** other students and the school admin never see who posted a tag;
   only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
   except the admin's and the poster's.
@@ -193,6 +204,7 @@ supabase/sql/
   05_trace_notifications.sql    Trace it tags, notifications, phone notification devices
   06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
   07_girls.sql                  Role models, scholarships, Safety & support
+  08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
@@ -211,7 +223,7 @@ scripts/
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
    then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
-   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`.
+   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`.
    For scholarship reminders every morning, turn on **pg_cron** first (Database → Extensions → pg_cron);
    without it, reminders are sent when students open the Scholarships tab.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
@@ -220,7 +232,8 @@ scripts/
    the Health & Campus Club gets Trace it, Fix-it, Clean areas, Campaigns, Ask and Tips;
    the Girls Club gets Role models, Scholarships and Safety & support, with starting help contacts:
    a trusted female teacher, the director's office, the EWLA free help line **7711** (Tigrigna, Amharic,
-   Afan Oromo) and the police **991**. Put real names in and check the numbers before going live).
+   Afan Oromo) and the police **991**. Put real names in and check the numbers before going live;
+   the Sport Club gets Football and Field & equipment).
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"

@@ -154,6 +154,11 @@ function tabList() {
   if (hasFeature(club, "rolemodels")) tabs.push({ key: "rolemodels", label: "Role models", icon: "star" });
   if (hasFeature(club, "scholarships")) tabs.push({ key: "scholarships", label: "Scholarships", icon: "cap" });
   if (hasFeature(club, "support")) tabs.push({ key: "support", label: "Safety & support", icon: "shield" });
+  if (hasFeature(club, "football")) {
+    tabs.push({ key: "matches", label: "Matches", icon: "ball" }, { key: "tables", label: "Tables", icon: "table" },
+      { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" });
+  }
+  if (hasFeature(club, "facilities")) tabs.push({ key: "requests", label: "Field & equipment", icon: "map" });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
   if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   tabs.push({ key: "announcements", label: "Announcements", icon: "megaphone" });
@@ -179,6 +184,7 @@ async function showTab(key) {
   $$("#club-tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === key));
   history.replaceState(null, "", `${location.pathname}${location.search}#${key}`);
   const body = $("#club-body");
+  body.onchange = null;
   if (key === "showcase") return showShowcase(body);
   if (key === "contests") return showContests(body);
   if (key === "collection") return showCollection(body);
@@ -191,6 +197,13 @@ async function showTab(key) {
     const h = await import("./health.js");
     if (currentTab !== key) return;
     const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
+    return fn(body, { club, profile });
+  }
+  if (["matches", "tables", "teams", "stats", "requests"].includes(key)) {
+    body.onclick = null; body.onchange = null;
+    const sp = await import("./sport.js");
+    if (currentTab !== key) return;
+    const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, requests: sp.showRequests }[key];
     return fn(body, { club, profile });
   }
   if (["rolemodels", "scholarships", "support"].includes(key)) {

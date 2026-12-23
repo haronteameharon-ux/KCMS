@@ -7,6 +7,7 @@ import { initCharityAdmin } from "./club-admin-charity.js";
 import { initTraceAdmin } from "./club-admin-trace.js";
 import { initHealthAdmin } from "./club-admin-health.js";
 import { initGirlsAdmin } from "./club-admin-girls.js";
+import { initSportAdmin } from "./club-admin-sport.js";
 
 const profile = await requireUser(["club_admin"]);
 
@@ -29,7 +30,8 @@ initClubFeatures(club, profile, $("#feature-panels"))
   .then(() => initCharityAdmin(club, profile, $("#charity-panels")))
   .then(() => initTraceAdmin(club, profile, $("#trace-panels")))
   .then(() => initHealthAdmin(club, profile, $("#health-panels")))
-  .then(() => initGirlsAdmin(club, profile, $("#girls-panels")));
+  .then(() => initGirlsAdmin(club, profile, $("#girls-panels")))
+  .then(() => initSportAdmin(club, profile, $("#sport-panels")));
 
 // ------------------------------------------------------------------
 async function load() {
