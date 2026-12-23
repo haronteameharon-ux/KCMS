@@ -80,6 +80,16 @@ you saw.
 - [ ] A student asks for the field at a time that's already booked: the field login can't approve it.
 - [ ] Equipment: approving more balls than you have is refused; after "Returned" they're free again.
 
+## 5d. Tournaments
+
+- [ ] Competitions → **New tournament**: Boys → Groups + knockout → 8 teams → tick 2 strong teams → Do the draw → dates → Create.
+      Members get "The draw … is out!" and can watch it on the Tables tab.
+- [ ] A student predicts a score (Predict tab or the match page) and can change it until kick-off, not after.
+- [ ] Save the last group result: the knockout stage appears by itself (A1 v B2, B1 v A2).
+- [ ] During or after a match, students vote for the fans' man of the match.
+- [ ] Save the final: the tournament closes, members get "🏆 … win …", and the Tables tab shows the champions and awards.
+- [ ] **Poster** downloads a picture that looks right on a phone.
+
 ## 6. Phone notifications (if you did README step 6)
 
 - [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.

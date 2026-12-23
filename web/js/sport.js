@@ -3,6 +3,10 @@
 // Stats, and Field & equipment requests. The shared helpers (standings,
 // player stats, formations, the pitch) are also used by the admin page.
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML } from "./core.js";
+import { saveBlob, safeFileName } from "./media.js";
+import {
+  highlights, highlightsHTML, winStreak, awardsHTML, tieResult, fairPlay, teamOfRound, playedRounds, xiPitchHTML, compStats, playDraw, makePoster, AWARD_INFO,
+} from "./tournament.js";
 
 const ADDIS = "Africa/Addis_Ababa";
 export const canAct = (profile) => ["student", "club_admin"].includes(profile.kind);
@@ -289,6 +293,8 @@ export async function loadFootball(clubId, { withDetail = false } = {}) {
   };
   const compIds = new Set(data.comps.map((x) => x.id));
   data.compTeams = (ct.data ?? []).filter((x) => compIds.has(x.competition_id));
+  data.awards = [];
+  if (compIds.size) { const a = await sb.from("sport_awards").select("*").in("competition_id", [...compIds]); data.awards = a.data ?? []; }
   data.teamById = new Map(data.teams.map((x) => [x.id, x]));
   data.playerById = new Map(data.players.map((x) => [x.id, x]));
   data.compById = new Map(data.comps.map((x) => [x.id, x]));
@@ -299,6 +305,9 @@ export async function loadFootball(clubId, { withDetail = false } = {}) {
   }
   return data;
 }
+
+// The logged-in account, set by each tab (used by the match page).
+let me = null;
 
 // Gender filter shared by the tabs (remembered while the page is open).
 let genderFilter = "all";
@@ -334,9 +343,10 @@ export function matchRowHTML(data, m, { showComp = true } = {}) {
 
 let matchComp = "all";
 export async function showMatches(body, { club, profile }) {
+  me = profile;
   body.innerHTML = `<p class="loading">Loading matches…</p>`;
   let data;
-  try { data = await loadFootball(club.id); } catch (err) { return showError(err, "Could not load matches."); }
+  try { data = await loadFootball(club.id, { withDetail: true }); } catch (err) { return showError(err, "Could not load matches."); }
   const draw = () => {
     const counts = {};
     data.comps.forEach((c) => { counts[c.gender] = (counts[c.gender] ?? 0) + 1; });
@@ -359,6 +369,8 @@ export async function showMatches(body, { club, profile }) {
     };
     body.innerHTML = `
       <div class="health-head"><div><h2>Matches</h2><p class="muted">Fixtures and results. Tap a match for the line-ups, goals and ratings.</p></div></div>
+      ${highlightsHTML(highlights(data, { comp: matchComp !== "all" && matchComp !== "friendly" ? data.compById.get(Number(matchComp)) : null }).filter((h) => {
+        const g = h.match.competition_id ? data.compById.get(h.match.competition_id)?.gender : data.teamById.get(h.match.home_team_id)?.gender; return genderOk(g); }))}
       <div class="sp-filters">
         ${genderPills(counts)}
         ${comps.length ? `<label class="sp-select"><span class="sr-only">Competition</span><select data-comp>
@@ -397,10 +409,18 @@ export async function openMatch(matchId, data) {
   document.body.appendChild(dlg);
   dlg.addEventListener("close", () => dlg.remove());
   dlg.showModal();
-  const [lRes, eRes] = await Promise.all([
+  const student = me && canAct(me);
+  const predOpen = m.status === "scheduled" && m.home_team_id && m.away_team_id && (!m.kickoff || new Date(m.kickoff) > new Date());
+  const voteOpen = ["live", "half_time", "finished"].includes(m.status) && new Date(m.kickoff ?? m.created_at) > new Date(Date.now() - 3 * 864e5);
+  const [lRes, eRes, myPred, counts, myVote, votes] = await Promise.all([
     sb.from("sport_lineups").select("*").eq("match_id", m.id),
     sb.from("sport_events").select("*").eq("match_id", m.id).order("minute"),
+    student ? sb.from("sport_predictions").select("*").eq("match_id", m.id).eq("user_id", me.id).maybeSingle() : { data: null },
+    m.home_team_id && m.away_team_id ? sb.rpc("prediction_counts", { mid: m.id }) : { data: [] },
+    student && voteOpen ? sb.from("sport_fan_votes").select("*").eq("match_id", m.id).eq("user_id", me.id).maybeSingle() : { data: null },
+    ["live", "half_time", "finished"].includes(m.status) ? sb.rpc("fan_vote_results", { mid: m.id }) : { data: [] },
   ]);
+  let pred = myPred.data, crowd = (counts.data ?? [])[0] ?? null, vote = myVote.data, voteRows = votes.data ?? [];
   const lineups = lRes.data ?? [], events = (eRes.data ?? []).sort((a, b) => a.minute - b.minute || a.added - b.added || a.id - b.id);
   const players = data.players.filter((p) => p.team_id === m.home_team_id || p.team_id === m.away_team_id);
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -409,7 +429,7 @@ export async function openMatch(matchId, data) {
   const motmL = motm ? lineups.find((l) => l.player_id === motm.id) : null;
   const scorers = (teamId) => events.filter((e) => ((e.kind === "goal" || e.kind === "pen_goal") && e.team_id === teamId) || (e.kind === "own_goal" && e.team_id !== teamId && (e.team_id === m.home_team_id || e.team_id === m.away_team_id)))
     .map((e) => `${esc(byId.get(e.player_id)?.name.split(" ")[0] ?? "")} ${e.minute}'${e.added ? `+${e.added}` : ""}${e.kind === "pen_goal" ? " (P)" : e.kind === "own_goal" ? " (OG)" : ""}`);
-  let tab = lineups.length ? "lineups" : "summary";
+  let tab = lineups.length && !predOpen ? "lineups" : "summary";
 
   const eventRow = (e) => {
     const side = e.team_id === m.home_team_id ? "home" : "away";
@@ -434,6 +454,47 @@ export async function openMatch(matchId, data) {
     if (!team) return "";
     const rows = lineups.filter((l) => l.team_id === team.id && l.rating != null).sort((a, b) => b.rating - a.rating);
     return rows.length ? `<div class="r-list"><h4>${crest(team, 20)} ${esc(team.name)}</h4><ol>${rows.map((l) => `<li><span>${esc(byId.get(l.player_id)?.name ?? "")}${m.motm_player_id === l.player_id ? ` <i class="motm">★</i>` : ""}</span>${ratingBadge(l.rating)}</li>`).join("")}</ol></div>` : "";
+  };
+
+  const crowdBar = () => {
+    if (!crowd || !Number(crowd.total)) return "";
+    const t = Number(crowd.total), pct = (n) => Math.round((Number(n) / t) * 100);
+    return `<div class="crowd"><div class="crowd-bar"><i style="--w:${pct(crowd.home_win)}%;--c:${esc(home?.color ?? "#555")}"></i><i style="--w:${pct(crowd.draw)}%;--c:#8a8fa0"></i><i style="--w:${pct(crowd.away_win)}%;--c:${esc(away?.color ?? "#555")}"></i></div>
+      <div class="crowd-legend"><span>${esc(home?.short_name ?? "")} win ${pct(crowd.home_win)}%</span><span>Draw ${pct(crowd.draw)}%</span><span>${esc(away?.short_name ?? "")} win ${pct(crowd.away_win)}%</span></div>
+      <small class="muted">${t} prediction${t === 1 ? "" : "s"}</small></div>`;
+  };
+  const predictBox = () => {
+    if (!m.home_team_id || !m.away_team_id) return "";
+    if (predOpen && student) {
+      const ph = pred?.home ?? 0, pa = pred?.away ?? 0;
+      return `<div class="pred-box"><h4>${icon("star", 16)} Predict the score</h4>
+        <div class="pred-row">${crest(home, 30)}<span class="stepper" data-step="home"><button type="button" data-d="-1" aria-label="${esc(home.short_name)} one less">−</button><b>${ph}</b><button type="button" data-d="1" aria-label="${esc(home.short_name)} one more">+</button></span>
+          <i>–</i><span class="stepper" data-step="away"><button type="button" data-d="-1" aria-label="${esc(away.short_name)} one less">−</button><b>${pa}</b><button type="button" data-d="1" aria-label="${esc(away.short_name)} one more">+</button></span>${crest(away, 30)}</div>
+        <button type="button" class="btn primary small" data-save-pred>${pred ? "Update prediction" : "Save prediction"}</button>
+        <p class="hint">Exact score: 3 points. Right winner or draw: 1 point. You can change it until kick-off.</p>${crowdBar()}</div>`;
+    }
+    if (pred && isPlayed(m)) {
+      const pts = pred.home === m.home_score && pred.away === m.away_score ? 3 : Math.sign(pred.home - pred.away) === Math.sign(m.home_score - m.away_score) ? 1 : 0;
+      return `<div class="pred-box done"><span>Your prediction <b>${pred.home}–${pred.away}</b></span><span class="pred-pts p${pts}">+${pts} point${pts === 1 ? "" : "s"}</span></div>`;
+    }
+    if (pred) return `<div class="pred-box done"><span>Your prediction <b>${pred.home}–${pred.away}</b></span><span class="muted small">Locked at kick-off</span></div>${crowdBar()}`;
+    return crowd && Number(crowd.total) ? `<div class="pred-box done">${crowdBar()}</div>` : "";
+  };
+  const fanVoteBox = () => {
+    const played = lineups.filter((l) => l.starter || events.some((e) => e.kind === "sub" && e.player_id === l.player_id));
+    if (!played.length || (!voteOpen && !voteRows.length)) return "";
+    const total = voteRows.reduce((n, r) => n + Number(r.votes), 0);
+    const showResults = vote || !voteOpen || !student;
+    const byVotes = new Map(voteRows.map((r) => [r.player_id, Number(r.votes)]));
+    const list = played.map((l) => ({ l, p: byId.get(l.player_id), v: byVotes.get(l.player_id) ?? 0 })).filter((x) => x.p)
+      .sort((a, b) => showResults ? b.v - a.v : (a.l.team_id === m.home_team_id ? 0 : 1) - (b.l.team_id === m.home_team_id ? 0 : 1) || (a.p.number ?? 99) - (b.p.number ?? 99));
+    return `<div class="fan-box"><h4>📣 Fans' man of the match ${voteOpen ? "" : `<small class="muted">Voting closed</small>`}</h4>
+      ${showResults ? `<ul class="fan-results">${list.filter((x) => x.v || vote?.player_id === x.p.id).slice(0, 6).map((x) => `<li class="${vote?.player_id === x.p.id ? "mine" : ""}">
+          <span class="fan-name">${esc(x.p.name)} <small>${esc(data.teamById.get(x.p.team_id)?.short_name ?? "")}</small></span>
+          <span class="fan-bar"><i style="--w:${total ? Math.round((x.v / total) * 100) : 0}%"></i></span><b>${total ? Math.round((x.v / total) * 100) : 0}%</b></li>`).join("") || `<li class="muted small">No votes yet.</li>`}</ul>
+        <small class="muted">${total} vote${total === 1 ? "" : "s"}${vote && voteOpen ? " · tap a name below to change your vote" : ""}</small>` : `<p class="muted small" style="margin:.2rem 0 .5rem">Who played best? Tap one player.</p>`}
+      ${voteOpen && student ? `<div class="fan-pick">${list.map((x) => `<button type="button" class="fan-chip ${vote?.player_id === x.p.id ? "on" : ""}" data-vote="${x.p.id}" style="--c1:${esc(data.teamById.get(x.p.team_id)?.color ?? "#555")}">
+          <i>${x.p.number ?? ""}</i>${esc(shortNames(players.filter((pp) => pp.team_id === x.p.team_id)).get(x.p.id) ?? x.p.name)}</button>`).join("")}</div>` : ""}</div>`;
   };
 
   const draw = () => {
@@ -461,6 +522,8 @@ export async function openMatch(matchId, data) {
       </div>
       <div class="mh-body">
         ${tab === "summary" ? `
+          ${predictBox()}
+          ${fanVoteBox()}
           ${motm ? `<div class="motm-card"><span class="motm-star">★</span><div><small>Man of the match</small><b>${esc(motm.name)}</b><span class="muted small">${esc(data.teamById.get(motm.team_id)?.name ?? "")}</span></div>${ratingBadge(motmL?.rating, "big")}</div>` : ""}
           ${events.length ? `<ol class="timeline">${events.map(eventRow).join("")}</ol>` : `<p class="muted" style="text-align:center;padding:1.5rem 0">${isPlayed(m) ? "No match events were added." : "Kick-off hasn't happened yet."}</p>`}
           ${m.notes ? `<div class="mh-notes">${esc(m.notes).replace(/\n/g, "<br>")}</div>` : ""}` : ""}
@@ -472,10 +535,41 @@ export async function openMatch(matchId, data) {
       </div>`;
   };
   draw();
-  dlg.addEventListener("click", (e) => {
+  let ph = pred?.home ?? 0, pa = pred?.away ?? 0;
+  dlg.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-mtab]");
     if (t) { tab = t.dataset.mtab; draw(); }
     if (e.target === dlg) dlg.close();
+    const st = e.target.closest("[data-step] [data-d]");
+    if (st) {
+      const side = st.closest("[data-step]").dataset.step, d = Number(st.dataset.d);
+      if (side === "home") ph = Math.max(0, Math.min(30, ph + d)); else pa = Math.max(0, Math.min(30, pa + d));
+      st.closest("[data-step]").querySelector("b").textContent = side === "home" ? ph : pa;
+    }
+    const sp = e.target.closest("[data-save-pred]");
+    if (sp) {
+      await busy(sp, async () => {
+        const { error } = pred
+          ? await sb.from("sport_predictions").update({ home: ph, away: pa }).eq("match_id", m.id).eq("user_id", me.id)
+          : await sb.from("sport_predictions").insert({ match_id: m.id, home: ph, away: pa });
+        if (error) return toast(/closed/.test(error.message) ? "Predictions are closed for this match." : "Could not save your prediction.", "error");
+        pred = { match_id: m.id, user_id: me.id, home: ph, away: pa };
+        const c = await sb.rpc("prediction_counts", { mid: m.id }); crowd = (c.data ?? [])[0] ?? crowd;
+        toast("Prediction saved"); draw();
+      });
+    }
+    const v = e.target.closest("[data-vote]");
+    if (v && !v.disabled) {
+      v.disabled = true;
+      const pid = Number(v.dataset.vote);
+      const { error } = vote
+        ? await sb.from("sport_fan_votes").update({ player_id: pid }).eq("match_id", m.id).eq("user_id", me.id)
+        : await sb.from("sport_fan_votes").insert({ match_id: m.id, player_id: pid });
+      if (error) { v.disabled = false; return toast(/closed/.test(error.message) ? "Voting is closed for this match." : "Could not save your vote.", "error"); }
+      vote = { match_id: m.id, user_id: me.id, player_id: pid };
+      const r = await sb.rpc("fan_vote_results", { mid: m.id }); voteRows = r.data ?? voteRows;
+      toast("Vote saved"); draw();
+    }
   });
 }
 
@@ -502,26 +596,60 @@ export function standingsHTML(data, comp) {
 }
 
 export function bracketHTML(data, comp) {
-  const ko = data.matches.filter((m) => m.competition_id === comp.id && m.stage_kind === "knockout");
+  const ko = data.matches.filter((m) => m.competition_id === comp.id && m.stage_kind === "knockout" && m.slot != null);
   if (!ko.length) return "";
   const rounds = [...new Set(ko.map((m) => m.round_no))].sort((a, b) => a - b);
+  const tieBox = (r, slot) => {
+    const res = tieResult(data.matches, comp, r, slot);
+    if (!res) return "";
+    const first = res.legs[0], h = data.teamById.get(res.home), a = data.teamById.get(res.away), w = res.winner;
+    const started = res.legs.some((m) => hasScore(m));
+    const pens = !res.twoLegs ? [first.home_pens, first.away_pens] : [res.legs[1]?.away_pens, res.legs[1]?.home_pens];
+    const side = (t, label, score, pen, id) => `<span class="br-side ${w && w === id ? "won" : w ? "lost" : ""}">${crest(t, 20)}<span class="br-name">${t ? esc(t.short_name) : `<span class="muted">${esc(label || "TBD")}</span>`}</span>
+      <b>${started ? score : ""}${pen != null && res.done ? `<small>(${pen})</small>` : ""}</b></span>`;
+    const legsLine = res.twoLegs ? `<span class="br-legs">${res.legs.map((m) => `<button type="button" class="br-leg" data-match="${m.id}">Leg ${m.leg}${hasScore(m) ? ` ${m.home_score}–${m.away_score}` : m.kickoff ? ` · ${dayLabel(m.kickoff)}` : ""}</button>`).join("")}</span>` : "";
+    const tag = res.twoLegs ? "div" : "button";
+    return `<${tag} ${res.twoLegs ? "" : `type="button" data-match="${first.id}"`} class="br-match ${res.twoLegs ? "two-legs" : ""}">
+      ${side(h, first.home_label, res.aggH, pens[0], res.home)}${side(a, first.away_label, res.aggA, pens[1], res.away)}
+      ${res.twoLegs ? `${legsLine}${res.done ? `<span class="br-when">Aggregate</span>` : ""}` : `<span class="br-when">${isPlayed(first) ? "FT" : first.status === "live" ? "Live" : first.kickoff ? `${dayLabel(first.kickoff)} ${timeLabel(first.kickoff)}` : ""}</span>`}</${tag}>`;
+  };
   return `<div class="bracket" style="--rounds:${rounds.length}">${rounds.map((r) => {
-    const ms = ko.filter((m) => m.round_no === r).sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99));
-    return `<div class="br-round"><h4>${esc(ms[0].stage || `Round ${r}`)}</h4><div class="br-matches">${ms.map((m) => {
-      const h = data.teamById.get(m.home_team_id), a = data.teamById.get(m.away_team_id), w = isPlayed(m) ? matchWinner(m) : null;
-      const side = (t, label, score, pens, id) => `<span class="br-side ${w && w === id ? "won" : w ? "lost" : ""}">${crest(t, 20)}<span class="br-name">${t ? esc(t.short_name) : `<span class="muted">${esc(label || "TBD")}</span>`}</span>
-        <b>${hasScore(m) ? score : ""}${pens != null && isPlayed(m) ? `<small>(${pens})</small>` : ""}</b></span>`;
-      return `<button type="button" class="br-match" data-match="${m.id}">${side(h, m.home_label, m.home_score, m.home_pens, m.home_team_id)}${side(a, m.away_label, m.away_score, m.away_pens, m.away_team_id)}
-        <span class="br-when">${isPlayed(m) ? "FT" : m.kickoff ? `${dayLabel(m.kickoff)} ${timeLabel(m.kickoff)}` : ""}</span></button>`;
-    }).join("")}</div></div>`;
+    const ms = ko.filter((m) => m.round_no === r);
+    const slots = [...new Set(ms.filter((m) => m.stage !== "Third place").map((m) => m.slot))].sort((a, b) => a - b);
+    const third = ms.find((m) => m.stage === "Third place");
+    const name = ms.find((m) => m.stage !== "Third place")?.stage || `Round ${r}`;
+    return `<div class="br-round"><h4>${esc(name)}</h4><div class="br-matches">${slots.map((sl) => tieBox(r, sl)).join("")}
+      ${third ? `<div class="br-third"><h4>Third place</h4>${tieBox(r, third.slot)}</div>` : ""}</div></div>`;
   }).join("")}</div>`;
 }
 
+export function fairPlayHTML(data, comp) {
+  const rows = fairPlay(data, comp);
+  if (!rows.length) return "";
+  return `<details class="fold"><summary>🤝 Fair-play table</summary>
+    <table class="standings fp"><thead><tr><th class="st-pos">#</th><th class="st-team">Team</th><th title="Yellow cards"><i class="card-y"></i></th><th title="Red cards"><i class="card-r"></i></th><th title="Points: yellow 1, red 3">Pts</th></tr></thead>
+    <tbody>${rows.map((r, i) => { const t = data.teamById.get(r.team_id); return `<tr><td class="st-pos">${i + 1}</td><td class="st-team">${crest(t, 22)}<span>${esc(t?.name ?? "")}</span></td><td>${r.yellow}</td><td>${r.red}</td><td class="st-pts">${r.points}</td></tr>`; }).join("")}</tbody></table>
+    <p class="hint">Fewest points wins the Fair Play award: a yellow card is 1 point, a red card 3.</p></details>`;
+}
+
+let torRound = null;
+function teamOfRoundHTML(data, comp) {
+  const rounds = playedRounds(data, comp);
+  if (!rounds.length) return "";
+  if (!rounds.includes(torRound)) torRound = rounds.at(-1);
+  const xi = teamOfRound(data, comp, torRound);
+  if (xi.length < 5) return "";
+  return `<section class="tor"><div class="tor-head"><h4>🧩 Team of the round</h4>
+    ${rounds.length > 1 ? `<label class="sp-select"><span class="sr-only">Round</span><select data-tor>${rounds.map((r) => `<option ${r === torRound ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>` : `<span class="muted small">${esc(torRound)}</span>`}</div>
+    ${xiPitchHTML(data, xi)}<p class="hint">The best rated player in each position, picked automatically after every round.</p></section>`;
+}
+
 let tableComp = null;
-export async function showTables(body, { club }) {
+export async function showTables(body, { club, profile }) {
+  me = profile;
   body.innerHTML = `<p class="loading">Loading tables…</p>`;
   let data;
-  try { data = await loadFootball(club.id); } catch (err) { return showError(err, "Could not load the tables."); }
+  try { data = await loadFootball(club.id, { withDetail: true }); } catch (err) { return showError(err, "Could not load the tables."); }
   const draw = () => {
     const counts = {};
     data.comps.forEach((c) => { counts[c.gender] = (counts[c.gender] ?? 0) + 1; });
@@ -529,34 +657,71 @@ export async function showTables(body, { club }) {
     if (!comps.some((c) => c.id === tableComp)) tableComp = (comps.find((c) => c.status === "running") ?? comps[0])?.id ?? null;
     const comp = data.compById.get(tableComp);
     const champ = comp?.winner_team_id ? data.teamById.get(comp.winner_team_id) : null;
+    const compAwards = comp ? data.awards.filter((a) => a.competition_id === comp.id) : [];
     body.innerHTML = `
       <div class="health-head"><div><h2>Tables</h2><p class="muted">League tables, group tables and knockout brackets.</p></div></div>
       <div class="sp-filters">${genderPills(counts)}
         ${comps.length > 1 ? `<label class="sp-select"><span class="sr-only">Competition</span><select data-tcomp>${comps.map((c) => `<option value="${c.id}" ${c.id === tableComp ? "selected" : ""}>${esc(c.name)}${c.season ? ` ${esc(c.season)}` : ""}</option>`).join("")}</select></label>` : ""}</div>
       ${!comp ? `<div class="panel">${emptyHTML("No competitions yet.")}</div>` : `
       <section class="panel">
-        <div class="comp-head"><div><h3>${esc(comp.name)}</h3><p class="muted small">${GENDERS[comp.gender]} · ${FORMATS[comp.format]}${comp.season ? ` · ${esc(comp.season)}` : ""}</p></div>
+        <div class="comp-head"><div><h3>${esc(comp.name)}</h3><p class="muted small">${GENDERS[comp.gender]} · ${FORMATS[comp.format]}${comp.ko_legs === 2 ? " · two legs" : ""}${comp.third_place ? " · third-place match" : ""}${comp.season ? ` · ${esc(comp.season)}` : ""}</p></div>
           <span class="chip">${{ upcoming: "Starting soon", running: "In progress", finished: "Finished" }[comp.status]}</span></div>
-        ${champ ? `<div class="champ-banner">${crest(champ, 40)}<div><small>Winners</small><b>${esc(champ.name)}</b></div><span aria-hidden="true">🏆</span></div>` : ""}
+        <div class="comp-actions">
+          ${Array.isArray(comp.draw) && comp.draw.length ? `<button type="button" class="btn small" data-watch-draw>🎲 Watch the draw</button>` : ""}
+          <button type="button" class="btn small" data-poster>${icon("download", 15)} Poster</button>
+        </div>
+        ${compAwards.length ? awardsHTML(data, compAwards) : champ ? `<div class="champ-banner">${crest(champ, 40)}<div><small>Winners</small><b>${esc(champ.name)}</b></div><span aria-hidden="true">🏆</span></div>` : ""}
         ${comp.description ? `<p class="small" style="color:var(--text-2)">${esc(comp.description)}</p>` : ""}
         ${comp.format !== "knockout" ? standingsHTML(data, comp) || emptyHTML("The table appears once teams are added.") : ""}
-        ${comp.format !== "league" ? `${comp.format === "groups" ? `<h4 style="margin:1.4rem 0 .6rem">Knockout stage</h4>` : ""}${bracketHTML(data, comp) || emptyHTML(comp.format === "groups" ? "The knockout stage starts after the groups." : "The bracket appears once the draw is made.")}` : ""}
+        ${comp.format !== "league" ? `${comp.format === "groups" ? `<h4 style="margin:1.4rem 0 .6rem">Knockout stage</h4>` : ""}${bracketHTML(data, comp) || emptyHTML(comp.format === "groups" ? "The knockout stage is made automatically when the groups finish." : "The bracket appears once the draw is made.")}` : ""}
+        ${teamOfRoundHTML(data, comp)}
+        ${fairPlayHTML(data, comp)}
       </section>`}`;
   };
   draw();
-  body.onclick = (e) => {
+  body.onclick = async (e) => {
     const g = e.target.closest("[data-gender]");
     if (g) { genderFilter = g.dataset.gender; return draw(); }
     const m = e.target.closest("[data-match]");
-    if (m) openMatch(Number(m.dataset.match), data);
+    if (m) return openMatch(Number(m.dataset.match), data);
+    const comp = data.compById.get(tableComp);
+    if (!comp) return;
+    if (e.target.closest("[data-watch-draw]")) return openDrawReveal(data, comp);
+    const pb = e.target.closest("[data-poster]");
+    if (pb) await busy(pb, async () => {
+      const blob = await makePoster(data, comp, data.awards.filter((a) => a.competition_id === comp.id));
+      saveBlob(blob, `${safeFileName(comp.name)} poster.png`);
+      toast("Poster saved. Share it on Telegram!");
+    });
   };
-  body.onchange = (e) => { if (e.target.matches("[data-tcomp]")) { tableComp = Number(e.target.value); draw(); } };
+  body.onchange = (e) => {
+    if (e.target.matches("[data-tcomp]")) { tableComp = Number(e.target.value); draw(); }
+    if (e.target.matches("[data-tor]")) { torRound = e.target.value; draw(); }
+  };
+}
+
+export function openDrawReveal(data, comp) {
+  const dlg = document.createElement("dialog");
+  dlg.className = "dialog draw-dialog";
+  dlg.innerHTML = `<form method="dialog"><div class="dialog-head"><h2>🎲 The draw: ${esc(comp.name)}</h2><button type="submit" class="icon-btn" aria-label="Close">${icon("x")}</button></div>
+    <div class="draw-stage"></div><div class="form-actions"><button type="button" class="btn" data-skip>Show all</button><button type="button" class="btn" data-again>Watch again</button></div></form>`;
+  document.body.appendChild(dlg);
+  let player;
+  const start = () => { player?.stop(); player = playDraw($(".draw-stage", dlg), data, comp, [...comp.draw].sort((a, b) => a.order - b.order)); };
+  dlg.addEventListener("close", () => { player?.stop(); dlg.remove(); });
+  dlg.addEventListener("click", (e) => {
+    if (e.target.closest("[data-skip]")) player?.skip();
+    if (e.target.closest("[data-again]")) start();
+  });
+  dlg.showModal();
+  start();
 }
 
 // =====================================================================
 // 3. Teams and players
 // =====================================================================
-export async function showTeams(body, { club }) {
+export async function showTeams(body, { club, profile }) {
+  me = profile;
   body.innerHTML = `<p class="loading">Loading teams…</p>`;
   let data;
   try { data = await loadFootball(club.id, { withDetail: true }); } catch (err) { return showError(err, "Could not load teams."); }
@@ -573,7 +738,7 @@ export async function showTeams(body, { club }) {
         const n = data.players.filter((p) => p.team_id === t.id).length;
         return `<button type="button" class="team-card" data-team="${t.id}" style="--c1:${esc(t.color)};--c2:${esc(t.color2)}">
           <span class="team-stripe"></span>${crest(t, 46)}
-          <span class="team-text"><b>${esc(t.name)}</b><small>${GENDERS[t.gender]} · ${n} player${n === 1 ? "" : "s"}</small>
+          <span class="team-text"><b>${esc(t.name)}${winStreak(data, t.id) >= 3 ? ` <span class="fire" title="${winStreak(data, t.id)} wins in a row">🔥 ${winStreak(data, t.id)}</span>` : ""}</b><small>${GENDERS[t.gender]} · ${n} player${n === 1 ? "" : "s"}</small>
             <small>${r.p ? `${r.w}W ${r.d}D ${r.l}L` : "No matches yet"}</small></span>${r.form.length ? formHTML(r.form) : ""}</button>`;
       }).join("")}</div>` : `<div class="panel">${emptyHTML("No teams yet.")}</div>`}`;
   };
@@ -654,7 +819,8 @@ export function openPlayer(playerId, data, stats) {
 // 4. Stats leaders
 // =====================================================================
 let statsComp = "all";
-export async function showStats(body, { club }) {
+export async function showStats(body, { club, profile }) {
+  me = profile;
   body.innerHTML = `<p class="loading">Loading stats…</p>`;
   let data;
   try { data = await loadFootball(club.id, { withDetail: true }); } catch (err) { return showError(err, "Could not load stats."); }
@@ -680,6 +846,7 @@ export async function showStats(body, { club }) {
       <div class="sp-filters">${genderPills(counts)}
         ${comps.length ? `<label class="sp-select"><span class="sr-only">Competition</span><select data-scomp><option value="all">All competitions</option>
           ${comps.map((c) => `<option value="${c.id}" ${String(c.id) === statsComp ? "selected" : ""}>${esc(c.name)}${c.season ? ` ${esc(c.season)}` : ""}</option>`).join("")}</select></label>` : ""}</div>
+      ${racesHTML(data, statsComp !== "all" ? data.compById.get(Number(statsComp)) : comps.find((c) => c.status === "running") ?? comps[0])}
       <div class="leaders-grid">
         ${board("Top scorers", "goals", (v, s) => `${v}${s.pens ? `<small> (${s.pens} pen)</small>` : ""}`)}
         ${board("Assists", "assists", (v) => v)}
@@ -698,6 +865,105 @@ export async function showStats(body, { club }) {
     if (p) openPlayer(Number(p.dataset.player), data, playerStats(data.lineups, data.events, data.matches));
   };
   body.onchange = (e) => { if (e.target.matches("[data-scomp]")) { statsComp = e.target.value; draw(); } };
+}
+
+function racesHTML(data, comp) {
+  if (!comp) return "";
+  const finals = data.awards.filter((a) => a.competition_id === comp.id);
+  if (finals.length) return `<section class="panel"><h3 style="margin-top:0">🏅 ${esc(comp.name)} awards</h3>${awardsHTML(data, finals)}</section>`;
+  const st = compStats(data, comp);
+  const rows = [...st].map(([id, x]) => ({ p: data.playerById.get(id), s: x })).filter((r) => r.p);
+  const race = (key, label, ico, filter, fmtv) => {
+    const list = rows.filter(filter).filter((r) => r.s[key] != null && r.s[key] > 0).sort((a, b) => b.s[key] - a.s[key]).slice(0, 3);
+    if (!list.length) return `<div class="race"><span class="race-ico">${ico}</span><div><small>${label}</small><b class="muted">No leader yet</b></div></div>`;
+    const [a, b] = list, t = data.teamById.get(a.p.team_id);
+    return `<button type="button" class="race" data-player="${a.p.id}"><span class="race-ico">${ico}</span><div><small>${label}</small><b>${esc(a.p.name)}</b>
+      <span>${esc(t?.short_name ?? "")} · ${fmtv(a.s[key])}${b ? ` · next: ${esc(b.p.name.split(" ")[0])} ${fmtv(b.s[key])}` : ""}</span></div></button>`;
+  };
+  const maxApps = Math.max(0, ...rows.map((r) => r.s.apps));
+  return `<section class="panel races"><h3 style="margin-top:0">🏅 Award races: ${esc(comp.name)}</h3><div class="race-grid">
+    ${race("goals", "Golden Boot", "👟", () => true, (v) => `${v} goal${v === 1 ? "" : "s"}`)}
+    ${race("clean", "Golden Glove", "🧤", (r) => r.p.position === "GK", (v) => `${v} clean sheet${v === 1 ? "" : "s"}`)}
+    ${race("avg", "Best Player", "⭐", (r) => r.s.ratings.length >= Math.max(1, Math.ceil(maxApps / 2)), (v) => v.toFixed(2))}
+    ${race("assists", "Playmaker", "🎯", () => true, (v) => `${v} assist${v === 1 ? "" : "s"}`)}
+  </div><p class="hint">Awards are given automatically when the tournament ends.</p></section>`;
+}
+
+// =====================================================================
+// 4b. Predictions game
+// =====================================================================
+let predComp = "all";
+export async function showPredict(body, { club, profile }) {
+  me = profile;
+  body.innerHTML = `<p class="loading">Loading…</p>`;
+  let data;
+  try { data = await loadFootball(club.id); } catch (err) { return showError(err, "Could not load matches."); }
+  const student = canAct(profile);
+  const mine = student ? ((await sb.from("sport_predictions").select("*").eq("user_id", profile.id)).data ?? []) : [];
+  const myBy = new Map(mine.map((x) => [x.match_id, x]));
+  const draw = async () => {
+    const comps = data.comps;
+    const inComp = (m) => predComp === "all" || String(m.competition_id) === predComp;
+    const open = data.matches.filter((m) => inComp(m) && m.status === "scheduled" && m.home_team_id && m.away_team_id && (!m.kickoff || new Date(m.kickoff) > new Date()))
+      .sort((a, b) => (a.kickoff ?? "9") < (b.kickoff ?? "9") ? -1 : 1).slice(0, 12);
+    const done = data.matches.filter((m) => inComp(m) && isPlayed(m) && myBy.has(m.id)).sort((a, b) => (a.kickoff ?? "") < (b.kickoff ?? "") ? 1 : -1).slice(0, 10);
+    const { data: board } = await sb.rpc("prediction_leaderboard", { cid: club.id, comp: predComp === "all" ? null : Number(predComp) });
+    const lb = board ?? [];
+    const myRank = lb.findIndex((r) => r.user_id === profile.id);
+    const pts = (pr, m) => (pr.home === m.home_score && pr.away === m.away_score ? 3 : Math.sign(pr.home - pr.away) === Math.sign(m.home_score - m.away_score) ? 1 : 0);
+    body.innerHTML = `
+      <div class="health-head"><div><h2>Predict</h2><p class="muted">Guess the score before kick-off. Exact score 3 points, right winner or draw 1 point. The top predictor wins an award when the tournament ends.</p></div></div>
+      ${comps.length ? `<div class="sp-filters"><label class="sp-select"><span class="sr-only">Competition</span><select data-pcomp><option value="all">All competitions</option>
+        ${comps.map((c) => `<option value="${c.id}" ${String(c.id) === predComp ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>` : ""}
+      ${student ? `<div class="pred-me"><div><small>Your points</small><b>${myRank >= 0 ? lb[myRank].points : 0}</b></div><div><small>Rank</small><b>${myRank >= 0 ? `#${myRank + 1}` : "–"}</b></div>
+        <div><small>Exact scores</small><b>${myRank >= 0 ? lb[myRank].exact : 0}</b></div></div>` : ""}
+      <div class="sup-layout">
+        <div class="stack">
+          <section class="panel"><h3 style="margin-top:0">Open for predictions</h3>
+            ${open.length ? `<ul class="pred-list">${open.map((m) => {
+              const h = data.teamById.get(m.home_team_id), a = data.teamById.get(m.away_team_id), pr = myBy.get(m.id);
+              return `<li data-pm="${m.id}"><span class="pl-when">${m.kickoff ? `${dayLabel(m.kickoff)}<br>${timeLabel(m.kickoff)}` : "TBD"}</span>
+                <span class="pl-team">${crest(h, 26)}<span>${esc(h.short_name)}</span></span>
+                ${student ? `<input type="number" min="0" max="30" value="${pr?.home ?? ""}" placeholder="–" data-ph aria-label="${esc(h.name)} goals"><i>–</i><input type="number" min="0" max="30" value="${pr?.away ?? ""}" placeholder="–" data-pa aria-label="${esc(a.name)} goals">` : `<i>v</i>`}
+                <span class="pl-team right"><span>${esc(a.short_name)}</span>${crest(a, 26)}</span>
+                ${student ? `<span class="pl-state">${pr ? "✓" : ""}</span>` : ""}</li>`;
+            }).join("")}</ul>${student ? `<button type="button" class="btn primary" data-save-preds>Save predictions</button>` : ""}` : emptyHTML("No matches open for predictions right now.")}
+          </section>
+          ${done.length ? `<section class="panel"><h3 style="margin-top:0">Your results</h3><ul class="pred-done">${done.map((m) => {
+            const pr = myBy.get(m.id), p = pts(pr, m), h = data.teamById.get(m.home_team_id), a = data.teamById.get(m.away_team_id);
+            return `<li><span>${esc(h?.name ?? "")} <b>${m.home_score}–${m.away_score}</b> ${esc(a?.name ?? "")}</span><span class="muted small">You said ${pr.home}–${pr.away}</span><span class="pred-pts p${p}">+${p}</span></li>`;
+          }).join("")}</ul></section>` : ""}
+        </div>
+        <section class="panel leaders"><h3>🔮 Leaderboard</h3>
+          ${lb.length ? `<ol>${lb.slice(0, 20).map((r, i) => `<li><div class="leader-row ${r.user_id === profile.id ? "me" : ""}"><span class="lr-pos">${i + 1}</span>
+            <span class="lr-name"><b>${esc(r.full_name)}</b><small>${esc(r.grade ?? "")} · ${r.exact} exact · ${r.played} played</small></span><span class="lr-val">${r.points}</span></div></li>`).join("")}</ol>`
+            : `<p class="muted small">No points yet. They appear after the first predicted match ends.</p>`}
+        </section>
+      </div>`;
+  };
+  await draw();
+  body.onchange = (e) => { if (e.target.matches("[data-pcomp]")) { predComp = e.target.value; draw(); } };
+  body.onclick = async (e) => {
+    const sv = e.target.closest("[data-save-preds]");
+    if (!sv) return;
+    await busy(sv, async () => {
+      let saved = 0, closed = 0;
+      for (const li of $$("[data-pm]", body)) {
+        const ph = li.querySelector("[data-ph]").value, pa = li.querySelector("[data-pa]").value;
+        if (ph === "" || pa === "") continue;
+        const mid = Number(li.dataset.pm), h = Math.max(0, Math.min(30, Number(ph))), a = Math.max(0, Math.min(30, Number(pa)));
+        const old = myBy.get(mid);
+        if (old && old.home === h && old.away === a) continue;
+        const { error } = old
+          ? await sb.from("sport_predictions").update({ home: h, away: a }).eq("match_id", mid).eq("user_id", profile.id)
+          : await sb.from("sport_predictions").insert({ match_id: mid, home: h, away: a });
+        if (error) { closed++; continue; }
+        myBy.set(mid, { match_id: mid, user_id: profile.id, home: h, away: a }); saved++;
+      }
+      toast(saved ? `${saved} prediction${saved === 1 ? "" : "s"} saved${closed ? ` (${closed} already closed)` : ""}` : closed ? "Those matches have already started." : "Fill in both scores for a match first.", saved || !closed ? undefined : "error");
+      draw();
+    });
+  };
 }
 
 // =====================================================================

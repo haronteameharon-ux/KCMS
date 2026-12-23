@@ -10,6 +10,9 @@ import {
   loadFootball, crest, teamName, matchStatusChip, hasScore, POSITIONS, PLAYER_STATUS, MATCH_STATUS, GENDERS, FORMATS, EVENT_KINDS,
   FORMATION_PRESETS, parseFormation, pitchHTML, toScreen, fromScreen, computeStandings, ratingBadge, dayLabel, timeLabel, REQ_STATUS, addisMoment,
 } from "./sport.js";
+import {
+  bracketRows, leagueRows, seedsFromGroups, drawGroups, drawKnockout, drawLeague, playDraw, computeAwards, isComplete, groupsDone, podium, compMatches, GROUP_LETTERS,
+} from "./tournament.js";
 
 let club, profile, data;
 const runs = (k) => canRun(profile, club, k);
@@ -232,8 +235,11 @@ function bulkPlayersDialog(teamId, after) {
 function drawCompsAdmin() {
   const box = $("#fb-body");
   box.innerHTML = `
-    <div class="fb-bar"><p class="muted small" style="margin:0">A competition is a league, a knockout cup, or groups followed by knockouts. You choose the points and the teams.</p>
-      <button class="btn small primary" data-new-comp>${icon("plus", 15)} New competition</button></div>
+    <div class="wiz-cta">
+      <div><b>New tournament</b><span>Choose girls or boys, the format and how many teams. The system makes a random draw and every match. Results are ranked, the knockout stage is made and awards are given automatically.</span></div>
+      <button class="btn primary" data-wizard>🏆 New tournament</button></div>
+    <div class="fb-bar"><p class="muted small" style="margin:0">Or set everything up yourself:</p>
+      <button class="btn small" data-new-comp>${icon("plus", 15)} Custom competition</button></div>
     <div class="list">${data.comps.length ? data.comps.map((c) => {
       const nT = data.compTeams.filter((x) => x.competition_id === c.id).length, nM = data.matches.filter((m) => m.competition_id === c.id).length;
       return `<div class="row-item"><span class="avatar admin">${icon("trophy", 16)}</span>
@@ -242,12 +248,16 @@ function drawCompsAdmin() {
         <div class="actions">
           <button class="btn small" data-fixtures="${c.id}">${c.format === "league" ? "Make fixtures" : c.format === "knockout" ? "Make bracket" : "Make fixtures"}</button>
           ${c.format === "groups" ? `<button class="btn small" data-ko-from-groups="${c.id}">Knockout from groups</button>` : ""}
+          ${c.status === "finished" ? `<button class="btn small" data-awards="${c.id}">🏅 Give awards again</button>` : ""}
           <button class="icon-btn" data-edit-comp="${c.id}" title="Edit" aria-label="Edit ${esc(c.name)}">${icon("edit", 17)}</button>
           <button class="icon-btn danger" data-del-comp="${c.id}" title="Delete" aria-label="Delete ${esc(c.name)}">${icon("trash", 17)}</button>
         </div></div>`;
     }).join("") : emptyHTML("No competitions yet. Add teams first, then create a competition.")}</div>`;
   box.onclick = async (e) => {
     if (e.target.closest("[data-new-comp]")) return compDialog();
+    if (e.target.closest("[data-wizard]")) return tournamentWizard();
+    const aw = e.target.closest("[data-awards]");
+    if (aw) return busy(aw, () => finishTournament(Number(aw.dataset.awards), { manual: true }));
     const ed = e.target.closest("[data-edit-comp]");
     if (ed) return compDialog(data.compById.get(Number(ed.dataset.editComp)));
     const fx = e.target.closest("[data-fixtures]");
@@ -279,6 +289,9 @@ function compDialog(c = null) {
         <div class="field"><label for="cp-w">Points for a win</label><input id="cp-w" name="points_win" type="number" min="0" max="10" value="${v.points_win}"></div>
         <div class="field"><label for="cp-d">Draw</label><input id="cp-d" name="points_draw" type="number" min="0" max="10" value="${v.points_draw}"></div>
         <div class="field"><label for="cp-l">Loss</label><input id="cp-l" name="points_loss" type="number" min="0" max="10" value="${v.points_loss}"></div></div>
+      <div class="row two ko-opts" style="margin-top:.9rem">
+        <div class="field"><label for="cp-legs">Knockout ties</label><select id="cp-legs" name="ko_legs">${opt(1, "One match", v.ko_legs ?? 1)}${opt(2, "Two legs (home and away), final is one match", v.ko_legs ?? 1)}</select></div>
+        <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" name="third_place" ${v.third_place ? "checked" : ""}> Third-place match</label></div></div>
       <div class="row two" style="margin-top:.9rem">
         <div class="field"><label for="cp-tb">Level on points</label><select id="cp-tb" name="tiebreak">${opt("goal_difference", "Goal difference first", v.tiebreak)}${opt("head_to_head", "Head-to-head first", v.tiebreak)}</select></div>
         <div class="field"><label for="cp-st">Status</label><select id="cp-st" name="status">${opt("upcoming", "Starting soon", v.status)}${opt("running", "In progress", v.status)}${opt("finished", "Finished", v.status)}</select></div></div>
@@ -298,6 +311,7 @@ function compDialog(c = null) {
     const f = form.format.value, g = form.gender.value;
     form.querySelectorAll(".ct-group").forEach((i) => { i.hidden = f !== "groups"; });
     form.querySelectorAll(".ct-adj").forEach((i) => { i.hidden = f === "knockout"; });
+    $(".ko-opts", form).hidden = f === "league";
     form.querySelectorAll("[data-ct-team]").forEach((li) => li.classList.toggle("other-gender", g !== "mixed" && li.dataset.gender !== g));
     $("[data-team-hint]", form).textContent = f === "groups" ? "Tick the teams and type a group letter (A, B…) for each. The number box adds or takes away points."
       : f === "league" ? "Tick the teams. The number box adds or takes away points (for example −3 for a forfeit)." : "Tick the teams that enter the cup.";
@@ -308,7 +322,8 @@ function compDialog(c = null) {
     e.preventDefault();
     const values = { name: form.name.value.trim(), season: form.season.value.trim(), gender: form.gender.value, format: form.format.value,
       points_win: Number(form.points_win.value), points_draw: Number(form.points_draw.value), points_loss: Number(form.points_loss.value),
-      tiebreak: form.tiebreak.value, status: form.status.value, description: form.description.value.trim() };
+      tiebreak: form.tiebreak.value, status: form.status.value, description: form.description.value.trim(),
+      ko_legs: Number(form.ko_legs.value), third_place: form.third_place.checked };
     if (c) values.winner_team_id = form.winner_team_id.value ? Number(form.winner_team_id.value) : null;
     if (values.name.length < 2) return form.showError("Give the competition a name.");
     const picked = $$("input[name=team]:checked", form).map((i) => Number(i.value));
@@ -329,61 +344,11 @@ function compDialog(c = null) {
           adjust_points: values.format === "knockout" ? 0 : Number(form[`adj_${tid}`].value) || 0 })), { onConflict: "competition_id,team_id" });
         if (error) return fail(form, error);
       }
-      form.close(); toast(c ? "Saved" : "Competition created"); loadFootballAdmin();
+      form.close(); toast(c ? "Saved" : "Competition created");
+      if (c && values.status === "finished" && c.status !== "finished") { await loadFootballAdmin(); return finishTournament(id, { manual: true }); }
+      loadFootballAdmin();
     });
   });
-}
-
-// Round robin by the circle method; odd numbers get a rest ("bye") each round.
-export function roundRobin(ids, legs = 1) {
-  const list = [...ids];
-  if (list.length % 2) list.push(null);
-  const n = list.length, rounds = [];
-  for (let r = 0; r < n - 1; r++) {
-    const pairs = [];
-    for (let i = 0; i < n / 2; i++) {
-      const a = list[i], b = list[n - 1 - i];
-      if (a != null && b != null) pairs.push(r % 2 === 0 ? [a, b] : [b, a]);
-    }
-    rounds.push(pairs);
-    list.splice(1, 0, list.pop());
-  }
-  return legs === 2 ? [...rounds, ...rounds.map((ps) => ps.map(([a, b]) => [b, a]))] : rounds;
-}
-export const koStageName = (matchesInRound, round, rounds) =>
-  matchesInRound === 1 ? "Final" : matchesInRound === 2 ? "Semi-final" : matchesInRound === 4 ? "Quarter-final" : matchesInRound === 8 ? "Round of 16" : `Round ${round}`;
-
-// Matches of a knockout bracket for teams in seed order. Byes go straight
-// into round 2 (the top seeds get them).
-export function bracketRows(teamIds, { start, days, venue, compId, round0 = 1 }) {
-  let size = 1;
-  while (size < teamIds.length) size *= 2;
-  const rounds = Math.log2(size);
-  const seeds = [...teamIds, ...Array(size - teamIds.length).fill(null)];
-  const order = [0];               // standard seeding: 1 v 8, 4 v 5, 2 v 7, 3 v 6 …
-  while (order.length < size) { const m = order.length * 2; order.splice(0, order.length, ...order.flatMap((s) => [s, m - 1 - s])); }
-  const rows = [], byeWinners = new Map();
-  for (let r = 1; r <= rounds; r++) {
-    const count = size / 2 ** r;
-    for (let s = 0; s < count; s++) {
-      const kickoff = start ? new Date(start.getTime() + (r - 1) * days * 864e5).toISOString() : null;
-      const row = { club_id: club?.id, competition_id: compId, stage_kind: "knockout", round_no: round0 + r - 1, slot: s, stage: koStageName(count, r, rounds), kickoff, venue,
-        home_team_id: null, away_team_id: null, home_label: "", away_label: "" };
-      if (r === 1) {
-        const h = seeds[order[s * 2]], a = seeds[order[s * 2 + 1]];
-        if (h == null || a == null) { byeWinners.set(s, h ?? a); continue; }
-        row.home_team_id = h; row.away_team_id = a;
-      } else {
-        const prev = koStageName(count * 2, r - 1, rounds);
-        for (const [side, from] of [["home", s * 2], ["away", s * 2 + 1]]) {
-          if (r === 2 && byeWinners.has(from)) row[`${side}_team_id`] = byeWinners.get(from);
-          else row[`${side}_label`] = `Winner ${prev} ${from + 1}`;
-        }
-      }
-      rows.push(row);
-    }
-  }
-  return rows;
 }
 
 function fixturesDialog(c) {
@@ -430,20 +395,13 @@ function fixturesDialog(c) {
     if (!form.date.value || !form.time.value) return form.showError("Choose the first day and kick-off time.");
     const start = addisMoment(form.date.value, form.time.value), days = Number(form.days.value) || 0, venue = form.venue.value.trim();
     let rows = [];
-    if (ko) rows = bracketRows(seedOrder, { start, days, venue, compId: c.id });
+    if (ko) rows = bracketRows(seedOrder, { clubId: club.id, compId: c.id, start, days, venue, legs: c.ko_legs, thirdPlace: c.third_place });
     else {
       const legs = Number(form.legs.value), per = Number(form.per.value) || 0;
-      for (const g of c.format === "groups" ? groups : [""]) {
-        const ids = teams.filter((x) => c.format !== "groups" || x.group_name === g).map((x) => x.team_id);
-        roundRobin(ids, legs).forEach((pairs, r) => pairs.forEach(([h, a], i) => {
-          const dayOffset = r * days + (per ? Math.floor(i / per) : 0), slotInDay = per ? i % per : 0;
-          rows.push({ club_id: club.id, competition_id: c.id, stage_kind: c.format === "groups" ? "group" : "league", round_no: Math.min(99, r + 1), slot: null,
-            stage: c.format === "groups" ? `Group ${g} · Matchday ${r + 1}` : `Matchday ${r + 1}`, home_team_id: h, away_team_id: a, venue,
-            kickoff: new Date(start.getTime() + dayOffset * 864e5 + slotInDay * 90 * 60e3).toISOString() });
-        }));
-      }
+      const gs = (c.format === "groups" ? groups : [""]).map((g) => [g, teams.filter((x) => c.format !== "groups" || x.group_name === g).map((x) => x.team_id)]);
+      rows = leagueRows({ clubId: club.id, compId: c.id, groups: gs, legs, start, days, perDay: per, venue, kind: c.format === "groups" ? "group" : "league" });
+      await sb.from("sport_competitions").update({ settings: { ...(c.settings ?? {}), days, time: form.time.value, perDay: per, venue } }).eq("id", c.id);
     }
-    rows.forEach((r) => { r.club_id = club.id; });
     await busy(e.submitter, async () => {
       const { error } = await sb.from("sport_matches").insert(rows);
       if (error) return fail(form, error);
@@ -469,12 +427,12 @@ function koFromGroupsDialog(c) {
         <div class="field"><label for="kg-days">Days between rounds</label><input id="kg-days" name="days" type="number" min="0" max="30" value="7"></div></div>
       <div class="field" style="margin-top:.9rem"><label for="kg-venue">Field (optional)</label><input id="kg-venue" name="venue" maxlength="80" placeholder="Main field"></div>`,
   });
-  const seeds = () => {
-    const n = Number(form.n.value), byPlace = [];
-    for (let p = 0; p < n; p++) tables.forEach((g) => { if (g.rows[p]) byPlace.push({ id: g.rows[p].team_id, label: `${g.group}${p + 1}` }); });
-    return byPlace; // winners first, then runners-up: seeding pairs 1st v lower places
+  const seeds = () => { const l = seedsFromGroups(tables, Number(form.n.value)); const out = l.map((x) => ({ id: x.team_id, label: x.label })); out.ordered = l.ordered; return out; };
+  const preview = () => {
+    const l = seeds();
+    $(".ko-preview", form).textContent = l.ordered ? "First matches: " + l.reduce((acc, x, i) => (i % 2 ? [...acc.slice(0, -1), `${acc.at(-1)} v ${x.label}`] : [...acc, x.label]), []).join(", ")
+      : "Through: " + l.map((s) => `${s.label} ${data.teamById.get(s.id)?.short_name ?? ""}`).join(", ");
   };
-  const preview = () => { $(".ko-preview", form).textContent = "Through: " + seeds().map((s) => `${s.label} ${data.teamById.get(s.id)?.short_name ?? ""}`).join(", "); };
   preview();
   form.addEventListener("change", preview);
   const lastRound = Math.max(0, ...data.matches.filter((m) => m.competition_id === c.id && m.stage_kind === "knockout").map((m) => m.round_no));
@@ -482,8 +440,8 @@ function koFromGroupsDialog(c) {
     e.preventDefault();
     const s = seeds();
     if (s.length < 2) return form.showError("At least 2 teams must go through.");
-    const rows = bracketRows(s.map((x) => x.id), { start: addisMoment(form.date.value, form.time.value), days: Number(form.days.value) || 0, venue: form.venue.value.trim(), compId: c.id, round0: lastRound + 1 });
-    rows.forEach((r) => { r.club_id = club.id; });
+    const rows = bracketRows(s.map((x) => x.id), { clubId: club.id, compId: c.id, start: addisMoment(form.date.value, form.time.value), days: Number(form.days.value) || 0,
+      venue: form.venue.value.trim(), round0: lastRound + 1, legs: c.ko_legs, thirdPlace: c.third_place, ordered: !!s.ordered });
     await busy(e.submitter, async () => {
       const { error } = await sb.from("sport_matches").insert(rows);
       if (error) return fail(form, error);
@@ -553,7 +511,7 @@ async function matchEditor(matchId, startTab) {
   const dlg = document.createElement("dialog");
   dlg.className = "dialog match-editor";
   document.body.appendChild(dlg);
-  dlg.addEventListener("close", () => { dlg.remove(); loadFootballAdmin(); });
+  dlg.addEventListener("close", async () => { dlg.remove(); await autoProgress(m.competition_id); loadFootballAdmin(); });
   dlg.showModal();
   let lineSide = "home", lineState = null;
   const team = (side) => data.teamById.get(side === "home" ? m.home_team_id : m.away_team_id);
@@ -563,7 +521,7 @@ async function matchEditor(matchId, startTab) {
     const h = team("home"), a = team("away");
     return `<div class="dialog-head ed-head"><h2>${crest(h, 26)} ${teamName(h, m.home_label)} <span class="ed-score">${m.home_score}–${m.away_score}</span> ${teamName(a, m.away_label)} ${crest(a, 26)}</h2>
       <button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
-      <div class="tabs-pill ed-tabs" role="tablist">${[["details", "Details & score"], ["lineups", "Line-ups"], ["events", "Events"], ["ratings", "Ratings"]].map(([k, l]) => `<button type="button" data-edtab="${k}" class="${edTab === k ? "active" : ""}">${l}</button>`).join("")}</div>`;
+      <div class="tabs-pill ed-tabs" role="tablist">${[["details", "Details"], ["lineups", "Line-ups"], ["events", "Events"], ["ratings", "Ratings"]].map(([k, l]) => `<button type="button" data-edtab="${k}" class="${edTab === k ? "active" : ""}">${l}</button>`).join("")}</div>`;
   };
 
   // --- Details ------------------------------------------------------
@@ -710,6 +668,7 @@ async function matchEditor(matchId, startTab) {
     const evf = $("[data-form=event]", dlg);
     if (evf) { fillEventPlayers(evf); evf.addEventListener("change", (e) => { if (["team_id", "kind"].includes(e.target.name)) fillEventPlayers(evf); }); }
     if (edTab === "lineups") wireDrag();
+    $(".ed-tabs .active", dlg)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   const formError = (form, msg) => { const b = $(".form-error", form); b.textContent = msg; b.classList.toggle("hidden", !msg); };
 
@@ -850,6 +809,7 @@ async function matchEditor(matchId, startTab) {
         const { error } = await sb.from("sport_matches").update(v).eq("id", m.id);
         if (error) return formError(f, /must play|not in this/.test(error.message) ? error.message : "Could not save. Please try again.");
         await loadDetail(); draw(); toast("Saved");
+        if (v.status === "finished" && m.competition_id) autoProgress(m.competition_id);
       });
     }
     if (f.dataset.form === "event") {
@@ -994,6 +954,300 @@ function equipmentDialog(x = null) {
       const { error } = x ? await sb.from("sport_equipment").update(v).eq("id", x.id) : await sb.from("sport_equipment").insert({ ...v, club_id: club.id });
       if (error) return form.showError("Could not save. Please try again.");
       form.close(); toast("Saved"); loadFacilities();
+    });
+  });
+}
+
+// =====================================================================
+// Automation: runs after a result is saved
+//   • groups finished → the knockout stage is made from the tables
+//   • every match finished → champion, podium and awards, tournament closed
+// =====================================================================
+// One run at a time, so two saves in a row can't make the knockout twice.
+let progressQueue = Promise.resolve();
+function autoProgress(compId) {
+  progressQueue = progressQueue.then(() => runAutoProgress(compId)).catch(() => {});
+  return progressQueue;
+}
+async function runAutoProgress(compId) {
+  if (!compId) return;
+  let d;
+  try { d = await loadFootball(club.id, { withDetail: true }); } catch { return; }
+  const comp = d.compById.get(compId);
+  if (!comp || comp.status === "finished") return;
+  const ms = compMatches(d, comp);
+  if (comp.format === "groups" && groupsDone(d, comp) && !ms.some((m) => m.stage_kind === "knockout")) {
+    const tables = computeStandings(comp, d.compTeams, d.matches).filter((g) => g.rows.length);
+    const per = Number(comp.settings?.advance ?? 2);
+    const seeds = seedsFromGroups(tables, per);
+    if (seeds.length >= 2) {
+      const st = comp.settings ?? {};
+      const last = ms.filter((m) => m.kickoff).map((m) => new Date(m.kickoff)).sort((a, b) => b - a)[0] ?? new Date();
+      const days = Number(st.days ?? 7);
+      const start = addisMoment(isoDate(new Date(last.getTime() + Math.max(1, days) * 864e5)), st.time || "15:30");
+      const rows = bracketRows(seeds.map((x) => x.team_id), { clubId: club.id, compId: comp.id, start, days, venue: st.venue ?? "", legs: comp.ko_legs, thirdPlace: comp.third_place,
+        round0: Math.max(...ms.map((m) => m.round_no)) + 1, ordered: !!seeds.ordered });
+      const { error } = await sb.from("sport_matches").insert(rows);
+      if (!error) toast(`The groups are finished: ${seeds.map((x) => x.label).join(", ")} go through. The knockout stage is ready!`);
+    }
+    return;
+  }
+  if (isComplete(d, comp)) await finishTournament(comp.id, { data: d });
+}
+
+async function finishTournament(compId, { data: d = null, manual = false } = {}) {
+  if (!d) d = await loadFootball(club.id, { withDetail: true });
+  const comp = d.compById.get(compId);
+  if (!comp) return;
+  if (manual && !isComplete(d, comp) && !confirm("Not every match is finished. Give the awards from the results so far and close the tournament?")) return;
+  const finished = compMatches(d, comp).filter((m) => m.status === "finished");
+  const [lb, ...fans] = await Promise.all([
+    sb.rpc("prediction_leaderboard", { cid: club.id, comp: comp.id }),
+    ...finished.map((m) => sb.rpc("fan_vote_results", { mid: m.id })),
+  ]);
+  const fanVotes = new Map();
+  fans.forEach((r) => (r.data ?? []).forEach((v) => fanVotes.set(v.player_id, (fanVotes.get(v.player_id) ?? 0) + Number(v.votes))));
+  const awards = computeAwards(d, comp, { predictors: lb.data ?? [], fanVotes });
+  await sb.from("sport_awards").delete().eq("competition_id", comp.id);
+  if (awards.length) {
+    const { error } = await sb.from("sport_awards").insert(awards.map((a) => ({ competition_id: comp.id, position: 0, team_id: null, player_id: null, value: "", extra: {}, ...a })));
+    if (error) return showError(error, "Could not save the awards.");
+  }
+  const champ = podium(d, comp).champion;
+  const { error } = await sb.from("sport_competitions").update({ status: "finished", winner_team_id: champ ?? comp.winner_team_id, finished_at: new Date().toISOString() }).eq("id", comp.id);
+  if (error) return showError(error);
+  toast(champ ? `🏆 ${d.teamById.get(champ)?.name} win the ${comp.name}! The awards are out.` : `${comp.name} is finished. The awards are out.`);
+}
+
+// =====================================================================
+// New tournament wizard
+// =====================================================================
+const autoShort = (name) => {
+  const w = name.trim().split(/\s+/);
+  const g = w.find((x) => /^\d{1,2}[A-Za-z]?$/.test(x));
+  return (g ?? (w.length > 1 ? w.map((x) => x[0]).join("") : w[0])).slice(0, 5).toUpperCase();
+};
+
+function tournamentWizard() {
+  const now = new Date(), yr = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const st = { step: 1, gender: "boys", name: "", season: `${yr}/${String(yr + 1).slice(2)}`, format: "knockout", legs: 1, koLegs: 1, thirdPlace: true,
+    groups: 2, advance: 2, pw: 3, pd: 1, pl: 0, tiebreak: "goal_difference", count: 8, teamIds: [], seeded: [], draw: null,
+    date: isoDate(new Date(Date.now() + 2 * 864e5)), time: "15:30", days: 7, perDay: 2, venue: "Main field" };
+  const dlg = document.createElement("dialog");
+  dlg.className = "dialog wizard";
+  document.body.appendChild(dlg);
+  let player = null;
+  dlg.addEventListener("close", () => { player?.stop(); dlg.remove(); });
+  dlg.showModal();
+  const STEPS = ["Who", "Format", "Teams", "Draw", "Schedule"];
+  const pool = () => data.teams.filter((t) => st.gender === "mixed" || t.gender === st.gender);
+  const minTeams = () => (st.format === "groups" ? st.groups * 2 : 2);
+  const groupOptions = () => [2, 3, 4, 6, 8].filter((g) => g * 2 <= Math.max(st.count, 4));
+  const maxSeeded = () => (st.format === "groups" ? st.groups : st.format === "knockout" ? (st.count >= 8 ? 4 : 2) : 0);
+  const matchesCount = () => {
+    const n = st.count;
+    if (st.format === "league") return (n * (n - 1)) / 2 * st.legs;
+    if (st.format === "knockout") { let size = 1; while (size < n) size *= 2; return (n - 1) * (st.koLegs === 2 ? 2 : 1) - (st.koLegs === 2 ? 1 : 0) + (st.thirdPlace && n >= 4 ? 1 : 0); }
+    const per = Math.ceil(n / st.groups), base = Math.floor(n / st.groups), extra = n % st.groups;
+    const gm = (extra * (per * (per - 1)) / 2 + (st.groups - extra) * (base * (base - 1)) / 2) * st.legs;
+    const q = st.groups * st.advance;
+    return gm + (q - 1) * (st.koLegs === 2 ? 2 : 1) - (st.koLegs === 2 ? 1 : 0) + (st.thirdPlace && q >= 4 ? 1 : 0);
+  };
+  const card = (name, value, cur, title, sub, ico) => `<label class="wz-card ${String(cur) === String(value) ? "on" : ""}"><input type="radio" name="${name}" value="${value}" ${String(cur) === String(value) ? "checked" : ""}>
+    <span class="wz-ico" aria-hidden="true">${ico}</span><b>${title}</b><small>${sub}</small></label>`;
+
+  const stepHTML = () => {
+    if (st.step === 1) return `
+      <h3>Who plays?</h3>
+      <div class="wz-cards three">${card("gender", "boys", st.gender, "Boys", "Boys' teams", "⚽")}${card("gender", "girls", st.gender, "Girls", "Girls' teams", "⚽")}${card("gender", "mixed", st.gender, "Mixed", "Any team", "🤝")}</div>
+      <div class="row two" style="margin-top:1rem"><div class="field"><label for="wz-name">Tournament name</label><input id="wz-name" name="name" maxlength="80" value="${esc(st.name)}" placeholder="${st.gender === "girls" ? "Girls Inter-class Cup" : "Inter-class Cup"}"></div>
+        <div class="field"><label for="wz-season">Season</label><input id="wz-season" name="season" maxlength="20" value="${esc(st.season)}"></div></div>`;
+    if (st.step === 2) return `
+      <h3>How is it played?</h3>
+      <div class="wz-cards three">
+        ${card("format", "knockout", st.format, "Knockout", "Lose and you're out. Ends with a final.", "🏆")}
+        ${card("format", "league", st.format, "League", "Everyone plays everyone. Most points wins.", "📊")}
+        ${card("format", "groups", st.format, "Groups + knockout", "World Cup style: groups, then knockouts.", "🌍")}</div>
+      <div class="wz-opts">
+        ${st.format !== "knockout" ? `<div class="field"><label>${st.format === "groups" ? "In the groups, each pair plays" : "Each pair plays"}</label><div class="tabs-pill" role="radiogroup">
+          <label class="pill-radio"><input type="radio" name="legs" value="1" ${st.legs === 1 ? "checked" : ""}><span>Once</span></label>
+          <label class="pill-radio"><input type="radio" name="legs" value="2" ${st.legs === 2 ? "checked" : ""}><span>Twice (home and away)</span></label></div></div>` : ""}
+        ${st.format !== "league" ? `<div class="field"><label>Knockout ties</label><div class="tabs-pill" role="radiogroup">
+          <label class="pill-radio"><input type="radio" name="koLegs" value="1" ${st.koLegs === 1 ? "checked" : ""}><span>One match</span></label>
+          <label class="pill-radio"><input type="radio" name="koLegs" value="2" ${st.koLegs === 2 ? "checked" : ""}><span>Two legs (final is one match)</span></label></div></div>
+          <label class="check"><input type="checkbox" name="thirdPlace" ${st.thirdPlace ? "checked" : ""}> Third-place match for the two losing semi-finalists</label>` : ""}
+        ${st.format !== "knockout" ? `<div class="row three"><div class="field"><label for="wz-pw">Points for a win</label><input id="wz-pw" name="pw" type="number" min="0" max="10" value="${st.pw}"></div>
+          <div class="field"><label for="wz-pd">Draw</label><input id="wz-pd" name="pd" type="number" min="0" max="10" value="${st.pd}"></div>
+          <div class="field"><label for="wz-tb">Level on points</label><select id="wz-tb" name="tiebreak">${opt("goal_difference", "Goal difference first", st.tiebreak)}${opt("head_to_head", "Head-to-head first", st.tiebreak)}</select></div></div>` : ""}
+      </div>`;
+    if (st.step === 3) {
+      const teams = pool();
+      return `
+      <h3>How many teams?</h3>
+      <div class="wz-count"><button type="button" class="round-btn" data-count="-1" aria-label="One team fewer">−</button><b>${st.count}</b><button type="button" class="round-btn" data-count="1" aria-label="One more team">+</button>
+        <span class="muted small">${matchesCount()} matches in total</span></div>
+      ${st.format === "groups" ? `<div class="row two" style="margin:.6rem 0"><div class="field"><label for="wz-groups">Groups</label><select id="wz-groups" name="groups">${groupOptions().map((g) => opt(g, `${g} groups (${GROUP_LETTERS.slice(0, g).join(", ")})`, st.groups)).join("")}</select></div>
+        <div class="field"><label for="wz-adv">Go through from each group</label><select id="wz-adv" name="advance">${opt(1, "The winner", st.advance)}${opt(2, "Top 2", st.advance)}</select></div></div>` : ""}
+      <div class="wz-picked"><span>Picked <b>${st.teamIds.length}</b> of ${st.count}</span>
+        <span class="tools"><button type="button" class="btn small" data-pick-random>Pick at random</button><button type="button" class="btn small" data-pick-none>Clear</button></span></div>
+      ${teams.length ? `<ul class="wz-teams">${teams.map((t) => `<li><label class="check"><input type="checkbox" data-team-pick="${t.id}" ${st.teamIds.includes(t.id) ? "checked" : ""}> ${crest(t, 26)} ${esc(t.name)}</label></li>`).join("")}</ul>`
+        : `<p class="muted">No ${st.gender === "mixed" ? "" : GENDERS[st.gender].toLowerCase() + "'s "}teams yet. Add them below.</p>`}
+      <details class="fold" ${teams.length < st.count ? "open" : ""}><summary>Need more teams? Add them here</summary>
+        <div class="field"><label for="wz-new" class="sr-only">New teams</label><textarea id="wz-new" style="min-height:90px" placeholder="One team per line&#10;9A ${st.gender === "girls" ? "Girls" : "Boys"}&#10;9B ${st.gender === "girls" ? "Girls" : "Boys"}"></textarea></div>
+        <button type="button" class="btn small" data-create-teams>Add teams</button><p class="hint">They get a colour each; you can add players later in Teams.</p></details>`;
+    }
+    if (st.step === 4) {
+      const max = maxSeeded();
+      return `
+      <h3>The draw</h3>
+      ${max ? `<details class="fold" ${st.seeded.length ? "open" : ""}><summary>Keep the strongest teams apart (pots)</summary>
+        <p class="muted small" style="margin:.2rem 0 .5rem">Tick up to ${max} strong team${max === 1 ? "" : "s"}. ${st.format === "groups" ? "Each goes into a different group." : "They're placed so they can't meet until late in the knockout."}</p>
+        <ul class="wz-teams small">${st.teamIds.map((id) => { const t = data.teamById.get(id); return `<li><label class="check"><input type="checkbox" data-seed="${id}" ${st.seeded.includes(id) ? "checked" : ""}> ${crest(t, 22)} ${esc(t?.name ?? "")}</label></li>`; }).join("")}</ul></details>` : ""}
+      <div class="wz-draw">${st.draw ? "" : `<p class="muted">Press the button to draw the teams at random.</p>`}</div>
+      <div class="form-actions" style="margin-top:.6rem"><button type="button" class="btn ${st.draw ? "" : "primary"}" data-do-draw>🎲 ${st.draw ? "Draw again" : "Do the draw"}</button></div>`;
+    }
+    const n = matchesCount();
+    return `
+      <h3>When do they play?</h3>
+      <div class="row three"><div class="field"><label for="wz-date">First match day</label><input id="wz-date" name="date" type="date" value="${st.date}"></div>
+        <div class="field"><label for="wz-time">First kick-off</label><input id="wz-time" name="time" type="time" value="${st.time}"></div>
+        <div class="field"><label for="wz-days">Days between rounds</label><input id="wz-days" name="days" type="number" min="1" max="30" value="${st.days}"></div></div>
+      <div class="row two" style="margin-top:.8rem">${st.format !== "knockout" ? `<div class="field"><label for="wz-per">Matches per day</label><input id="wz-per" name="perDay" type="number" min="1" max="20" value="${st.perDay}">
+          <small class="hint">With one field, 2 a day (1 h 30 min apart) spreads a matchday over several days.</small></div>` : ""}
+        <div class="field"><label for="wz-venue">Field</label><input id="wz-venue" name="venue" maxlength="80" value="${esc(st.venue)}"></div></div>
+      <div class="wz-summary">
+        <b>${esc(st.name || (st.gender === "girls" ? "Girls Inter-class Cup" : "Inter-class Cup"))}</b>
+        <span>${GENDERS[st.gender]} · ${FORMATS[st.format]} · ${st.count} teams · about ${n} matches</span>
+        <span>${st.format === "groups" ? `${st.groups} groups, ${st.advance === 1 ? "winners" : "top 2"} go through · ` : ""}${st.format !== "league" ? `${st.koLegs === 2 ? "two-leg" : "one-match"} knockouts${st.thirdPlace ? " · third-place match" : ""}` : `${st.legs === 2 ? "home and away" : "everyone once"}`}</span>
+        <span class="muted small">Members get a notification that the draw is out. Everything can still be changed match by match.</span>
+      </div>`;
+  };
+
+  const draw = () => {
+    player?.stop();
+    dlg.innerHTML = `<form class="wz-form" novalidate>
+      <div class="dialog-head"><h2>🏆 New tournament</h2><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
+      <ol class="wz-steps">${STEPS.map((x, i) => `<li class="${i + 1 === st.step ? "now" : i + 1 < st.step ? "done" : ""}"><i>${i + 1 < st.step ? "✓" : i + 1}</i><span>${x}</span></li>`).join("")}</ol>
+      <div class="wz-body">${stepHTML()}</div>
+      <div class="form-error hidden" role="alert"></div>
+      <div class="form-actions wz-nav">${st.step > 1 ? `<button type="button" class="btn" data-back>Back</button>` : ""}<span></span>
+        <button type="submit" class="btn primary">${st.step === 5 ? "Create tournament" : "Next"}</button></div></form>`;
+    if (st.step === 4 && st.draw) {
+      const fake = { id: 0, format: st.format };
+      player = playDraw($(".wz-draw", dlg), data, fake, st.draw, { speed: st.drawAnimated ? 0 : 450 });
+      if (st.drawAnimated) player.skip();
+      st.drawAnimated = true;
+    }
+  };
+  const err = (m) => { const b = $(".form-error", dlg); b.textContent = m; b.classList.toggle("hidden", !m); };
+  const readStep = () => {
+    const f = $(".wz-form", dlg);
+    const val = (n) => f.elements[n]?.value;
+    if (st.step === 1) { st.gender = val("gender") ?? st.gender; st.name = val("name")?.trim() ?? ""; st.season = val("season")?.trim() ?? ""; }
+    if (st.step === 2) {
+      st.format = val("format") ?? st.format; if (val("legs")) st.legs = Number(val("legs")); if (val("koLegs")) st.koLegs = Number(val("koLegs"));
+      if (f.elements.thirdPlace) st.thirdPlace = f.elements.thirdPlace.checked;
+      if (val("pw") != null) { st.pw = Number(val("pw")); st.pd = Number(val("pd")); st.tiebreak = val("tiebreak"); }
+    }
+    if (st.step === 3 && val("groups")) { st.groups = Number(val("groups")); st.advance = Number(val("advance")); }
+    if (st.step === 5) { st.date = val("date"); st.time = val("time"); st.days = Number(val("days")) || 7; st.perDay = Number(val("perDay") ?? 0) || 0; st.venue = val("venue")?.trim() ?? ""; }
+  };
+  draw();
+
+  dlg.addEventListener("change", (e) => {
+    if (["gender", "format", "legs", "koLegs", "groups", "advance"].includes(e.target.name) || e.target.name === "thirdPlace") {
+      const before = st.gender;
+      readStep();
+      if (st.gender !== before) { st.teamIds = []; st.seeded = []; st.draw = null; }
+      if (e.target.name === "format" || e.target.name === "groups" || e.target.name === "advance") { st.draw = null; st.count = Math.max(st.count, minTeams()); if (st.format === "groups" && !groupOptions().includes(st.groups)) st.groups = 2; }
+      draw();
+    }
+    const tp = e.target.closest("[data-team-pick]");
+    if (tp) {
+      const id = Number(tp.dataset.teamPick);
+      if (tp.checked) { if (st.teamIds.length >= st.count) { tp.checked = false; return err(`You chose ${st.count} teams. Raise the number to add more.`); } st.teamIds.push(id); }
+      else st.teamIds = st.teamIds.filter((x) => x !== id);
+      st.seeded = st.seeded.filter((x) => st.teamIds.includes(x)); st.draw = null; err(""); draw();
+    }
+    const sd = e.target.closest("[data-seed]");
+    if (sd) {
+      const id = Number(sd.dataset.seed);
+      if (sd.checked) { if (st.seeded.length >= maxSeeded()) { sd.checked = false; return err(`Up to ${maxSeeded()} strong teams.`); } st.seeded.push(id); }
+      else st.seeded = st.seeded.filter((x) => x !== id);
+      st.draw = null; err(""); draw();
+    }
+  });
+  dlg.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-close]")) return dlg.close();
+    if (e.target.closest("[data-back]")) { readStep(); st.step--; err(""); return draw(); }
+    const c = e.target.closest("[data-count]");
+    if (c) {
+      st.count = Math.max(minTeams(), Math.min(32, st.count + Number(c.dataset.count)));
+      if (st.teamIds.length > st.count) st.teamIds = st.teamIds.slice(0, st.count);
+      if (st.format === "groups" && !groupOptions().includes(st.groups)) st.groups = groupOptions().at(-1) ?? 2;
+      st.draw = null; return draw();
+    }
+    if (e.target.closest("[data-pick-random]")) {
+      const ids = pool().map((t) => t.id).sort(() => Math.random() - 0.5).slice(0, st.count);
+      st.teamIds = ids; st.draw = null; return draw();
+    }
+    if (e.target.closest("[data-pick-none]")) { st.teamIds = []; st.seeded = []; st.draw = null; return draw(); }
+    const ct = e.target.closest("[data-create-teams]");
+    if (ct) {
+      const names = $("#wz-new", dlg).value.split("\n").map((x) => x.trim()).filter((x) => x.length >= 2);
+      if (!names.length) return err("Write at least one team name.");
+      const used = new Set(data.teams.map((t) => t.color));
+      const rows = names.map((name, i) => ({ club_id: club.id, name, short_name: autoShort(name), gender: st.gender === "mixed" ? "mixed" : st.gender,
+        color: KIT.find((k) => !used.has(k) && (used.add(k) || true)) ?? KIT[i % KIT.length], color2: "#ffffff" }));
+      await busy(ct, async () => {
+        const { data: made, error } = await sb.from("sport_teams").insert(rows).select("*");
+        if (error) return err("Could not add the teams.");
+        await loadFootballAdmin();
+        (made ?? []).forEach((t) => { if (st.teamIds.length < st.count) st.teamIds.push(t.id); });
+        if (st.teamIds.length > st.count) st.count = st.teamIds.length;
+        toast(`${rows.length} team${rows.length === 1 ? "" : "s"} added`); draw();
+      });
+    }
+    if (e.target.closest("[data-do-draw]")) {
+      st.draw = st.format === "groups" ? drawGroups(st.teamIds, st.groups, st.seeded) : st.format === "knockout" ? drawKnockout(st.teamIds, st.seeded) : drawLeague(st.teamIds);
+      st.drawAnimated = false; err(""); draw();
+    }
+  });
+  dlg.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    readStep(); err("");
+    if (st.step === 3) {
+      if (st.count < minTeams()) return err(`This format needs at least ${minTeams()} teams.`);
+      if (st.teamIds.length !== st.count) return err(`Pick ${st.count} teams (you have ${st.teamIds.length}), or change the number.`);
+      if (st.format === "groups" && st.groups * st.advance < 2) return err("At least 2 teams must go through to the knockout.");
+    }
+    if (st.step === 4 && !st.draw) return err("Do the draw first.");
+    if (st.step < 5) { st.step++; return draw(); }
+    if (!st.date || !st.time) return err("Choose the first day and kick-off time.");
+    await busy(e.submitter, async () => {
+      const name = st.name || (st.gender === "girls" ? "Girls Inter-class Cup" : "Inter-class Cup");
+      const settings = { advance: st.advance, groups: st.groups, days: st.days, time: st.time, perDay: st.perDay, venue: st.venue, legs: st.legs };
+      const { data: comp, error } = await sb.from("sport_competitions").insert({
+        club_id: club.id, name, season: st.season, gender: st.gender, format: st.format, points_win: st.pw, points_draw: st.pd, points_loss: st.pl, tiebreak: st.tiebreak,
+        status: "running", ko_legs: st.format === "league" ? 1 : st.koLegs, third_place: st.format !== "league" && st.thirdPlace, settings, draw: st.draw, draw_at: new Date().toISOString(),
+      }).select("*").single();
+      if (error) return err("Could not create the tournament.");
+      const groupOf = new Map(st.draw.map((d) => [d.team_id, st.format === "groups" ? d.label : ""]));
+      const { error: e2 } = await sb.from("sport_competition_teams").insert(st.teamIds.map((id) => ({ competition_id: comp.id, team_id: id, group_name: groupOf.get(id) ?? "", adjust_points: 0 })));
+      if (e2) return err("Could not add the teams.");
+      const start = addisMoment(st.date, st.time), order = [...st.draw].sort((a, b) => a.order - b.order).map((d) => d.team_id);
+      let rows;
+      if (st.format === "knockout") rows = bracketRows(order, { clubId: club.id, compId: comp.id, start, days: st.days, venue: st.venue, legs: st.koLegs, thirdPlace: st.thirdPlace });
+      else if (st.format === "league") rows = leagueRows({ clubId: club.id, compId: comp.id, groups: [["", order]], legs: st.legs, start, days: st.days, perDay: st.perDay, venue: st.venue });
+      else {
+        const gs = GROUP_LETTERS.slice(0, st.groups).map((g) => [g, st.draw.filter((d) => d.label === g).sort((a, b) => a.order - b.order).map((d) => d.team_id)]);
+        rows = leagueRows({ clubId: club.id, compId: comp.id, groups: gs, legs: st.legs, start, days: st.days, perDay: st.perDay, venue: st.venue, kind: "group" });
+      }
+      const { error: e3 } = await sb.from("sport_matches").insert(rows);
+      if (e3) return err("The tournament was created, but the matches could not be made. Use Make fixtures.");
+      dlg.close();
+      toast(`🏆 ${name} is ready: ${rows.length} matches. Members can watch the draw.`);
+      fbTab = "matches"; matchFilter = String(comp.id); loadFootballAdmin();
     });
   });
 }

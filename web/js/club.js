@@ -156,7 +156,7 @@ function tabList() {
   if (hasFeature(club, "support")) tabs.push({ key: "support", label: "Safety & support", icon: "shield" });
   if (hasFeature(club, "football")) {
     tabs.push({ key: "matches", label: "Matches", icon: "ball" }, { key: "tables", label: "Tables", icon: "table" },
-      { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" });
+      { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" }, { key: "predict", label: "Predict", icon: "star" });
   }
   if (hasFeature(club, "facilities")) tabs.push({ key: "requests", label: "Field & equipment", icon: "map" });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
@@ -176,6 +176,11 @@ function setupTabs() {
   });
   const fromHash = location.hash.slice(1);
   showTab(tabs.some((t) => t.key === fromHash) ? fromHash : tabs[0].key);
+  // A notification link to another tab of this same page (only the # changes).
+  window.addEventListener("hashchange", () => {
+    const k = location.hash.slice(1);
+    if (k !== currentTab && tabs.some((t) => t.key === k)) showTab(k);
+  });
 }
 
 async function showTab(key) {
@@ -199,11 +204,11 @@ async function showTab(key) {
     const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
     return fn(body, { club, profile });
   }
-  if (["matches", "tables", "teams", "stats", "requests"].includes(key)) {
+  if (["matches", "tables", "teams", "stats", "predict", "requests"].includes(key)) {
     body.onclick = null; body.onchange = null;
     const sp = await import("./sport.js");
     if (currentTab !== key) return;
-    const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, requests: sp.showRequests }[key];
+    const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, predict: sp.showPredict, requests: sp.showRequests }[key];
     return fn(body, { club, profile });
   }
   if (["rolemodels", "scholarships", "support"].includes(key)) {

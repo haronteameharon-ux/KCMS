@@ -58,6 +58,7 @@ any feature; nothing is built for one club only.
 | **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
 | **Safety & support** | Text only. Posts information (rights, body & health, staying safe, feeling well), reads an anonymous inbox, shares stories with names taken out, replies privately, keeps the **Who to talk to** list | Members: read the information and shared stories, share a story or send a private message to the trusted adult (anonymous), see private replies. Everyone: the red "In danger right now?" box and the help contacts |
 | **Football** | Adds teams (kit colours) and players (number, position, role, status such as injured). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. The match editor has full control: status, live minute, score (counted from goals, or typed), penalties, winner, line-ups dragged on a pitch with any formation, goals/assists/cards/subs, ratings from 1 to 10 and man of the match | **Matches** (live, fixtures, results) and a match page with both line-ups on one pitch (22 players with ratings, goals, cards, subs, captain, man of the match), a timeline and ratings. **Tables** and knockout **brackets**, **Teams** with squads and player pages (season stats, average rating), **Stats** leaders. Girls and boys filters everywhere |
+| **Tournaments** | **New tournament** wizard: girls/boys/mixed → knockout, league or groups + knockout (once or home and away, two-leg knockouts, third-place match, points) → number of teams (pick, pick at random, or add new ones) → a random **draw** with optional pots that keep strong teams apart → dates. After each result the system re-ranks; when the groups end it makes the knockout itself (group winners meet runners-up of another group); when the last match ends it crowns the champion and gives the awards | Watch the **draw** replayed team by team. **Predict** scores before kick-off (exact 3 points, right result 1) with a leaderboard. Vote for the **fans' man of the match**. **Highlights** (underdog wins, 3-in-a-row streaks, big wins, hat-tricks), **team of the round**, award races, fair-play table, and when it ends: champions, runners-up, third place, Golden Boot, Golden Glove, Best Player, Playmaker, Fair Play, Top Predictor, Fans' Favourite and the Team of the Tournament. A **poster** (1080 × 1350) to share on Telegram |
 | **Field & equipment** | Keeps the equipment list, approves or declines requests with a message, marks equipment returned. The field can't be double-booked and no more items are lent than exist | See when the field is booked this week, ask to use it or borrow equipment (shows how many are free), cancel |
 
 **Several admin logins per club.** One club can have more than one admin login, each
@@ -205,6 +206,7 @@ supabase/sql/
   06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
   07_girls.sql                  Role models, scholarships, Safety & support
   08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
+  09_tournament.sql             Two-leg ties, third-place match, the draw, predictions, fans' vote, awards
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
@@ -223,7 +225,7 @@ scripts/
 3. Do the same with `supabase/sql/02_showcase_contests.sql` (this also creates the
    photo storage bucket called `media`), then `supabase/sql/03_news_admins_limits.sql`,
    then `supabase/sql/04_charity_heritage_quiz.sql`, then `supabase/sql/05_trace_notifications.sql`,
-   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`.
+   then `supabase/sql/06_health_campus.sql`, then `supabase/sql/07_girls.sql`, then `supabase/sql/08_sport.sql`, then `supabase/sql/09_tournament.sql`.
    For scholarship reminders every morning, turn on **pg_cron** first (Database → Extensions → pg_cron);
    without it, reminders are sent when students open the Scholarships tab.
 4. Optional: run `supabase/sql/99_seed_optional.sql` **last** to add the 9 clubs
