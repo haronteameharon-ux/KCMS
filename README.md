@@ -290,6 +290,7 @@ web/campus.html             Trace it on the 3D campus map (js/campus-*.js, js/tr
 web/img/photos              real photos that are part of the site (js/photos.js says who took them)
 web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
 web/sw.js                   speed cache (app files, fonts, photos)
+media/                      the video and the posters to share (not part of the website)
 start.bat, make-admin.bat   Windows: double-click to open KCMS on a computer, and to make the first school admin
 scripts/
   serve.py                  opens the site on this computer (what start.bat runs)
