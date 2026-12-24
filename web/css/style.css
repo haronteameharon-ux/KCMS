@@ -2229,7 +2229,7 @@ body[data-account="login"] { padding: 0; }
 @media (min-width: 760px) {
   .hero-art { right: 5%; top: auto; bottom: 9%; width: clamp(180px, 22vw, 290px); height: auto; }
   .tab-photo .health-head::after { right: 1.6rem; top: 50%; translate: 0 -50%; width: 142px; height: 142px; }
-  .help-hero > .art { right: 2rem; top: 50%; translate: 0 -50%; width: 170px; height: 170px; }
+  .help-hero > .art { right: 2rem; top: 50%; translate: 0 -50%; width: 170px; height: 170px; } .help-hero > :not(.art) { max-width: calc(100% - 210px); }
   .focus-card > .art { right: 1.6rem; top: 1.2rem; width: 142px; height: 142px; }
 }
 @media (min-width: 1000px) {

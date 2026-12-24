@@ -193,17 +193,20 @@ doesn't need to create a new link for every view and phones can cache them.
 
 The photos behind club names, sports and headings are real photos from [Unsplash](https://unsplash.com/license) (free to use).
 They are listed in `web/js/photos.js` with what they show and who took them, and the Help page credits the photographers.
-They load from Unsplash's servers in the size the phone needs and are then kept on the phone. If one can't load, the
-club's colour shows instead. To change one, open a photo on unsplash.com, copy its image address, and replace the
+They load from Unsplash's servers in the size the phone needs and are then kept on the phone. If one can't load, the club's own
+3D picture (`web/img/covers`) shows instead. To change one, open a photo on unsplash.com, copy its image address, and replace the
 address part in that file. The weather on the home page comes from Open-Meteo (no account needed); it hides if it can't load.
 
 ## Campus map
 
 **Map** in the menu opens a 3D model of the whole campus for every account: turn it,
-zoom in, tap any building to see what it is. It also shows the water taps and the
-Trace it tags. Trees sway gently and zooming glides toward where you point; weaker phones
+zoom in, tap any building to see what it is. The buttons at the side play a guided tour, change the
+time (day, sunset, night), show the map from above, and hide the names. **Find a place** jumps to a building,
+and **Walk here from…** draws the way on foot with the minutes. This week's events and live matches appear
+as labels on the place they happen, so write the place in an event the way the map calls it (the form suggests the names).
+It also shows the water taps and the Trace it tags. Trees sway gently and zooming glides toward where you point; weaker phones
 automatically get a lighter version (fewer plants, simpler shadows) so it stays smooth. The model is in `web/js/campus-model.js` (places, names and notes are
-in the `PLACES` list at the top, so renaming a building is a one-line change). It was
+in `web/js/campus-places.js`, so renaming a building is a one-line change). It was
 traced from satellite screenshots, so positions are close (about 5–15 m), not surveyed.
 
 ## Notifications
@@ -285,7 +288,8 @@ supabase/sql/
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
-web/campus.html             the 3D campus map (js/campus-model.js, js/campus-view.js, js/trace.js)
+web/campus.html             the 3D campus map (js/campus-*.js, js/trace.js)
+web/img/3d, web/img/covers   3D objects and club pictures (js/art.js says which one goes where; made with scripts/art3d in Blender)
 web/sw.js                   speed cache (app files, fonts, photos)
 scripts/
   import_accounts.py        Python tool: first school admin + student list import

@@ -141,6 +141,9 @@ you saw.
 
 - [ ] The login page shows the KCMS logo; the side menu and phone top bar show the red K.
 - [ ] Remove and re-add the app on one phone: the home-screen icon is the red K.
+- [ ] The first time a student logs in, five short welcome cards appear; they don't come back. **Me > Show me around** opens them again.
+- [ ] **Map**: tap a building, press **Walk here from…**, choose a place: a line shows the way. The play button starts the tour.
+- [ ] Add an event at "Main field": its label shows on the map this week, and the place in the event opens the map.
 
 ## 8. Privacy checks (important)
 
