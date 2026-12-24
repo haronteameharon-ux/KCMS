@@ -2,7 +2,7 @@
 //
 // They come straight from Unsplash (free to use under the Unsplash License)
 // in the size the phone needs, so the project stays small. If one can't
-// load, the club's colour shows instead. To add a photo: open it on
+// load, one of the photos in img/photos shows instead. To add a photo: open it on
 // unsplash.com, copy its image address, and add a line here.
 //   name: [address part, what it shows, photographer, focus point]
 import { esc } from "./core.js";
@@ -61,12 +61,42 @@ const L = {
 };
 export const PHOTOS = Object.fromEntries(Object.entries(L).map(([k, [id, alt, by, focus]]) => [k, { id, alt, by, focus: focus ?? "50% 50%" }]));
 
-// Our own 3D pictures, one for each club. They are part of the site, so they
-// also stand in for a photo that can't load (no internet, or a blocked site).
-const D3 = { sport: "Balls and a trophy", art: "Palette, camera and microphone", charity: "Heart in a gift box", health: "Plants in pots", girls: "Graduation cap on a book", science: "Flask, bulb and gear", civics: "Ballot box and megaphone", explorer: "Map and compass", english: "Open book and pencil" };
-for (const [k, alt] of Object.entries(D3)) PHOTOS[`3d-${k}`] = { local: `img/covers/${k}.webp`, alt, by: "KCMS", focus: "50% 50%" };
-const STAND_IN = [[/foot|basket|volley|athlet|tennis/, "sport"], [/chess|lab|science|microscope|circuit|laptop/, "science"], [/art|newspaper/, "art"], [/book|library|writing|pen$|microphone/, "english"], [/debate|vote/, "civics"], [/plant|seed|tree|hand/, "health"], [/class|lecture|gradua/, "girls"], [/explor|compass|map|magni|mountain|highland/, "explorer"], [/charity|food/, "charity"]];
-const standIn = (name) => { const hit = STAND_IN.find(([re]) => re.test(name)); return hit ? `img/covers/${hit[1]}.webp` : ""; };
+// Real photos that are part of the site (img/photos). They stand in when an
+// Unsplash photo can't load, so there is always a real picture, and admins can
+// choose them too. Cropped and lightly graded. All are free to use; the ones
+// marked CC BY must keep the photographer's name (the Help page shows it).
+//   name: [what it shows, photographer, licence, title of the photo]
+const OWN = {
+  football: ["Two football players running for the ball", "Puskás Akadémia", "Public domain", "PAFC-Mezokovesd-108"],
+  basketball: ["Player jumping to the basket", "Lorie Shaull", "CC BY 2.0", "Jasmine Powell goes up for a shot in a game against Jacksonville"],
+  athletics: ["Runners on a red track", "R. Boed", "CC BY 2.0", "ISST 2014 Munich"],
+  paint: ["Red and green paint on a canvas", "Linus Bohman", "CC BY 2.0", "On creativity"],
+  newspaper: ["Hands holding a newspaper", "bestpicko.com", "CC BY 2.0", "Business Newspaper"],
+  hands: ["Hands stacked together", "rawpixel", "CC0", "Achievement agreement arms business"],
+  volunteers: ["Volunteers packing fruit into a box", "AFGE", "CC BY 2.0", "AFGE Volunteers at Mobile Food Pantry"],
+  seedlings: ["Woman holding a seedling in a plant nursery", "Maren Barbee", "Public domain", "Blue Harvest El Salvador"],
+  diploma: ["Graduate receiving her diploma", "Germanna Community College", "CC BY 2.0", "Spring 2023 commencement ceremony"],
+  graduates: ["Graduates walking in a line", "COD Newsroom", "CC BY 2.0"],
+  microscope: ["Scientist looking through a microscope", "NIH Image Gallery", "Public domain", "NIH Medical Research Scholars Program"],
+  computers: ["Students working at computers", "Tulane Public Relations", "CC BY 2.0", "Howard Tilton Library Computers 2010"],
+  vote: ["Woman voting on a screen", "Maryland GovPics", "CC BY 2.0", "Governor Votes Early"],
+  debate: ["Panel speaker with a microphone", "Henry Söderlund", "CC BY 3.0", "Writing in a foreign language at Finncon 2013"],
+  map: ["Explorer reading a map in the grass", "Sakeeb Sabakka", "CC BY 2.0", "Explorer"],
+  mountains: ["Hiker in the mountains", "Pierce Martin, Zach Dischner", "CC BY 2.0", "Trekkin!"],
+  library: ["Reading room of a large library", "Alex Proimos", "CC BY 2.0", "Grand Study Hall, New York Public Library"],
+  books: ["Shelves full of books", "University Libraries", "CC BY 2.0", "Chemistry/Physics Library"],
+  writing: ["Hand writing in a notebook", "Betsy Weber", "CC BY 2.0"],
+  teamwork: ["Students working together at a table", "Lyncconf Games", "CC BY 2.0"],
+  classroom: ["Pupil writing on a blackboard", "mattlucht", "CC BY 2.0", "Uganda_13"],
+};
+for (const [k, [alt, by, licence, title]] of Object.entries(OWN)) PHOTOS[`own-${k}`] = { local: `img/photos/${k}.webp`, alt, by, licence, title, focus: "50% 50%" };
+const STAND_IN = [
+  [/^football/, "football"], [/^basketball/, "basketball"], [/^athletics/, "athletics"], [/^(volleyball|table-tennis|chess)/, ""],
+  [/^(science|lab|microscope)/, "microscope"], [/^(circuit|laptop)/, "computers"], [/^art/, "paint"], [/^newspaper/, "newspaper"], [/^(microphone|debate)/, "debate"], [/^vote/, "vote"],
+  [/^books/, "books"], [/^library/, "library"], [/^(writing|pen)/, "writing"], [/^(planting|seedling|tree|handwash)/, "seedlings"], [/^classroom/, "classroom"], [/^lecture/, "teamwork"],
+  [/^graduation/, "diploma"], [/^graduates/, "graduates"], [/^(explorer|compass|old-map|magnifier)/, "map"], [/^charity/, "hands"], [/^food/, "volunteers"], [/^(mountains|highlands)/, "mountains"],
+];
+export const standIn = (name) => { const hit = STAND_IN.find(([re]) => re.test(name)); return hit?.[1] ? `img/photos/${hit[1]}.webp` : ""; };
 
 // Phones set to save data get smaller, lighter photos.
 const saver = navigator.connection?.saveData === true;

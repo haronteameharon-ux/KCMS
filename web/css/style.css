@@ -2212,7 +2212,6 @@ body[data-account="login"] { padding: 0; }
 .club-card:hover > .art { transform: translate(-6px, 4px) scale(1.16) rotate(-5deg); }
 .focus-card > .art { position: absolute; z-index: 1; right: .9rem; top: .9rem; width: 96px; height: 96px; }
 .hero-art { position: absolute; z-index: 1; right: .8rem; top: 14px; width: 116px; height: 116px; }
-.ph[src*="img/covers/"] ~ .art, .hero-photo:has([src*="img/covers/"]) ~ .hero-art { display: none; }
 .sp-photo > .art { position: absolute; z-index: 1; right: .7rem; top: .7rem; width: 86px; height: 86px; }
 .dialog-art { width: 54px; height: 54px; margin: -.35rem .8rem -.35rem -.2rem; } .dialog-art + h2 { flex: 1; }
 .help-hero { position: relative; overflow: hidden; } .help-hero > .art { position: absolute; right: .6rem; top: .5rem; width: 104px; height: 104px; } .help-hero h1 { max-width: calc(100% - 100px); }

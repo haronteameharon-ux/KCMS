@@ -193,8 +193,9 @@ doesn't need to create a new link for every view and phones can cache them.
 
 The photos behind club names, sports and headings are real photos from [Unsplash](https://unsplash.com/license) (free to use).
 They are listed in `web/js/photos.js` with what they show and who took them, and the Help page credits the photographers.
-They load from Unsplash's servers in the size the phone needs and are then kept on the phone. If one can't load, the club's own
-3D picture (`web/img/covers`) shows instead. To change one, open a photo on unsplash.com, copy its image address, and replace the
+They load from Unsplash's servers in the size the phone needs and are then kept on the phone. If one can't load, a real photo
+that is part of the site (`web/img/photos`, 21 photos) shows instead, so there is never an empty box. Those photos are public
+domain, CC0 or CC BY; keep the names in the `OWN` list, because CC BY asks for them and the Help page shows them. To change one, open a photo on unsplash.com, copy its image address, and replace the
 address part in that file. The weather on the home page comes from Open-Meteo (no account needed); it hides if it can't load.
 
 ## Campus map
@@ -289,7 +290,8 @@ supabase/setup_everything.sql         all the files above in one, for a new proj
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
 web/campus.html             the 3D campus map (js/campus-*.js, js/trace.js)
-web/img/3d, web/img/covers   3D objects and club pictures (js/art.js says which one goes where; made with scripts/art3d in Blender)
+web/img/photos              real photos that are part of the site (js/photos.js says who took them)
+web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
 web/sw.js                   speed cache (app files, fonts, photos)
 scripts/
   import_accounts.py        Python tool: first school admin + student list import

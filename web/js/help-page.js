@@ -25,4 +25,7 @@ $("#help-search").addEventListener("input", draw);
 const { data } = await sb.from("faq_items").select("*").order("position").order("id");
 if (data) { items = data; cacheSet("faq", data); }
 draw();
-$("#credits").innerHTML = Object.values(PHOTOS).map((p) => `<li><b>${esc(p.by)}</b> ${esc(p.alt)}</li>`).join("");
+const LICENCE = { "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/", "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", CC0: "https://creativecommons.org/publicdomain/zero/1.0/" };
+const licence = (l) => (LICENCE[l] ? `<a href="${LICENCE[l]}" target="_blank" rel="noopener">${esc(l)}</a>` : esc(l));
+$("#credits").innerHTML = Object.values(PHOTOS).filter((p) => !p.local).map((p) => `<li><b>${esc(p.by)}</b> ${esc(p.alt)}</li>`).join("");
+$("#credits-own").innerHTML = Object.values(PHOTOS).filter((p) => p.local).map((p) => `<li><b>${esc(p.by)}</b> ${p.title ? `“${esc(p.title)}”` : esc(p.alt)}, ${licence(p.licence)}</li>`).join("");

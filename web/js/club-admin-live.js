@@ -131,7 +131,7 @@ function peopleDialog(title, people, empty, onRemove = null) {
 }
 
 // ---------------------------------------------------------------- Sports
-const SPORT_PHOTOS = ["football", "football-ball", "football-goal", "football-sunset", "basketball", "basketball-hoop", "basketball-court", "volleyball", "volleyball-ball", "athletics", "athletics-run", "athletics-track", "table-tennis", "chess", "chess-board"];
+const SPORT_PHOTOS = ["football", "football-ball", "football-goal", "football-sunset", "basketball", "basketball-hoop", "basketball-court", "volleyball", "volleyball-ball", "athletics", "athletics-run", "athletics-track", "table-tennis", "chess", "chess-board", "own-football", "own-basketball", "own-athletics"];
 async function loadSports(club, profile, el) {
   const list = await must(sb.rpc("sports_feed", { cid: club.id })), reload = () => loadSports(club, profile, el);
   el.innerHTML = `${head("Sports", "Add training days, the place and the coach. Students tap “I want to play”, and you see their names.", "Add a sport")}

@@ -10,7 +10,7 @@ import {
   driveCardHTML, itemRowHTML, orgCardHTML, needState, quizCardHTML, leaderboardHTML,
 } from "./charity.js";
 import { publicUrl } from "./media.js";
-import { photoHTML, photoUrl, TAB_PHOTO } from "./photos.js";
+import { photoHTML, photoUrl, standIn, TAB_PHOTO } from "./photos.js";
 import { artHTML, artCss, clubArt, TAB_ART } from "./art.js";
 import { growFrom, share, slideIn, calm } from "./live.js";
 import { loadCalendar, timeOf } from "./calendar.js";
@@ -251,7 +251,9 @@ async function showTab(key) {
   // A real photo behind the heading of this part (see photos.js).
   const ph = TAB_PHOTO[key];
   body.classList.toggle("tab-photo", !!ph);
-  body.style.setProperty("--tab-photo", ph ? `url("${photoUrl(ph, innerWidth < 640 ? 800 : 1200)}")` : "none");
+  const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => body.style.setProperty("--tab-photo", u ? `url("${u}")` : "none");
+  tabPhoto(src);
+  if (src && backup) { const probe = new Image(); probe.onerror = () => { if (location.hash === `#${key}`) tabPhoto(new URL(backup, document.baseURI).href); }; probe.src = src; }
   for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "gem"));
   const banner = BANNERS[key];
   $("#tab-banner").className = banner ? "tab-photo" : "";
