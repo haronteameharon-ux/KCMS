@@ -1,0 +1,8 @@
+# Used by "npx supabase functions deploy". Both functions check the caller themselves.
+project_id = "kcms"
+
+[functions.manage-accounts]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false

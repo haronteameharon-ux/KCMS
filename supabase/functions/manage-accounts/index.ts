@@ -1,6 +1,9 @@
 // =====================================================================
 // KCMS server function: manage-accounts
 //
+// Turn OFF "Verify JWT with legacy secret" for this function: it checks the
+// caller itself (step 1 below), and that switch rejects today's logins.
+//
 // Creating logins and resetting passwords needs Supabase's secret
 // service key, which must never be in the website. This function runs
 // on Supabase's servers, checks that the caller is the school admin,
@@ -37,12 +40,23 @@ function json(body: unknown, status = 200) {
 
 class UserError extends Error {}
 
+// Supabase gives every function its secret key: a list in SUPABASE_SECRET_KEYS,
+// or one text in SUPABASE_SERVICE_ROLE_KEY on older projects.
+function secretKey(): string {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const key = keys.default ?? Object.values(keys)[0];
+    if (key) return String(key);
+  } catch { /* use the older one */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const serviceKey = secretKey();
   const domain = Deno.env.get("EMAIL_DOMAIN") ?? "kcms.school";
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 

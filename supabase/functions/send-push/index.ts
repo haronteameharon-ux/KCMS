@@ -13,7 +13,16 @@ webpush.setVapidDetails(
   Deno.env.get("VAPID_PUBLIC_KEY") ?? "",
   Deno.env.get("VAPID_PRIVATE_KEY") ?? "",
 );
-const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+// The secret key: a list in SUPABASE_SECRET_KEYS, or one text on older projects.
+function secretKey(): string {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const key = keys.default ?? Object.values(keys)[0];
+    if (key) return String(key);
+  } catch { /* use the older one */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), {
   auth: { persistSession: false },
 });
 

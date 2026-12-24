@@ -290,7 +290,9 @@ web/campus.html             Trace it on the 3D campus map (js/campus-*.js, js/tr
 web/img/photos              real photos that are part of the site (js/photos.js says who took them)
 web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
 web/sw.js                   speed cache (app files, fonts, photos)
+start.bat, make-admin.bat   Windows: double-click to open KCMS on a computer, and to make the first school admin
 scripts/
+  serve.py                  opens the site on this computer (what start.bat runs)
   import_accounts.py        Python tool: first school admin + student list import
 ```
 
@@ -317,10 +319,12 @@ scripts/
 
 Creating logins needs a secret key, so it runs on Supabase's servers, never in the website.
 
-**Easiest (in the browser):** Supabase dashboard → **Edge Functions → Deploy a new function → Via editor**.
-Name it exactly `manage-accounts`, paste `supabase/functions/manage-accounts/index.ts`, and deploy.
+1. Supabase dashboard → **Edge Functions → Deploy a new function → Via editor**.
+2. Name it exactly `manage-accounts`, delete the example code, paste `supabase/functions/manage-accounts/index.ts`, and deploy.
+3. Open the function's **Details** and turn **off** "Verify JWT with legacy secret". The function checks the caller itself;
+   that old check refuses today's logins.
 
-**Or with the command line:**
+Or with the command line (it reads `supabase/config.toml`, so step 3 is done for you):
 
 ```bash
 npx supabase login
@@ -331,30 +335,32 @@ npx supabase functions deploy manage-accounts
 If you change the email domain from `kcms.school`, add a secret called
 `EMAIL_DOMAIN` under **Edge Functions → Secrets** with the same value.
 
-### 3. Create the first school admin
+### 3. Connect the website
 
-The admin page can only be used after someone can log in, so the first
-account is made with the Python tool (Python 3, no extra packages):
+Edit `web/js/config.js` (on GitHub: open the file, press the pencil) and paste your **Project URL** and
+**publishable key** (Supabase → **Connect**, or **Settings → API Keys**). Both are safe in public.
 
-```bash
-cp scripts/.env.example scripts/.env     # then fill in URL + service_role key
-python3 scripts/import_accounts.py school-admin --username admin --name "Your Name"
-```
+The **secret key** (`sb_secret_…`) never goes in the website. On older projects the two keys are called `anon` and
+`service_role`; they work the same way here.
 
-The `service_role` key is secret. `scripts/.env` is already in `.gitignore`,
-so it is never uploaded.
+### 4. Run it on a computer
 
-### 4. Connect the website
+1. Install [Python 3](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** in the installer.
+2. Get the files: on GitHub, **Code → Download ZIP**, then **Extract All**. (Do this after step 3, or do step 3 in your copy too.)
+3. Make the first school admin, one time only:
+   - Windows: double-click `make-admin.bat`
+   - Mac or Linux: `python3 scripts/import_accounts.py school-admin`
 
-Edit `web/js/config.js` and paste your **Project URL** and **anon public key**
-(Supabase → Project Settings → API).
+   It asks for the Project URL, the secret key, a username and a password. The secret key is saved in `scripts/.env`
+   on that computer only (it is in `.gitignore`). Never send that file to anyone.
+4. Start the site:
+   - Windows: double-click `start.bat`
+   - Mac or Linux: `python3 scripts/serve.py`
 
-Try it on your computer:
+   It opens **http://localhost:8000**. Keep the black window open; close it to stop. Only that computer can open this
+   address. Phones need step 5.
 
-```bash
-python3 -m http.server 8000 --directory web
-# open http://localhost:8000
-```
+Opening `web/index.html` by double-clicking doesn't work: browsers block the site's code that way.
 
 ### 5. Put it online (free)
 

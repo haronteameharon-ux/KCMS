@@ -51,14 +51,41 @@ def load_env():
             if line and not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
                 os.environ.setdefault(key.strip(), value.strip().strip('"'))
-    missing = [k for k in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY") if not os.environ.get(k)]
-    if missing:
-        sys.exit(f"Missing {', '.join(missing)}. Fill in scripts/.env (see .env.example).")
-    return (
-        os.environ["SUPABASE_URL"].rstrip("/"),
-        os.environ["SUPABASE_SERVICE_ROLE_KEY"],
-        os.environ.get("EMAIL_DOMAIN", "kcms.school"),
-    )
+    # SUPABASE_SERVICE_ROLE_KEY is the older name of the secret key.
+    url = os.environ.get("SUPABASE_URL", "")
+    key = os.environ.get("SUPABASE_SECRET_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not url or not key or "YOUR-" in url + key:
+        if not sys.stdin.isatty():
+            sys.exit("Fill in scripts/.env first (see scripts/.env.example).")
+        url, key = ask_keys(env_file)
+    return url.rstrip("/"), key, os.environ.get("EMAIL_DOMAIN", "kcms.school")
+
+
+def clean_url(text):
+    """https://abc.supabase.co from whatever was pasted; '' if it isn't one."""
+    found = re.search(r"https://[a-z0-9-]+\.supabase\.co", text.strip(), re.I)
+    return found.group(0).lower() if found else ""
+
+
+def ask_keys(env_file):
+    print("First time on this computer. Open your project on supabase.com and copy two things.\n")
+    url = ""
+    while not url:
+        url = clean_url(input("1. Project URL (https://....supabase.co): "))
+        if not url:
+            print("   That is not a project URL. Copy it from Supabase: Connect.")
+    key = ""
+    while not key:
+        key = input("2. Secret key (Settings > API Keys, starts with sb_secret_): ").strip().strip('"')
+        if key.startswith("sb_publishable_"):
+            print("   That is the publishable key. The secret key is needed here.")
+            key = ""
+        elif not key.startswith(("sb_secret_", "eyJ")):
+            print("   That is not a secret key. It starts with sb_secret_")
+            key = ""
+    env_file.write_text(f"SUPABASE_URL={url}\nSUPABASE_SECRET_KEY={key}\nEMAIL_DOMAIN={os.environ.get('EMAIL_DOMAIN', 'kcms.school')}\n", encoding="utf-8")
+    print("   Saved in scripts/.env. Keep that file private: never send it to anyone.\n")
+    return url, key
 
 
 def make_password(length=8):
@@ -67,11 +94,10 @@ def make_password(length=8):
 
 def request(method, url, key, body=None):
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method, headers={
-        "apikey": key,
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-    })
+    headers = {"apikey": key, "Content-Type": "application/json"}
+    if not key.startswith("sb_"):                    # the older keys go in both places
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as res:
             text = res.read().decode()
@@ -83,6 +109,8 @@ def request(method, url, key, body=None):
         except (ValueError, AttributeError):
             pass
         raise RuntimeError(detail) from None
+    except urllib.error.URLError:
+        raise RuntimeError("No answer from Supabase. Check the internet and the Project URL in scripts/.env.") from None
 
 
 def create_user(base, key, domain, username, password, kind="student",
@@ -107,7 +135,11 @@ def create_user(base, key, domain, username, password, kind="student",
 
 
 def cmd_school_admin(args, base, key, domain):
-    password = args.password or getpass.getpass("Password for the school admin (min 6): ")
+    if not args.username:
+        args.username = input("Username for the school admin (for example admin): ").strip() or "admin"
+    password = args.password
+    while not password or len(password) < 6:
+        password = getpass.getpass("Password, at least 6 characters (nothing shows while you type): ")
     create_user(base, key, domain, args.username, password, kind="school_admin", full_name=args.name)
     print(f"School admin '{args.username.lower()}' created. Log in on the website with it.")
 
@@ -168,7 +200,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("school-admin", help="create a school admin account")
-    p.add_argument("--username", required=True)
+    p.add_argument("--username", help="leave out to be asked")
     p.add_argument("--password", help="leave out to type it privately")
     p.add_argument("--name", default="School Admin")
     p.set_defaults(func=cmd_school_admin)

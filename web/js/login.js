@@ -11,6 +11,7 @@ import {
   installApp, isInstalled,
 } from "./core.js";
 
+import { SUPABASE_URL } from "./config.js";
 import { photoHTML } from "./photos.js";
 import { artHTML } from "./art.js";
 
@@ -43,6 +44,8 @@ if (!isInstalled()) {
 // ---- messages from other pages ----
 if (params.has("expired")) notice("Your club admin login ended after 1 hour without activity. Enter the password again.");
 if (params.has("disabled")) notice("That account is turned off. Ask the school admin.");
+
+if (SUPABASE_URL.includes("YOUR-PROJECT")) notice("This site has no database yet, so nobody can log in. Put the Project URL and the publishable key in web/js/config.js.");
 
 function notice(text) {
   $("#notice").textContent = text;

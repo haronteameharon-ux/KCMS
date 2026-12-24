@@ -3,6 +3,11 @@
 --          and every admin login of a club can add events
 -- Run after 16_live.sql. Safe to run more than once.
 -- =====================================================================
+-- The same as in 01_base.sql, for databases made before these lines were there.
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated, service_role;
+alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
+
 alter table public.traces drop constraint if exists traces_tag_check;
 alter table public.traces add constraint traces_tag_check
   check (tag in ('trash', 'bin', 'soap', 'water', 'toilet', 'leak', 'light', 'furniture', 'insects', 'unsafe', 'other'));

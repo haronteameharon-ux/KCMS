@@ -27,6 +27,14 @@
 alter default privileges revoke execute on functions from public;
 alter default privileges in schema public revoke execute on functions from public, anon;
 
+-- New Supabase projects (and since 30 October 2026 all of them) keep new
+-- tables closed until they are opened. These lines open the tables made
+-- below to logged-in people and to the server; the rules (RLS) of each table
+-- then decide who may see or change which row.
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated, service_role;
+alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
+
 
 -- ---------------------------------------------------------------------
 -- 1. TABLES

@@ -8,7 +8,7 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v22";
+const VERSION = "kcms-v23";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;
@@ -51,6 +51,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(req, MEDIA, MAX_PHOTOS_CACHED));
   } else if (["fonts.gstatic.com", "fonts.googleapis.com", "cdn.jsdelivr.net"].includes(url.hostname)) {
     event.respondWith(cacheFirst(req, STATIC));
+  } else if (url.origin === self.location.origin && url.hostname === "localhost") {
+    event.respondWith(networkFirst(req));          // on your own computer, changes show at once
   } else if (url.origin === self.location.origin) {
     event.respondWith(staleWhileRevalidate(event, req));
   }
@@ -70,6 +72,17 @@ async function cacheFirst(req, cacheName, maxEntries) {
     try { await cache.put(req, res.clone()); if (maxEntries) trim(cache, maxEntries); } catch { /* the phone is full: still show it */ }
   }
   return res;
+}
+
+async function networkFirst(req) {
+  const cache = await caches.open(VERSION);
+  try {
+    const res = await fetch(req);
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  } catch {
+    return (await cache.match(req, { ignoreSearch: req.mode === "navigate" })) ?? new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+  }
 }
 
 async function staleWhileRevalidate(event, req) {
