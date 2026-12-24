@@ -11,7 +11,7 @@ export const isOpen = (iso) => new Date(iso) > Date.now();
 
 // Messages written in the database ("raise exception") are meant for people.
 export function dbMessage(error, fallback = "Could not save. Please try again.") {
-  if (error?.code === "P0001") return error.message;
+  if (error?.code === "P0001" || error?.code === "SAMPLE") return error.message;
   const m = error?.message ?? "";
   if (/Storage full|Weekly photo limit/i.test(m)) return m;
   if (/fetch|network|load failed/i.test(m)) return "No connection. Check your internet and try again.";

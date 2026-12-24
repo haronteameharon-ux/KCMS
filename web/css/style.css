@@ -2274,3 +2274,8 @@ body:is([data-page="club-admin"], [data-page="admin"]) .empty::before { flex: no
 }
 .field.runs { margin-top: 1rem; } .trust-note { display: flex; gap: .7rem; align-items: flex-start; margin: .7rem 0 0; padding: .8rem .9rem; border-radius: 16px; background: var(--rose-soft); color: var(--brown-deep); font-size: .88rem; } .trust-note svg { flex: none; color: var(--crimson); margin-top: .1rem; } .trust-note.hidden { display: none; }
 @media (min-width: 900px) { .sidebar > .logo { position: sticky; top: 1.15rem; } .side-nav { flex: none; position: sticky; top: calc(2.45rem + 52px); } .side-avatar { margin-top: auto; position: sticky; bottom: 1.1rem; } .jump a { padding: 0 .75rem; } }
+
+/* ---- Login page before there is a database: the sample logins ---- */
+.sample-box { margin: 0 0 1.1rem; padding: .9rem 1rem; border-radius: 16px; background: var(--rose-soft); color: var(--brown-deep); font-size: .92rem; } .sample-box p { margin: 0 0 .7rem; }
+.sample-row { display: flex; flex-wrap: wrap; gap: .45rem; } .sample-box details { margin-top: .7rem; } .sample-box summary { cursor: pointer; font-weight: 650; } .sample-box details .sample-row { margin-top: .6rem; } .sample-box .chip-btn { background: #fff; }
+body.looking .auth-card > :not(.auth-hero) { display: none; } body.looking .auth-card::after { content: "Opening KCMS…"; display: block; padding: 1.2rem 0 .4rem; text-align: center; color: var(--muted); }

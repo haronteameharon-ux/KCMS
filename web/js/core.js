@@ -2,6 +2,7 @@
 // login guard, layout (side menu / bottom menu) and helpers.
 import { artHTML, artCss } from "./art.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { isSample, sampleFetch, ONLY_LOOKING } from "./sample.js";
 import { VAPID_PUBLIC_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
 export { SCHOOL_NAME, APP_NAME };
@@ -113,12 +114,14 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 //                    without activity.
 // ------------------------------------------------------------------
 
+const S = isSample ? "kcms-sample" : "kcms";        // the sample school keeps its logins apart
+export const net = isSample ? { global: { fetch: sampleFetch } } : {};
 const STORE = {
-  student: "kcms-student",        // student session (localStorage)
-  admin: "kcms-admin",            // admin session (sessionStorage)
-  active: "kcms-active",          // which login this tab is using (sessionStorage)
-  adminSeen: "kcms-admin-seen",   // last activity of the admin login (sessionStorage)
-  accounts: "kcms-accounts",      // accounts remembered on this device (localStorage)
+  student: `${S}-student`,        // student session (localStorage)
+  admin: `${S}-admin`,            // admin session (sessionStorage)
+  active: `${S}-active`,          // which login this tab is using (sessionStorage)
+  adminSeen: `${S}-admin-seen`,   // last activity of the admin login (sessionStorage)
+  accounts: `${S}-accounts`,      // accounts remembered on this device (localStorage)
 };
 export const CLUB_ADMIN_IDLE_MS = 60 * 60 * 1000; // 1 hour
 
@@ -126,6 +129,7 @@ const clients = {};
 export function getClient(which) {
   if (!clients[which]) {
     clients[which] = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      ...net,
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -162,6 +166,7 @@ function saveAccounts(list) {
   localStorage.setItem(STORE.accounts, JSON.stringify(list.slice(0, 6)));
 }
 export function rememberAccount(account) {
+  if (isSample) return;
   saveAccounts([account, ...rememberedAccounts().filter((a) => a.id !== account.id)]);
 }
 export async function forgetAccount(id) {
@@ -184,6 +189,7 @@ function adminIdleTooLong() {
 // student or an admin, and keeps the login in the right place.
 export async function signIn(username, password) {
   const temp = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    ...net,
     auth: { persistSession: false, autoRefreshToken: false, storageKey: "kcms-temp" },
   });
   const { data, error } = await temp.auth.signInWithPassword({ email: usernameToEmail(username), password });
@@ -303,6 +309,7 @@ export function toast(message, type = "ok") {
 export function showError(error, fallback = "Something went wrong. Please try again.") {
   console.error(error);
   const msg = error?.message || "";
+  if (msg === ONLY_LOOKING) return toast(msg, "error");
   if (/row-level security|permission denied/i.test(msg)) toast("You don't have permission to do that.", "error");
   else if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) toast("No connection. Check your internet and try again.", "error");
   else if (/duplicate key/i.test(msg)) toast("That already exists.", "error");
@@ -662,7 +669,7 @@ export function passwordDialog(profile) {
     if (pw !== form.new2.value) return form.showError("The two new passwords are not the same.");
     if (pw === old) return form.showError("Choose a password that is different from the current one.");
     await busy(e.submitter, async () => {
-      const temp = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "kcms-check" } });
+      const temp = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { ...net, auth: { persistSession: false, autoRefreshToken: false, storageKey: "kcms-check" } });
       const { error: wrong } = await temp.auth.signInWithPassword({ email: usernameToEmail(profile.username), password: old });
       if (wrong) return form.showError(/fetch|network/i.test(wrong.message) ? "No connection. Check your internet and try again." : "The current password is not right.");
       temp.auth.signOut({ scope: "local" }).catch(() => {});

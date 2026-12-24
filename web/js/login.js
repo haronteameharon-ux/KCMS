@@ -11,7 +11,7 @@ import {
   installApp, isInstalled,
 } from "./core.js";
 
-import { SUPABASE_URL } from "./config.js";
+import { isSample, sampleAccounts, SAMPLE_PASSWORD } from "./sample.js";
 import { photoHTML } from "./photos.js";
 import { artHTML } from "./art.js";
 
@@ -45,7 +45,23 @@ if (!isInstalled()) {
 if (params.has("expired")) notice("Your club admin login ended after 1 hour without activity. Enter the password again.");
 if (params.has("disabled")) notice("That account is turned off. Ask the school admin.");
 
-if (SUPABASE_URL.includes("YOUR-PROJECT")) notice("This site has no database yet, so nobody can log in. Put the Project URL and the publishable key in web/js/config.js.");
+if (isSample) showSamples();
+
+// No database yet: say which logins open the sample school (see sample.js).
+async function showSamples() {
+  const box = document.createElement("div"); box.className = "sample-box"; $("#login-form").before(box);
+  const chip = (a, text) => `<button type="button" class="chip-btn" data-sample="${esc(a.username)}">${esc(text)}</button>`;
+  try {
+    const list = (await sampleAccounts()).filter((a) => a.open), clubs = list.filter((a) => a.kind === "club_admin"), one = (k) => list.find((a) => a.kind === k);
+    box.innerHTML = `<p><b>Just looking?</b> Type <b>student</b> and <b>${SAMPLE_PASSWORD}</b>, or tap one. The people are made up and nothing is saved.</p>
+      <div class="sample-row">${chip(one("student"), "Student")}${chip(one("school_admin"), "School admin")}</div>
+      <details><summary>${clubs.length} club admins</summary><div class="sample-row">${clubs.map((a) => chip(a, a.username)).join("")}</div></details>`;
+  } catch { box.innerHTML = `<p>No connection. Check your internet and reload the page.</p>`; }
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sample]"); if (!b) return;
+    form.username.value = b.dataset.sample; form.password.value = SAMPLE_PASSWORD; form.requestSubmit();
+  });
+}
 
 function notice(text) {
   $("#notice").textContent = text;
@@ -74,21 +90,29 @@ async function studentStillLoggedIn(id) {
 }
 
 // ---- first visit of the page: decide what to show ----
-const accounts = rememberedAccounts();
+const accounts = isSample ? [] : rememberedAccounts();
 
 // Older saved student login that isn't in the list yet.
-const savedStudent = storedStudentId();
+const savedStudent = isSample ? null : storedStudentId();
 if (savedStudent && !accounts.some((a) => a.id === savedStudent)) {
   const { data: p } = await getClient("student").from("profiles")
     .select("id, username, full_name, kind").eq("id", savedStudent).maybeSingle();
   if (p) { rememberAccount({ id: p.id, username: p.username, name: p.full_name, kind: p.kind, club: "" }); accounts.unshift(rememberedAccounts()[0]); }
 }
 
+// index.html?look=student (or admin, sport-admin, ...) opens the sample school
+// straight away, without the login. It does nothing once there is a database.
+const look = isSample && /^[a-z.-]{2,40}$/.test(params.get("look") ?? "") ? params.get("look") : "";
 const hasAdminAccount = accounts.some((a) => a.kind !== "student");
 const quiet = !params.has("switch") && !params.has("expired") && !params.has("disabled");
 
 // Only a student account on this device and it's still logged in: go straight in.
-if (quiet && !hasAdminAccount && savedStudent && await studentStillLoggedIn(savedStudent)) {
+if (look) {
+  document.body.classList.add("looking");
+  signIn(look, SAMPLE_PASSWORD)
+    .then((p) => enter(p.kind === "student" ? "student" : "admin", p.kind))
+    .catch(() => { document.body.classList.remove("looking"); showForm(null); });
+} else if (quiet && !hasAdminAccount && savedStudent && await studentStillLoggedIn(savedStudent)) {
   await enter("student", "student");
 } else if (accounts.length) {
   showPicker();

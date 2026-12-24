@@ -289,6 +289,7 @@ supabase/functions/send-push         server function that sends phone notificati
 web/campus.html             Trace it on the 3D campus map (js/campus-*.js, js/trace.js)
 web/img/photos              real photos that are part of the site (js/photos.js says who took them)
 web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
+web/js/sample.js, web/sample/  the sample school, used only before there is a database
 web/sw.js                   speed cache (app files, fonts, photos)
 media/                      the video and the posters to share (not part of the website)
 start.bat, make-admin.bat   Windows: double-click to open KCMS on a computer, and to make the first school admin
@@ -298,6 +299,17 @@ scripts/
 ```
 
 ## Setup (about 30 minutes)
+
+### Look around first (no database, no login)
+
+Until `web/js/config.js` has a real address, the site shows a made-up sample school. Nothing is saved. Add the account
+to the address to go straight in:
+
+- `look.html?as=student`, `look.html?as=admin` (school admin)
+- `look.html?as=sport-admin`, or any other club login from the table above
+
+On the login page the same accounts open with the password `1234`. All of this switches itself off when the database is
+connected.
 
 ### 1. Create the database
 

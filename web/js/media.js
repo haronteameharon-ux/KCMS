@@ -4,6 +4,7 @@
 // Supabase to Cloudflare R2 later only means changing the three
 // functions at the bottom (upload, publicUrl, remove).
 import { sb } from "./core.js";
+import { isSample, samplePhoto } from "./sample.js";
 
 // "full"  = shown in the viewer and downloaded. Big and sharp, but far
 //           smaller than the phone's original file.
@@ -96,6 +97,7 @@ export async function upload(path, blob) {
 
 export function publicUrl(path) {
   if (!path) return "";
+  if (isSample) return samplePhoto(path);
   return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
