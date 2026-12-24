@@ -11,6 +11,7 @@ import {
 } from "./charity.js";
 import { publicUrl } from "./media.js";
 import { photoHTML, photoUrl, TAB_PHOTO } from "./photos.js";
+import { artHTML, artCss, clubArt, TAB_ART } from "./art.js";
 import { growFrom, share, slideIn, calm } from "./live.js";
 import { loadCalendar, timeOf } from "./calendar.js";
 import { todayISO, addDays, shortDay, headHTML } from "./kit.js";
@@ -128,6 +129,7 @@ async function renderHero() {
   if (isStudent) actions += `<button class="btn ghost" data-action="share">${icon("share", 17)} Share</button>`;
   hero.innerHTML = `
     ${club.cover ? `<div class="hero-photo" ${again ? "" : "data-first"}>${photoHTML(club.cover, { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}
+    ${artHTML(clubArt(club.slug), { big: true, cls: "hero-art float", eager: true })}
     <div class="hero-in">
     <div class="meta">
       <span class="chip light">${members} ${members === 1 ? "member" : "members"}</span>
@@ -250,6 +252,7 @@ async function showTab(key) {
   const ph = TAB_PHOTO[key];
   body.classList.toggle("tab-photo", !!ph);
   body.style.setProperty("--tab-photo", ph ? `url("${photoUrl(ph, innerWidth < 640 ? 800 : 1200)}")` : "none");
+  for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "gem"));
   const banner = BANNERS[key];
   $("#tab-banner").className = banner ? "tab-photo" : "";
   $("#tab-banner").style.setProperty("--tab-photo", body.style.getPropertyValue("--tab-photo"));

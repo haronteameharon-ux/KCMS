@@ -9,6 +9,8 @@ import { photoHTML } from "./photos.js";
 import { countUp, ringHTML, num, weather, rememberCard, liveChip, slideIn, calm } from "./live.js";
 import { mountCalendar } from "./calendar.js";
 import { timeLeft, plural } from "./kit.js";
+import { artHTML, clubArt, DO_ART } from "./art.js";
+import { maybeWelcome } from "./welcome.js";
 
 const SCHOOL_AT = [13.49, 39.47];                       // Mekelle, for the weather
 const profile = await requireUser(["student"]);
@@ -97,7 +99,7 @@ const DO = {
 let order = [];
 const cardHTML = (t, i) => `
   <article class="focus-card" data-i="${i}" style="${clubStyle({ color: t.color })};--p:${i}" ${i ? "inert" : ""}>
-    ${photoHTML(t.cover, { sizes: "(min-width: 900px) 620px, 92vw", max: 960, eager: i === 0, alt: "" })}
+    ${photoHTML(t.cover, { sizes: "(min-width: 900px) 620px, 92vw", max: 960, eager: i === 0, alt: "" })}${artHTML(DO_ART[t.kind], { cls: "float", eager: i === 0 })}
     <div class="focus-in">
       <div class="k-chips"><span class="chip light">${esc(DO[t.kind][1])}</span>${t.closes_at ? `<span class="chip light">${icon("clock", 13)} ${timeLeft(t.closes_at)}</span>` : ""}</div>
       <h2>${esc(t.title)}</h2><p>${esc(t.club_name)}</p>
@@ -115,7 +117,7 @@ function drawToday(list) {
   } else {
     const joined = [...mine.values()].includes("approved");
     box.className = "focus-stack";
-    box.innerHTML = `<article class="focus-card calm-card">${photoHTML(joined ? "photo:highlands" : "photo:lecture", { sizes: "(min-width: 900px) 620px, 92vw", max: 960, alt: "" })}<div class="focus-in">
+    box.innerHTML = `<article class="focus-card calm-card">${photoHTML(joined ? "photo:highlands" : "photo:lecture", { sizes: "(min-width: 900px) 620px, 92vw", max: 960, alt: "" })}${artHTML(list.length ? "trophy" : joined ? "clock" : "mark", { cls: "float" })}<div class="focus-in">
       <h2>${list.length ? "All done for today" : joined ? "Nothing to do right now" : "Find your first club"}</h2>
       <p>${list.length ? "You did everything that was open. Well done." : joined ? "New votes, challenges and quizzes from your clubs show up here." : "Join a club and its votes, challenges and events will show up here."}</p>
       <div class="focus-foot">${joined ? `<a class="btn primary" href="me.html">See my progress</a>` : `<a class="btn primary" href="#all-clubs">Look at the clubs</a>`}</div></div></article>`;
@@ -149,7 +151,7 @@ function clubCard(club, { row = false } = {}) {
   const status = mine.get(club.id), n = counts.get(club.id) ?? 0;
   return `
     <a class="club-card" data-grow="${esc(club.slug)}" href="club.html?c=${encodeURIComponent(club.slug)}" style="${clubStyle(club)}">
-      ${photoHTML(club.cover, { sizes: row ? "260px" : "(min-width: 1100px) 340px, (min-width: 640px) 45vw, 92vw", max: 960, alt: "" })}
+      ${photoHTML(club.cover, { sizes: row ? "260px" : "(min-width: 1100px) 340px, (min-width: 640px) 45vw, 92vw", max: 960, alt: "" })}${artHTML(clubArt(club.slug))}
       <div class="club-in">
         <h3>${esc(club.name)}</h3>
         <p>${esc(club.tagline || WORDS(club).slice(0, 3).join(", ") || club.description)}</p>
@@ -164,7 +166,7 @@ function renderClubs() {
   const q = $("#club-search").value.trim().toLowerCase();
   const list = clubs.filter((c) => (filter === "all" || (filter === "mine") === mine.has(c.id)) && (!q || `${c.name} ${c.tagline} ${c.description} ${WORDS(c).join(" ")}`.toLowerCase().includes(q)));
   $("#club-grid").innerHTML = list.length ? list.map((c) => clubCard(c)).join("")
-    : emptyHTML(q ? "No club matches your search." : filter === "mine" ? "You haven't joined a club yet. Press All and look around." : filter === "new" ? "You're in every club!" : "No clubs yet.");
+    : emptyHTML(q ? "No club matches your search." : filter === "mine" ? "You haven't joined a club yet. Press All and look around." : filter === "new" ? "You're in every club!" : "No clubs yet.", q ? "search" : "mark");
 }
 $("#club-search").addEventListener("input", renderClubs);
 $("#club-filter").addEventListener("click", (e) => {
@@ -215,7 +217,7 @@ function render() {
           : { label: "School", style: "background:var(--sky);color:var(--sky-ink)" };
         return announcementHTML(a, { source });
       }).join("")
-    : emptyHTML("No announcements yet. Join a club to see its news here.");
+    : emptyHTML("No announcements yet. Join a club to see its news here.", "megaphone");
 }
 
 // ---------------------------------------------------------------- Start (last, when every part above is ready)
@@ -227,3 +229,4 @@ await load();
 // Reminders for events tomorrow (also sent every morning by the database).
 sb.rpc("event_reminders").then(() => {}, () => {});
 liveNow(); setInterval(() => { if (!document.hidden) liveNow(); }, 45000);
+if (!location.hash) maybeWelcome(profile);

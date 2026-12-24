@@ -61,10 +61,18 @@ const L = {
 };
 export const PHOTOS = Object.fromEntries(Object.entries(L).map(([k, [id, alt, by, focus]]) => [k, { id, alt, by, focus: focus ?? "50% 50%" }]));
 
+// Our own 3D pictures, one for each club. They are part of the site, so they
+// also stand in for a photo that can't load (no internet, or a blocked site).
+const D3 = { sport: "Balls and a trophy", art: "Palette, camera and microphone", charity: "Heart in a gift box", health: "Plants in pots", girls: "Graduation cap on a book", science: "Flask, bulb and gear", civics: "Ballot box and megaphone", explorer: "Map and compass", english: "Open book and pencil" };
+for (const [k, alt] of Object.entries(D3)) PHOTOS[`3d-${k}`] = { local: `img/covers/${k}.webp`, alt, by: "KCMS", focus: "50% 50%" };
+const STAND_IN = [[/foot|basket|volley|athlet|tennis/, "sport"], [/chess|lab|science|microscope|circuit|laptop/, "science"], [/art|newspaper/, "art"], [/book|library|writing|pen$|microphone/, "english"], [/debate|vote/, "civics"], [/plant|seed|tree|hand/, "health"], [/class|lecture|gradua/, "girls"], [/explor|compass|map|magni|mountain|highland/, "explorer"], [/charity|food/, "charity"]];
+const standIn = (name) => { const hit = STAND_IN.find(([re]) => re.test(name)); return hit ? `img/covers/${hit[1]}.webp` : ""; };
+
 // Phones set to save data get smaller, lighter photos.
 const saver = navigator.connection?.saveData === true;
 export const photoUrl = (name, w = 900) => {
   const p = PHOTOS[name];
+  if (p?.local) return new URL(p.local, document.baseURI).href;
   return p ? `https://images.unsplash.com/photo-${p.id}?w=${saver ? Math.min(w, 480) : w}&q=${saver ? 45 : 68}&auto=format&fit=crop` : "";
 };
 // "photo:football" -> built-in photo; "club/3/..." -> the club's own upload.
@@ -77,11 +85,15 @@ export function photoHTML(ref, { sizes = "100vw", max = 1400, eager = false, cls
   const p = PHOTOS[refName(ref)];
   if (!p && ref.startsWith("photo:")) return "";
   const widths = [360, 640, 960, 1400].filter((w) => w <= max);
-  return `<img class="ph ${cls}" data-ph src="${esc(refUrl(ref, Math.min(max, 960)))}" ${p ? `srcset="${widths.map((w) => `${esc(photoUrl(refName(ref), w))} ${w}w`).join(", ")}" sizes="${sizes}" style="object-position:${p.focus}"` : ""}
+  return `<img class="ph ${cls}" data-ph ${p && !p.local ? `data-fb="${standIn(refName(ref))}"` : ""} src="${esc(refUrl(ref, Math.min(max, 960)))}" ${p && !p.local ? `srcset="${widths.map((w) => `${esc(photoUrl(refName(ref), w))} ${w}w`).join(", ")}" sizes="${sizes}" style="object-position:${p.focus}"` : ""}
     alt="${esc(alt ?? p?.alt ?? "")}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 document.addEventListener("load", (e) => { if (e.target.matches?.("img[data-ph]")) e.target.classList.add("in"); }, true);
-document.addEventListener("error", (e) => { if (e.target.matches?.("img[data-ph]")) e.target.remove(); }, true);
+document.addEventListener("error", (e) => {
+  const img = e.target; if (!img.matches?.("img[data-ph]")) return;
+  const fb = img.dataset.fb; if (!fb) return img.remove();
+  delete img.dataset.fb; img.removeAttribute("srcset"); img.src = fb;
+}, true);
 
 // Photo behind the heading of each club page.
 export const TAB_PHOTO = {

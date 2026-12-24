@@ -196,5 +196,5 @@ export async function mountTrace(el, { club, profile, isAdmin = false, placesLis
   });
 
   await load();
-  return { reload: load, destroy: () => view?.destroy() };
+  return { reload: load, destroy: () => view?.destroy(), view };
 }

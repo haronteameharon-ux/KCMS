@@ -113,3 +113,15 @@ export async function weather(lat, lon) {
 }
 export const liveChip = (text = "Live") => `<span class="live-chip"><i></i>${esc(text)}</span>`;
 export { icon };
+
+// Cards tilt a little towards the pointer, like something you can pick up.
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !calm()) {
+  const sel = ".club-card, .sp-card, .badge.got"; let el = null, raf = 0;
+  const flat = () => { if (!el) return; el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); el.classList.remove("tilting"); el = null; };
+  document.addEventListener("pointermove", (e) => {
+    const card = e.target.closest?.(sel); if (card !== el) flat(); if (!card) return;
+    el = card; cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => { if (el !== card) return; const r = card.getBoundingClientRect(); card.classList.add("tilting"); card.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - .5) * 9}deg`); card.style.setProperty("--rx", `${(.5 - (e.clientY - r.top) / r.height) * 9}deg`); });
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", flat);
+}

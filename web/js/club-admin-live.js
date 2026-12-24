@@ -7,6 +7,7 @@ import { photoHTML, COVER_CHOICES } from "./photos.js";
 import { eventWhen, eventOver, dateBadge } from "./events.js";
 import { barsHTML } from "./charts.js";
 import { countUp, num } from "./live.js";
+import { PLACE_NAMES } from "./campus-places.js";
 
 const TODO = {
   requests: ["person wants to join", "people want to join", "#requests-panel", "users"], posts: ["post to check", "posts to check", "#board-panels", "chat"],
@@ -40,7 +41,7 @@ const tools = (id) => `<button type="button" class="icon-btn" data-edit="${id}" 
 
 // ---------------------------------------------------------------- Club photo
 export function coverDialog(club, profile, done) {
-  const form = openDialog({ title: "Club photo", submitLabel: "Use this photo", body: `
+  const form = openDialog({ title: "Club photo", submitLabel: "Use this photo", art: "camera", body: `
     <p class="muted small" style="margin-top:0">This photo is behind your club's name everywhere. Choose one of ours, or your own.</p>
     <label class="drop" style="padding:.9rem"><input type="file" accept="image/*" data-file><span><b>Upload your own photo</b><small data-st>A wide photo works best. Ask the people in it first.</small></span></label>
     <div data-mine></div>
@@ -106,7 +107,7 @@ function eventForm(club, profile, e, done) {
       { name: "title", label: "What is it?", max: 100, required: true, minLength: 3, value: e?.title, placeholder: "Science fair" },
       { name: "starts_at", label: "Starts", type: "datetime", required: true, value: e?.starts_at ?? inDays(7, 15), half: true },
       { name: "ends_at", label: "Ends", type: "datetime", value: e?.ends_at, half: true },
-      { name: "place", label: "Where", max: 80, value: e?.place, placeholder: "Main hall", half: true },
+      { name: "place", label: "Where", max: 80, value: e?.place, placeholder: "Hall", half: true, suggest: PLACE_NAMES },
       { name: "spots", label: "Places (0 = no limit)", type: "number", min: 0, max: 5000, value: e?.spots ?? 0, half: true },
       { name: "description", label: "What happens there?", type: "textarea", rows: 4, max: 2000, value: e?.description },
       { name: "photo", label: "Photo or poster", type: "photo", value: e?.photo_thumb_path, hint: "Optional. Counts in your weekly 10 photos." },
@@ -159,7 +160,7 @@ function sportForm(club, k, position, done) {
       { name: "name", label: "Sport", max: 40, required: true, minLength: 2, value: k?.name, placeholder: "Handball" },
       { name: "tagline", label: "One line about it", max: 120, value: k?.tagline },
       { name: "training", label: "Training days and time", max: 120, value: k?.training, placeholder: "Tuesday and Thursday, 4:30 pm" },
-      { name: "place", label: "Place", max: 80, value: k?.place, placeholder: "Lower field", half: true },
+      { name: "place", label: "Place", max: 80, value: k?.place, placeholder: "Football field", half: true, suggest: PLACE_NAMES },
       { name: "coach", label: "Coach or captain", max: 80, value: k?.coach, half: true },
       { name: "description", label: "Rules, what to bring", type: "textarea", rows: 3, max: 1000, value: k?.description },
       { name: "photo", label: "Photo", type: "pick", options: ["", ...SPORT_PHOTOS], value: k?.photo ?? "" },

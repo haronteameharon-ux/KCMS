@@ -6,8 +6,8 @@
 export const C = {
   ground: 0xe7e0d1, board: 0xcdbd9c, wall: "#f3eee5", win: "#6c7581",
   roof: 0xc77b5d, roofMain: 0xcc6f4f, roofPink: 0xc49c99, roofMetal: 0xd0d4d7, roofGrey: 0xaba69f, roofBrown: 0xa97c61,
-  pave: 0xdcd5c8, asphalt: 0xc9c6c0, road: 0xd2cdc3, track: 0xd8c7a6, grass: 0xd6d9ba, garden: 0xb9cba3, lawn: 0x9fbf8a,
-  gravel: 0xe3d3ad, redfield: 0xe0bfb2, field: 0xd5c4a0, water: 0x8eb7c3, canopy: 0x8ea77a, palm: 0x7b9866, wind: 0x6f8b5d,
+  pave: 0xc9bfae, asphalt: 0xaaa59d, road: 0xb9b2a6, track: 0xcbb78f, grass: 0xbfc795, garden: 0xa3bb86, lawn: 0x8db471,
+  gravel: 0xd6c39a, redfield: 0xcf9c89, field: 0xcdb78d, water: 0x8eb7c3, canopy: 0x8ea77a, palm: 0x7b9866, wind: 0x6f8b5d,
   trunk: 0x86705e, thatch: 0xc8ad6e, tap: 0x2f7fd8, rust: 0x9c6b4a,
 };
 
@@ -98,3 +98,10 @@ export function nearestPlace(x, z) {
 
 // Place names for pickers (each name once, sorted).
 export const PLACE_NAMES = [...new Set(PLACES.map((p) => p.name))].sort((a, b) => a.localeCompare(b));
+
+// Which place a text such as "Main hall" or "STEM lab 2" means, if any.
+const ALSO = [["football", /football|soccer|pitch|main field|sports? field|stadium/], ["court", /court|basketball|volleyball/], ["gym", /\bgym|table tennis|chess/], ["alula", /alula|caf[eé]\b/], ["greathall", /cafeteria|dining|canteen/], ["library", /librar/], ["stem", /\bstem\b|\blabs?\b|laborator|computer/], ["redfield", /red ?field/], ["stage", /\bstage\b|amphi/], ["hall", /\bhall\b|auditorium|assembly/], ["roundgarden", /round garden|\bcircle\b/], ["park", /\bpark\b/], ["clinic", /clinic|nurse/], ["gate", /\bgate\b/], ["parking", /parking/], ["avenue", /avenue|park strip/], ["farms", /\bfarm/], ["greenhouse", /greenhouse/], ["main", /main (school )?building|class ?room|\bclass\b|\broom\b/]];
+export function placeFor(text) {
+  const t = String(text ?? "").toLowerCase(); if (!t.trim()) return null;
+  return PLACES.find((p) => t.includes(p.name.toLowerCase()) && p.name !== "Park" && p.name !== "Hall")?.id ?? ALSO.find(([, re]) => re.test(t))?.[0] ?? null;
+}

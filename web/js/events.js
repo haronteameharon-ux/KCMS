@@ -7,6 +7,8 @@ import { nl, plural, isStudent, isOpen, must, act, headHTML, pillsHTML, panelEmp
 import { photoHTML } from "./photos.js";
 import { addToCalendar, share, confetti, countUp, num } from "./live.js";
 import { dayOf, timeOf } from "./calendar.js";
+import { placeFor } from "./campus-places.js";
+import { artHTML, sportArt } from "./art.js";
 
 const part = (iso, o) => new Date(iso).toLocaleDateString(undefined, { timeZone: "Africa/Addis_Ababa", ...o });
 export const eventOver = (e) => !isOpen(e.ends_at ?? new Date(+new Date(e.starts_at) + 2 * 3600e3).toISOString());
@@ -54,12 +56,14 @@ export async function showEvents(box, ctx) {
   };
   draw();
 }
+// The place, with a way to see it on the 3D map when the map knows it.
+export const whereHTML = (place) => { const at = placeFor(place); return `${icon("pin", 13)} ${at ? `<a class="where" href="campus.html#${at}" title="See it on the 3D map">${esc(place)}</a>` : esc(place)}`; };
 function eventCard(e, { student, big }) {
   const over = eventOver(e), full = e.spots && Number(e.going) >= e.spots, left = e.spots ? Math.max(0, e.spots - e.going) : null;
   return `<article class="panel ev-card ${big ? "big" : ""} ${over ? "over" : ""}" data-event="${e.id}">
     ${e.photo_path ? `<button type="button" class="ev-photo" data-photo aria-label="See the photo of ${esc(e.title)}"><img src="${esc(publicUrl(big ? e.photo_path : e.photo_thumb_path))}" alt="" loading="lazy"></button>` : ""}
     <div class="ev-in">
-      <div class="ev-top">${dateBadge(e.starts_at)}<div><h3>${esc(e.title)}</h3><p class="muted small">${eventWhen(e)}${e.place ? `<br>${icon("pin", 13)} ${esc(e.place)}` : ""}</p></div></div>
+      <div class="ev-top">${dateBadge(e.starts_at)}<div><h3>${esc(e.title)}</h3><p class="muted small">${eventWhen(e)}${e.place ? `<br>${whereHTML(e.place)}` : ""}</p></div></div>
       ${e.description ? `<p class="k-body">${nl(e.description)}</p>` : ""}
       <div class="k-chips">${over ? `<span class="chip off">Over</span>` : `<span class="chip gold">${countdown(e.starts_at)}</span>`}<span class="chip">${over ? `${plural(e.going, "person", "people")} came` : `${plural(e.going, "person", "people")} coming`}</span>${!over && left !== null ? `<span class="chip ${left ? "" : "off"}">${left ? `${plural(left, "place")} left` : "Full"}</span>` : ""}</div>
       ${e.spots && !over ? `<div class="pj-bar"><i style="--w:${Math.min(100, (e.going / e.spots) * 100)}%"></i></div>` : ""}
@@ -101,7 +105,7 @@ export async function showSports(box, ctx) {
 export function sportCard(k, student) {
   const fact = (ic, text) => (text ? `<li>${icon(ic, 15)} ${esc(text)}</li>` : "");
   return `<article class="sp-card ${k.mine ? "mine" : ""}">
-    <div class="sp-photo">${photoHTML(k.photo, { sizes: "(min-width: 1100px) 380px, (min-width: 640px) 46vw, 92vw", max: 960 })}<div><h3>${esc(k.name)}</h3><span class="chip light">${icon("users", 13)} ${num(k.players)} ${Number(k.players) === 1 ? "player" : "players"}</span></div></div>
+    <div class="sp-photo">${photoHTML(k.photo, { sizes: "(min-width: 1100px) 380px, (min-width: 640px) 46vw, 92vw", max: 960 })}${artHTML(sportArt(k), { cls: "float" })}<div><h3>${esc(k.name)}</h3><span class="chip light">${icon("users", 13)} ${num(k.players)} ${Number(k.players) === 1 ? "player" : "players"}</span></div></div>
     <div class="sp-in">
       ${k.tagline ? `<p class="sp-line">${esc(k.tagline)}</p>` : ""}
       ${k.description ? `<p class="k-body">${nl(k.description)}</p>` : ""}

@@ -3,9 +3,11 @@ import { sb, $, esc, requireUser, renderShell, cacheGet, cacheSet, emptyHTML } f
 import { FAQ_TOPICS } from "./help.js";
 import { PHOTOS } from "./photos.js";
 import { nl } from "./kit.js";
+import { artHTML } from "./art.js";
 
 const profile = await requireUser();
 renderShell(profile, { active: "", crumbs: ["KCMS", "Help"] });
+$(".help-hero").insertAdjacentHTML("beforeend", artHTML("chat", { big: true, cls: "float", eager: true }));
 let items = cacheGet("faq") ?? [];
 function draw() {
   const q = $("#help-search").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
@@ -16,7 +18,7 @@ function draw() {
     const list = items.filter((f) => f.topic === k && hit(f));
     return list.length ? `<section class="faq-part"><h2>${esc(label)}</h2><div class="panel">${list.map((f) => `<details class="faq" ${q ? "open" : ""}><summary>${esc(f.question)}</summary><div><p>${nl(f.answer)}</p></div></details>`).join("")}</div></section>` : "";
   }).join("");
-  $("#faq").innerHTML = html || `<div class="panel">${emptyHTML(items.length ? "No question matches. Try one shorter word." : "No questions yet.")}</div>`;
+  $("#faq").innerHTML = html || `<div class="panel">${emptyHTML(items.length ? "No question matches. Try one shorter word." : "No questions yet.", "search")}</div>`;
 }
 if (items.length) draw();
 $("#help-search").addEventListener("input", draw);

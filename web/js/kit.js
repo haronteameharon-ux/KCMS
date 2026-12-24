@@ -49,7 +49,7 @@ export const headHTML = (title, text, action = "") => `
 export const pillsHTML = (attr, list, active, label = "Show") => `
   <div class="tabs-pill k-pills" role="tablist" aria-label="${label}">${list.map(([k, text]) =>
     `<button type="button" role="tab" aria-selected="${k === active}" data-${attr}="${esc(k)}" class="${k === active ? "active" : ""}">${esc(text)}</button>`).join("")}</div>`;
-export const panelEmpty = (text) => `<div class="panel">${emptyHTML(text)}</div>`;
+export const panelEmpty = (text, art = "") => `<div class="panel">${emptyHTML(text, art)}</div>`;
 export const nameOf = (r) => (r.author ? `${esc(r.author)}${r.grade ? ` <span class="muted">· ${esc(r.grade)}</span>` : ""}` : "Name hidden");
 
 // Points table (challenges, exploration, guessing game).
@@ -87,7 +87,7 @@ export function formDialog({ title, intro = "", fields, submitLabel = "Save", on
       case "number": return `<input ${common} type="number" inputmode="numeric" min="${f.min ?? 0}" max="${f.max ?? 100000}" value="${esc(v)}">`;
       case "datetime": return `<input ${common} type="datetime-local" value="${v ? esc(localInput(new Date(v))) : ""}">`;
       case "date": return `<input ${common} type="date" value="${esc(v)}" ${f.min ? `min="${f.min}"` : ""} ${f.maxDate ? `max="${f.maxDate}"` : ""}>`;
-      default: return `<input ${common} type="${f.type === "url" ? "url" : "text"}" value="${esc(v)}">`;
+      default: return `<input ${common} type="${f.type === "url" ? "url" : "text"}" value="${esc(v)}" ${f.suggest ? `list="${id(f)}-list" autocomplete="off"` : ""}>${f.suggest ? `<datalist id="${id(f)}-list">${f.suggest.map((o) => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`;
     }
   };
   const row = (f) => {

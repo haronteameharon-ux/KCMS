@@ -1,5 +1,6 @@
 // Shared code for every page: database clients, remembered accounts,
 // login guard, layout (side menu / bottom menu) and helpers.
+import { artHTML, artCss } from "./art.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { VAPID_PUBLIC_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
@@ -331,8 +332,8 @@ export async function manageAccounts(payload) {
   return data;
 }
 
-export function emptyHTML(text) {
-  return `<p class="empty">${esc(text)}</p>`;
+export function emptyHTML(text, art = "") {
+  return `<p class="empty" ${art ? `style="--tab-art:${esc(artCss(art))}"` : ""}>${esc(text)}</p>`;
 }
 
 // ------------------------------------------------------------------
@@ -642,7 +643,7 @@ function initOffline() {
 // Change your own password: the current one is checked first.
 export function passwordDialog(profile) {
   const form = openDialog({
-    title: "Change password", submitLabel: "Change password",
+    title: "Change password", submitLabel: "Change password", art: "lock",
     body: `
       <div class="field"><label for="pw-old">Current password</label><input id="pw-old" name="old" type="password" autocomplete="current-password" required></div>
       <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="new1" type="password" autocomplete="new-password" minlength="8" required>
@@ -736,13 +737,13 @@ export function announcementHTML(a, { canDelete = false, source = "" } = {}) {
 }
 
 // Simple modal dialog. Returns the form element.
-export function openDialog({ title, body, submitLabel = "Save", danger = false }) {
+export function openDialog({ title, body, submitLabel = "Save", danger = false, art = "" }) {
   const dlg = document.createElement("dialog");
   dlg.className = "dialog";
   dlg.innerHTML = `
     <form method="dialog" novalidate>
       <div class="dialog-head">
-        <h2>${esc(title)}</h2>
+        ${artHTML(art, { cls: "dialog-art", eager: true })}<h2>${esc(title)}</h2>
         <button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
       </div>
       <div class="dialog-body">${body}</div>
