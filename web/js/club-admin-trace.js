@@ -1,4 +1,4 @@
-// Health admin: all Trace it tags with who posted them, mark fixed or delete.
+// Health admin: every Trace it report with who sent it; mark it fixed or delete it.
 import { $, canRun } from "./core.js";
 import { mountTrace } from "./trace.js";
 

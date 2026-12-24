@@ -7,7 +7,6 @@ import { nl, plural, isStudent, isOpen, must, act, headHTML, pillsHTML, panelEmp
 import { photoHTML } from "./photos.js";
 import { addToCalendar, share, confetti, countUp, num } from "./live.js";
 import { dayOf, timeOf } from "./calendar.js";
-import { placeFor } from "./campus-places.js";
 import { artHTML, sportArt } from "./art.js";
 
 const part = (iso, o) => new Date(iso).toLocaleDateString(undefined, { timeZone: "Africa/Addis_Ababa", ...o });
@@ -56,8 +55,7 @@ export async function showEvents(box, ctx) {
   };
   draw();
 }
-// The place, with a way to see it on the 3D map when the map knows it.
-export const whereHTML = (place) => { const at = placeFor(place); return `${icon("pin", 13)} ${at ? `<a class="where" href="campus.html#${at}" title="See it on the 3D map">${esc(place)}</a>` : esc(place)}`; };
+export const whereHTML = (place) => `${icon("pin", 13)} ${esc(place)}`;
 function eventCard(e, { student, big }) {
   const over = eventOver(e), full = e.spots && Number(e.going) >= e.spots, left = e.spots ? Math.max(0, e.spots - e.going) : null;
   return `<article class="panel ev-card ${big ? "big" : ""} ${over ? "over" : ""}" data-event="${e.id}">

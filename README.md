@@ -2,7 +2,7 @@
 
 Kallamino Club Management System: one place for the school's clubs.
 Students log in, see their clubs and the news, and ask to join new
-clubs. Each club has its own admin login, and the school has one big
+clubs. Each club has its own admin logins, and the school has one big
 admin page.
 
 Nothing about the clubs is written into the code. Clubs, logins and
@@ -14,7 +14,7 @@ admin pages.
 | Account | Can do | Can't do |
 |---|---|---|
 | **Student** | Log in (stays logged in on the device), see all clubs, ask to join, cancel or leave, read school news and news of clubs they're in | See inside clubs they haven't joined |
-| **Club admin** (one login per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
+| **Club admin** (1 or 2 logins per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
 | **School admin** | Add, edit, hide and delete clubs; create club admin logins; add or import students; reset passwords; turn accounts off; post school news; preview every club page | Change a club admin's work (announcements, members, welcome text), or see who joined which club (only counts) |
 
 These rules are enforced by the database itself (`supabase/sql`),
@@ -50,7 +50,7 @@ any feature; nothing is built for one club only.
 | **Donations** | Starts donation drives (money or things, with a goal, deadline and cover photo), puts small needs on the item board, lists the organizations the club helps, and marks promises as received | Promise to give ("I'll give"), see progress bars (solid = received, striped = promised), cancel their own promise before it's handed in |
 | **ዓድኻ ፍለጥ stories** | Writes local history and culture stories in its own paper (same editor as the News) | Read the stories, filter by section |
 | **Guess the place** | Posts a photo of a place with 4 choices, the right answer, a short story and a closing time; sees live results | One guess per quiz; the answer, everyone's percentages and the story appear when it closes. Monthly leaderboard of the top 10 |
-| **Trace it** | Sees every tag with who posted it, marks it **Fixed** (the student is told) or deletes it | Tap a spot on the 3D campus map, pick a tag (🗑️ trash, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe, ✏️ other) and describe the place. Others can tap **Me too**. Tags clear themselves after **7 days**. Max 5 tags a day per student |
+| **Trace it** | Sees every report with who sent it, on the map and in a list; marks it **Fixed** (the student is told) or deletes it | Anyone in the school finds the place on the 3D map, describes it in words, and chooses the problem (🗑️ trash, ♻️ no recycle bin, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe, ✏️ something else). Others press **Me too**. Reports clear after 7 days |
 | **Fix-it board** | Moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
 | **Clean areas** | Lists each class with its cleaning area, scores every area 1–10 each week | Ranking table for the month; the month's best average gets a gold banner in the **Collection**, kept forever (ties: all top classes) |
 | **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
@@ -79,47 +79,40 @@ any feature; nothing is built for one club only.
 | **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
 | **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
-**Several admin logins per club.** One club can have more than one admin login, each
-running different features. For example, the Mini Media & Art Club has one page but
-two logins:
+### Admin pages: 17 in all
+
+One page for the school admin, and 16 for the clubs. Each login opens its own dashboard with only the parts it runs:
+
+| Club | Admin pages | Login and what it runs |
+|---|---|---|
+| Mini Media & Art | 2 | `media-admin`: Kallamino News · `art-admin`: Showcase, Contests |
+| Charity & ዓድኻ ፍለጥ | 2 | `charity-admin`: Donations · `adikha-admin`: Know your country, Guess the place |
+| Health & Campus | 2 | `campus-admin`: Trace it, Fix-it, Clean areas, Campaigns · `health-admin`: Ask, Tip of the week |
+| Girls Club | 2 | `girls-admin`: Role models, Scholarships · `support-admin`: Safety & support (a trusted female teacher) |
+| Sport | 2 | `football-admin`: Football · `field-admin`: Sports, Field & equipment |
+| Science & Innovation | 2 | `science-admin`: Projects, Ideas, Classes, Challenges · `lab-admin`: The lab |
+| Civics & Ethics | 2 | `civics-admin`: Ideas, Debates, Rights, Ethics · `election-admin`: Elections |
+| Young Explorer | 1 | `explorer-admin`: everything |
+| English Learning | 1 | `english-admin`: everything |
+
+Every login of a club can also approve members, post announcements, add events and edit the welcome page.
+
+**The easy way:** log in as the school admin and open **Clubs**. Each club shows its admin pages, and a **+** for each
+one that has no login yet. Press the +, then **Create login**, and copy the password.
+
+**With the Python tool** (the same 16 logins):
 
 ```
 python3 scripts/import_accounts.py club-admin --club mini-media-art --username media-admin --manages news
 python3 scripts/import_accounts.py club-admin --club mini-media-art --username art-admin --manages showcase,contests
-```
-
-The Charity & ዓድኻ ፍለጥ Club also has two logins:
-
-```
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username charity-admin --manages donations
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username adikha-admin --manages heritage,quiz
-```
-
-The Health & Campus Club has two logins: **Campus** (Trace it, Fix-it, clean areas, campaigns) and **Health** (Ask, tips):
-
-```
 python3 scripts/import_accounts.py club-admin --club health-campus --username campus-admin --manages trace,fixit,clean,campaigns
 python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages ask,tips
-```
-
-The Girls Club has two logins. **Safety & support** should be run by a trusted female teacher, because it is
-where girls write about things that are hard to say out loud:
-
-```
 python3 scripts/import_accounts.py club-admin --club girls --username girls-admin --manages rolemodels,scholarships
 python3 scripts/import_accounts.py club-admin --club girls --username support-admin --manages support
-```
-
-The Sport Club has two logins, one for football and one for the field and equipment:
-
-```
 python3 scripts/import_accounts.py club-admin --club sport --username football-admin --manages football
-python3 scripts/import_accounts.py club-admin --club sport --username field-admin --manages facilities
-```
-
-The four newest clubs (two logins each for Science and Civics, one for the others):
-
-```
+python3 scripts/import_accounts.py club-admin --club sport --username field-admin --manages sports,facilities
 python3 scripts/import_accounts.py club-admin --club science-innovation --username science-admin --manages projects,ideas,opportunities,challenges
 python3 scripts/import_accounts.py club-admin --club science-innovation --username lab-admin --manages lab
 python3 scripts/import_accounts.py club-admin --club civics-ethics --username civics-admin --manages ideas,debates,rights,ethics
@@ -128,9 +121,7 @@ python3 scripts/import_accounts.py club-admin --club young-explorer --username e
 python3 scripts/import_accounts.py club-admin --club english-learning --username english-admin
 ```
 
-(or create them on the admin page: Clubs, key icon, tick what the login runs).
-A login with nothing ticked runs everything. Every login of a club can approve
-members, post announcements and edit the welcome page.
+A login with nothing after `--manages` runs everything.
 
 **Weekly photo limit.** Each admin login can upload **10 images per week** (News cover
 photos included). Drive covers, organization photos, quiz photos, Fix-it photos, role model photos and scholarship posters count too. Writing is unlimited. The week starts on Monday in the school's time
@@ -167,8 +158,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   approves it. Comments, chain-story sentences and guessing games show at once; 3 reports hide one until the admin looks.
   A hidden name is hidden from the admin too. Later edits to an approved project are not checked again.
 - **Student photos** go only into the student's own folder, 6 a day at most, and count toward the same 10 a week.
-- **Trace it privacy:** other students and the school admin never see who posted a tag;
-  only the Health club's Trace it admin does. Fixed tags disappear from everyone's map
+- **Trace it privacy:** other students and the school admin never see who sent a report;
+  only the Health club's Trace it admin does. Fixed reports disappear from everyone's map
   except the admin's and the poster's.
 - Each club has a storage limit (default 200 MB, about 600 photos), set by the school admin.
   The club admin sees a storage meter.
@@ -187,7 +178,7 @@ doesn't need to create a new link for every view and phones can cache them.
 - **Change password** is in the avatar menu for every account. The current password is checked first.
 - **Dashboards:** a club admin sees *Needs you* (everything waiting) and how busy the last 14 days were. The school
   admin sees the same for the whole school, only as numbers, never names.
-- **Photos of our own school** (campus, assembly, graduation, STEM Center, students) are in `web/img/photos/kshs-*.webp`. They are behind the greeting and the login, on five club covers, on some headings and on the map's place cards. To add one, put a `.webp` file there and add a line to `SCHOOL` in `web/js/photos.js`. Ask the people in a photo first.
+- **Photos of our own school** (campus, assembly, graduation, STEM Center, students) are in `web/img/photos/kshs-*.webp`. They are behind the greeting and the login, on five club covers and on some headings. To add one, put a `.webp` file there and add a line to `SCHOOL` in `web/js/photos.js`. Ask the people in a photo first.
 - **Club photo:** each club admin picks the big photo of the club in *Welcome page → Change photo*.
 
 ## Photos of the clubs and sports
@@ -199,25 +190,28 @@ that is part of the site (`web/img/photos`, 21 photos) shows instead, so there i
 domain, CC0 or CC BY; keep the names in the `OWN` list, because CC BY asks for them and the Help page shows them. To change one, open a photo on unsplash.com, copy its image address, and replace the
 address part in that file. The weather on the home page comes from Open-Meteo (no account needed); it hides if it can't load.
 
-## Campus map
+## Trace it and the 3D map
 
-**Map** in the menu opens a 3D model of the whole campus for every account: turn it,
-zoom in, tap any building to see what it is. The buttons at the side play a guided tour, change the
-time (day, sunset, night), show the map from above, and hide the names. **Find a place** jumps to a building,
-and **Walk here from…** draws the way on foot with the minutes. This week's events and live matches appear
-as labels on the place they happen, so write the place in an event the way the map calls it (the form suggests the names).
-It also shows the water taps and the Trace it tags. Trees sway gently and zooming glides toward where you point; weaker phones
-automatically get a lighter version (fewer plants, simpler shadows) so it stays smooth. The model is in `web/js/campus-model.js` (places, names and notes are
-in `web/js/campus-places.js`, so renaming a building is a one-line change). It was
-traced from satellite screenshots, so positions are close (about 5–15 m), not surveyed.
+**Trace it** in the menu (and the first tab of the Health & Campus Club) opens a 3D model of the whole
+campus. It has one purpose: to say **where** a problem is.
+
+1. **Tap the place**, or type its name in *Find a place*. A pin drops there; tap again to move it.
+2. **Describe the place** in words. The model doesn't show every room, so the text says exactly where.
+3. **Choose the problem**: trash, no recycle bin, no soap, a broken tap and so on. Then **Send**.
+
+If someone already reported the same thing there, the form shows it and one tap on **Me too** is enough.
+The campus login of the Health club gets a notification with the place and the text, and marks it **Fixed**.
+The map stops drawing when nobody touches it, so it costs little battery; weaker phones get a lighter model.
+Positions were traced from satellite screenshots and a drone photo, so they are close (about 5–15 m), not surveyed.
+Names of places are in `web/js/campus-places.js`.
 
 ## Notifications
 
 The bell at the top of every page shows what's new, for example:
 
-- **Club admins:** a new join request. **Health admin:** a new Trace it tag.
+- **Club admins:** a new join request. **Health admin:** a new Trace it report.
 - **Students:** your join request was approved, a new announcement in your club, a new
-  contest, quiz or event, an event you're going to is tomorrow or has changed, your gift was received, your Trace it tag was fixed.
+  contest, quiz or event, an event you're going to is tomorrow or has changed, your gift was received, your Trace it report was fixed.
 - **Everyone:** school-wide news.
 
 Opening the bell marks them read. They're written by the database itself, so nobody can
@@ -274,7 +268,7 @@ supabase/sql/
   02_showcase_contests.sql  Showcase, Contests, Collection, photo storage
   03_news_admins_limits.sql Kallamino News, split club admins, weekly photo limit, contest types
   04_charity_heritage_quiz.sql  Donations, organizations, ዓድኻ ፍለጥ stories, Guess the place
-  05_trace_notifications.sql    Trace it tags, notifications, phone notification devices
+  05_trace_notifications.sql    Trace it reports, notifications, phone notification devices
   06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
   07_girls.sql                  Role models, scholarships, Safety & support
   08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
@@ -286,11 +280,12 @@ supabase/sql/
   14_explorer_english.sql       Exploration challenges, word of the day, chain story, guessing game, reports
   15_red_gold_brown.sql         New club colours for databases that still have an old starter colour
   16_live.sql                   Events, sports, calendar, today, my progress, search, help, dashboards, club photos
+  17_trace_report.sql           Trace it: "No recycle bin", clearer messages, one more help answer
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
 supabase/functions/send-push         server function that sends phone notifications
-web/campus.html             the 3D campus map (js/campus-*.js, js/trace.js)
+web/campus.html             Trace it on the 3D campus map (js/campus-*.js, js/trace.js)
 web/img/photos              real photos that are part of the site (js/photos.js says who took them)
 web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
 web/sw.js                   speed cache (app files, fonts, photos)
@@ -309,7 +304,7 @@ scripts/
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `16_live.sql` if you already ran `15`), and not `99`. File `16` switches Events on for every club
+   (for example only `17_trace_report.sql` if you already ran `16`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
    The Girls Club starts with help contacts: a trusted female teacher, the director's office, the EWLA free help line
    **7711** (Tigrigna, Amharic, Afan Oromo) and the police **991**. Put real names in and check the numbers before going live.
@@ -394,7 +389,7 @@ Each person then turns it on from the bell: **Phone notifications → Turn on**.
 
 Log in as the school admin, then:
 
-1. **Clubs → key icon**: create a login for each club and give it to that club's leaders.
+1. **Clubs**: press each **+** under *Admin pages* to create that login (16 in all) and give it to that club's leaders.
 2. **People → Import list**: paste or upload the student list
    (`full_name, grade, username, password`). Download the logins file and hand them out.
    For a very long list you can also use:

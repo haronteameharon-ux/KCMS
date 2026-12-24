@@ -19,7 +19,6 @@ you saw.
 - [ ] The account picker shows both accounts on a phone used by a student who is
       also a club admin.
 - [ ] The login page and the home page show our campus from the air. Girls Club, Science, Civics, Young Explorer and Health show photos of our own school (an admin can pick another in *Welcome page → Change photo*).
-- [ ] On the campus map, STEM, the red field and the main building show a real photo in their card.
 
 ## 2. Joining clubs and announcements
 
@@ -45,10 +44,11 @@ you saw.
 
 ## 5. Health & Campus Club
 
-- [ ] **Map** in the menu opens the 3D campus. Drag moves it, pinch or scroll zooms,
-      two fingers (or right-drag) turn it. It can't go off the board or under the ground.
-- [ ] Trace it: a student tags a spot. The Campus admin gets a notification and sees who
-      posted it; another student doesn't.
+- [ ] **Trace it** in the menu opens the 3D map. Tap a place (or type its name): a pin drops there.
+      Press **Report a problem here**, describe the place, choose **No recycle bin**, Send.
+- [ ] The Campus admin gets a notification with the place and the text, and sees who sent it;
+      another student sees the report but not the name, and can press **Me too**.
+- [ ] The Campus admin presses **Fixed**: the student is told, and the pin leaves everyone's map.
 - [ ] Fix-it: a report moves Seen → Fixing → Fixed with before/after photos. The student
       is told at each step.
 - [ ] Clean areas: scores saved for this week show in the ranking.
@@ -144,8 +144,6 @@ you saw.
 - [ ] The login page shows the KCMS logo; the side menu and phone top bar show the red K.
 - [ ] Remove and re-add the app on one phone: the home-screen icon is the red K.
 - [ ] The first time a student logs in, five short welcome cards appear; they don't come back. **Me > Show me around** opens them again.
-- [ ] **Map**: tap a building, press **Walk here from…**, choose a place: a line shows the way. The play button starts the tour.
-- [ ] Add an event at "Main field": its label shows on the map this week, and the place in the event opens the map.
 
 ## 8. Privacy checks (important)
 

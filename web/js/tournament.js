@@ -408,11 +408,6 @@ export async function makePoster(data, comp, awards = []) {
   g.beginPath(); g.arc(W / 2, H / 2, 260, 0, Math.PI * 2); g.stroke();
   g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
   g.fillStyle = accent; g.fillRect(0, 0, W, 14);
-  // tibeb band: ivory diamonds and gold dots under the gold bar
-  for (let x = 0; x < W; x += 32) {
-    g.fillStyle = "rgba(255,250,249,.55)"; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 6, 20); g.lineTo(x + 12, 26); g.lineTo(x + 6, 32); g.fill();
-    g.fillStyle = accent; g.beginPath(); g.arc(x + 22, 26, 2.2, 0, Math.PI * 2); g.fill();
-  }
   const font = (w, s, fam = "Fraunces") => `${w} ${s}px "${fam}", "Figtree", system-ui, sans-serif`;
   const fit = (text, max, w, s, fam) => { let size = s; do { g.font = font(w, size, fam); size -= 2; } while (g.measureText(text).width > max && size > 18); return text; };
   // the KCMS mark

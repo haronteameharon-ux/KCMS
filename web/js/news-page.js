@@ -34,7 +34,6 @@ if (!a) {
   if (others.length) {
     $("#paper").insertAdjacentHTML("beforeend", `
       <section class="article article-end">
-        <div class="tibeb" aria-hidden="true"></div>
         ${mastheadHTML({ small: true, channel: a.channel })}
         <div class="stories">${others.map(storyHTML).join("")}</div>
       </section>`);

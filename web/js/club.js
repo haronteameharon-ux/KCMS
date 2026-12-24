@@ -726,7 +726,7 @@ $("#club-body").addEventListener("click", async (e) => {
 });
 
 // ------------------------------------------------------------------
-// Trace it (Health & Campus Club): tags on the 3D campus map
+// Trace it (Health & Campus Club): problems reported on the 3D campus map
 // ------------------------------------------------------------------
 async function showTrace(body) {
   traceView?.destroy();

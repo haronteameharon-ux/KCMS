@@ -17,7 +17,7 @@ export const FEATURES = [
   { key: "donations", label: "Donations", hint: "Donation drives, an item board and the organizations the club helps. Donor names stay private" },
   { key: "heritage", label: "Know your country", hint: "Stories about local history and culture (ዓድኻ ፍለጥ)" },
   { key: "quiz", label: "Guess the place", hint: "A photo and 4 choices; answer revealed when it closes; monthly leaderboard" },
-  { key: "trace", label: "Trace it", hint: "Students tag problems (trash, no soap, broken tap…) on the 3D campus map. Tags clear after 7 days" },
+  { key: "trace", label: "Trace it", hint: "Anyone can report a problem (trash, no recycle bin, no soap…): find the place on the 3D map, describe it, choose what is wrong. Reports clear after 7 days" },
   { key: "fixit", label: "Fix-it board", hint: "Students report a problem spot; the admin moves it Seen → Fixing → Fixed with before/after photos" },
   { key: "clean", label: "Clean areas", hint: "Each class's cleaning area is scored 1-10 every week; the month's best class gets a gold banner" },
   { key: "campaigns", label: "Campaigns", hint: "Cleanup days and tree planting with sign-up, attendance and top helpers" },
@@ -49,9 +49,10 @@ export const hasFeature = (club, key) => Array.isArray(club?.features) && club.f
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
 
 // Can this club admin login run a feature? (an empty list = all features)
+// Events belong to the whole club: every admin login of the club can add them.
 export function canRun(profile, club, key) {
   if (profile?.kind !== "club_admin" || profile.club_id !== club?.id || !hasFeature(club, key)) return false;
-  return !profile.manages?.length || profile.manages.includes(key);
+  return key === "events" || !profile.manages?.length || profile.manages.includes(key);
 }
 
 // ---- "Install app": adds the website to the home screen (no app store) ----
@@ -528,20 +529,20 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
     student: [
       { key: "home", href: "home.html", icon: "home", label: "Home" },
       { key: "clubs", href: "home.html#all-clubs", icon: "grid", label: "Clubs" },
-      { key: "map", href: "campus.html", icon: "map", label: "Map" },
+      { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
       { key: "me", href: "me.html", icon: "user", label: "Me" },
     ],
     club_admin: [
       { key: "dashboard", href: "club-admin.html", icon: "home", label: "Dashboard" },
       { key: "view", href: club ? `club.html?c=${encodeURIComponent(club.slug)}` : "club.html", icon: "eye", label: "Club page" },
-      { key: "map", href: "campus.html", icon: "map", label: "Map" },
+      { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
     ],
     school_admin: [
       { key: "dashboard", href: "admin.html", icon: "home", label: "Dashboard" },
       { key: "clubs", href: "admin.html#clubs", icon: "grid", label: "Clubs" },
       { key: "people", href: "admin.html#people", icon: "users", label: "People" },
       { key: "news", href: "admin.html#news", icon: "megaphone", label: "News" },
-      { key: "map", href: "campus.html", icon: "map", label: "Map" },
+      { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
     ],
   }[profile.kind] ?? [];
 
@@ -737,9 +738,9 @@ export function announcementHTML(a, { canDelete = false, source = "" } = {}) {
 }
 
 // Simple modal dialog. Returns the form element.
-export function openDialog({ title, body, submitLabel = "Save", danger = false, art = "" }) {
+export function openDialog({ title, body, submitLabel = "Save", danger = false, art = "", cls = "" }) {
   const dlg = document.createElement("dialog");
-  dlg.className = "dialog";
+  dlg.className = `dialog ${cls}`.trim();
   dlg.innerHTML = `
     <form method="dialog" novalidate>
       <div class="dialog-head">
@@ -749,7 +750,7 @@ export function openDialog({ title, body, submitLabel = "Save", danger = false, 
       <div class="dialog-body">${body}</div>
       <div class="form-error hidden" role="alert"></div>
       <div class="form-actions">
-        <button class="btn ${danger ? "danger" : ""}" type="submit">${esc(submitLabel)}</button>
+        <button class="btn ${danger ? "danger" : submitLabel === "Close" ? "" : "primary"}" type="submit">${esc(submitLabel)}</button>
         <button class="btn ghost" type="button" data-close>Cancel</button>
       </div>
     </form>`;
@@ -857,7 +858,7 @@ async function openBell(anchor, profile) {
   list.innerHTML = data.length ? data.map((n) => `
     <a class="bp-item ${n.read_at ? "" : "new"}" href="${esc(n.link || "#")}" data-id="${n.id}">
       <b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ""}<small>${timeAgo(n.created_at)}</small>
-    </a>`).join("") : `<div class="bp-empty">${icon("bell", 26)}<p>Nothing yet. You'll hear about join requests, club news, contests and your Trace it tags here.</p></div>`;
+    </a>`).join("") : `<div class="bp-empty">${icon("bell", 26)}<p>Nothing yet. You'll hear about join requests, club news, contests and your Trace it reports here.</p></div>`;
   if (data.some((n) => !n.read_at)) {
     await sb.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
     refreshBell(anchor);

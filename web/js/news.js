@@ -69,7 +69,6 @@ export function mastheadHTML({ clubName = "", small = false, channel = "news" } 
         <span>${newsDate(new Date().toISOString(), { long: true })}</span>
         ${clubName ? `<span>By the ${esc(clubName)}</span>` : ""}
       </div>
-      <div class="tibeb" aria-hidden="true"></div>
     </header>`;
 }
 

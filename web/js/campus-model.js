@@ -4,12 +4,11 @@
 // so positions are close (about 5-15 m), not surveyed.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm";
 import { mergeGeometries } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js/+esm";
-import { C, PLACES, nearestPlace } from "./campus-places.js";
+import { C, PLACES } from "./campus-places.js";
 import { buildPlants, leafTexture, seeded } from "./campus-trees.js";
-import { TIMES, buildSky, buildHills, applyTime } from "./campus-light.js";
-import { buildLife } from "./campus-life.js";
+import { buildSky, buildHills, applyTime } from "./campus-light.js";
 
-export { THREE, PLACES, nearestPlace, TIMES };
+export { THREE };
 
 const S = 0.327, OX = 395, OY = 1580;
 const ov = (x, y) => [(x - OX) * S, (y - OY) * S];          // wide screenshot pixel -> metres
@@ -17,8 +16,6 @@ const f9 = (x, y) => [(0.8 * x - 502) * S, (0.8 * y - 85) * S]; // farm-plots sc
 const rad = (d) => (d * Math.PI) / 180;
 
 export const BOARD = { x0: -178, x1: 236, z0: -458, z1: 428 };
-// North, from the compass on the screenshots (left and a little down).
-export const NORTH = { x: -0.95, z: 0.3 };
 
 // ---------------------------------------------------------------------------
 // Builder
@@ -26,7 +23,7 @@ export const NORTH = { x: -0.95, z: 0.3 };
 export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   const scene = new THREE.Scene();
   const circles = [], segs = [], rects = [], pickables = [], trees = [], hedges = [], bcircles = [];
-  // For the painted ground and the walking routes: building outlines, walls, roads.
+  // For the painted ground: building outlines, walls, roads.
   const prints = [], walls = [], roads = [], paved = [];
   const random = seeded(20261);
   const BW = BOARD.x1 - BOARD.x0, BD = BOARD.z1 - BOARD.z0;
@@ -894,14 +891,13 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   }
   const plants = buildPlants(scene, trees, { lite, material: plantMat });
   plants.meshes.forEach((m) => { m.customDepthMaterial = plantDepth; });
-  const life = buildLife(scene, { U, lite, patch, waterMat });
   const sky = buildSky(scene, U), hills = buildHills(scene, seeded);
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
 
   const ctx = { scene, sun, hemi, sky, hills, wallMats: [M.wall, ...wallKinds.values()], U };
   return {
-    scene, sun, pickBoxes, places: PLACES, sway, U, plants, life, sky, waterMat, nav: { prints, walls, roads, paved },
+    scene, sun, pickBoxes, places: PLACES, sway, U, plants, sky, waterMat,
     // Time of day; returns the exposure for the renderer. t blends from one to the other.
     setTime: (from, to, t) => { const e = applyTime(ctx, from, to, t); sun.shadow.needsUpdate = true; return e; },
   };

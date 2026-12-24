@@ -187,7 +187,6 @@ function renderStories() {
       <h2 class="paper-name">${NEWS_NAME}</h2>
       ${paperClub ? `<a href="club.html?c=${encodeURIComponent(paperClub.slug)}#news">All stories</a>` : ""}
     </div>
-    <div class="tibeb" aria-hidden="true" style="margin-bottom:1rem"></div>
     <div class="front">
       ${leadStoryHTML(lead)}
       <div class="stories">${rest.slice(0, 3).map(storyHTML).join("")}</div>
