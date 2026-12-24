@@ -10,7 +10,7 @@ import {
   driveCardHTML, itemRowHTML, orgCardHTML, needState, quizCardHTML, leaderboardHTML,
 } from "./charity.js";
 import { publicUrl } from "./media.js";
-import { photoHTML, photoUrl, standIn, TAB_PHOTO } from "./photos.js";
+import { photoHTML, photoUrl, standIn, coverOf, tabFocus, TAB_PHOTO } from "./photos.js";
 import { artHTML, artCss, clubArt, TAB_ART } from "./art.js";
 import { growFrom, share, slideIn, calm } from "./live.js";
 import { loadCalendar, timeOf } from "./calendar.js";
@@ -128,7 +128,7 @@ async function renderHero() {
   hero.classList.toggle("has-photo", !!club.cover);
   if (isStudent) actions += `<button class="btn ghost" data-action="share">${icon("share", 17)} Share</button>`;
   hero.innerHTML = `
-    ${club.cover ? `<div class="hero-photo" ${again ? "" : "data-first"}>${photoHTML(club.cover, { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}
+    ${club.cover ? `<div class="hero-photo" ${again ? "" : "data-first"}>${photoHTML(coverOf(club.slug, club.cover), { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}
     ${artHTML(clubArt(club.slug), { big: true, cls: "hero-art float", eager: true })}
     <div class="hero-in">
     <div class="meta">
@@ -251,7 +251,7 @@ async function showTab(key) {
   // A real photo behind the heading of this part (see photos.js).
   const ph = TAB_PHOTO[key];
   body.classList.toggle("tab-photo", !!ph);
-  const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => [body, $("#tab-banner")].forEach((el) => el.style.setProperty("--tab-photo", u ? `url("${u}")` : "none"));
+  const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => [body, $("#tab-banner")].forEach((el) => { el.style.setProperty("--tab-photo", u ? `url("${u}")` : "none"); el.style.setProperty("--tab-pos", ph ? tabFocus(ph) : "50% 50%"); });
   tabPhoto(src);
   if (src && backup) { const probe = new Image(); probe.onerror = () => { if (location.hash === `#${key}`) tabPhoto(new URL(backup, document.baseURI).href); }; probe.src = src; }
   for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "gem"));

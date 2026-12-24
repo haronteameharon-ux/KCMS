@@ -90,6 +90,29 @@ const OWN = {
   classroom: ["Pupil writing on a blackboard", "mattlucht", "CC BY 2.0", "Uganda_13"],
 };
 for (const [k, [alt, by, licence, title]] of Object.entries(OWN)) PHOTOS[`own-${k}`] = { local: `img/photos/${k}.webp`, alt, by, licence, title, focus: "50% 50%" };
+
+// Our own school, in photos sent by Kallamino. They come first wherever an
+// admin chooses a photo. Ask the people in a photo before you add one here.
+const SCHOOL = { // name: [what it shows, focus point, focus point behind a heading]
+  "kshs-campus": ["The campus from the air", "50% 72%"],
+  "kshs-graduation": ["Graduates throwing their caps", "50% 60%"],
+  "kshs-assembly": ["Morning assembly on the red field", "50% 78%"],
+  "kshs-girls": ["Two students in the school uniform", "50% 4%"],
+  "kshs-stem": ["The STEM Center", "40% 50%"],
+  "kshs-green": ["The STEM Power building between green bushes", "50% 62%", "50% 100%"],
+};
+const school = {};
+for (const [k, [alt, focus, tab]] of Object.entries(SCHOOL)) school[k] = PHOTOS[k] = { local: `img/photos/${k}.webp`, alt, by: "Kallamino Special High School", school: true, focus, tab };
+
+// Five clubs started with a photo from Unsplash. Until their admin picks
+// another one, they show the school's own photo instead.
+//   club: [the photo it started with, the school's photo]
+const SCHOOL_COVER = {
+  girls: ["graduation", "kshs-girls"], "science-innovation": ["science", "kshs-stem"], "civics-ethics": ["vote", "kshs-assembly"],
+  "young-explorer": ["explorer", "kshs-campus"], "health-campus": ["planting", "kshs-green"],
+};
+export const coverOf = (slug, cover) => { const s = SCHOOL_COVER[slug]; return s && cover === `photo:${s[0]}` ? `photo:${s[1]}` : cover; };
+export const coverChoices = (slug) => COVER_CHOICES.filter((k) => k !== SCHOOL_COVER[slug]?.[0]);
 const STAND_IN = [
   [/^football/, "football"], [/^basketball/, "basketball"], [/^athletics/, "athletics"], [/^(volleyball|table-tennis|chess)/, ""],
   [/^(science|lab|microscope)/, "microscope"], [/^(circuit|laptop)/, "computers"], [/^art/, "paint"], [/^newspaper/, "newspaper"], [/^(microphone|debate)/, "debate"], [/^vote/, "vote"],
@@ -116,7 +139,7 @@ export function photoHTML(ref, { sizes = "100vw", max = 1400, eager = false, cls
   if (!p && ref.startsWith("photo:")) return "";
   const widths = [360, 640, 960, 1400].filter((w) => w <= max);
   return `<img class="ph ${cls}" data-ph ${p && !p.local ? `data-fb="${standIn(refName(ref))}"` : ""} src="${esc(refUrl(ref, Math.min(max, 960)))}" ${p && !p.local ? `srcset="${widths.map((w) => `${esc(photoUrl(refName(ref), w))} ${w}w`).join(", ")}" sizes="${sizes}" style="object-position:${p.focus}"` : ""}
-    alt="${esc(alt ?? p?.alt ?? "")}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+    alt="${esc(alt ?? p?.alt ?? "")}" ${p?.school ? `style="object-position:${p.focus}"` : ""} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 document.addEventListener("load", (e) => { if (e.target.matches?.("img[data-ph]")) e.target.classList.add("in"); }, true);
 document.addEventListener("error", (e) => {
@@ -125,13 +148,16 @@ document.addEventListener("error", (e) => {
   delete img.dataset.fb; img.removeAttribute("srcset"); img.src = fb;
 }, true);
 
+// Which part of a photo to show behind a heading.
+export const tabFocus = (name) => PHOTOS[name]?.tab ?? (PHOTOS[name]?.school ? PHOTOS[name].focus : "50% 50%");
+
 // Photo behind the heading of each club page.
 export const TAB_PHOTO = {
   sports: "athletics-track", matches: "football", tables: "football-goal", teams: "football-ball", stats: "athletics-run", predict: "football-sunset", requests: "basketball-court",
-  projects: "circuit", challenges: "science-tubes", lab: "lab", opportunities: "laptop", scholarships: "graduates", rolemodels: "graduation", support: "tree",
+  projects: "kshs-stem", challenges: "science-tubes", lab: "lab", opportunities: "laptop", scholarships: "kshs-graduation", rolemodels: "graduation", support: "tree",
   words: "pen", story: "writing", guessing: "microphone", mistakes: "books-pile", library: "library",
-  explore: "compass", discoveries: "magnifier", elections: "vote", debates: "debate", ideas: "lecture", ethics: "seedling", rights: "old-map",
-  fixit: "classroom", clean: "tree", campaigns: "planting", showcase: "art-palette", contests: "art-brushes", collection: "football-sunset", donations: "food-baskets", quiz: "mountains", announcements: "microphone", ask: "microscope", tips: "handwash", events: "graduates",
+  explore: "compass", discoveries: "magnifier", elections: "vote", debates: "debate", ideas: "kshs-assembly", ethics: "seedling", rights: "old-map",
+  fixit: "kshs-campus", clean: "kshs-green", campaigns: "planting", showcase: "art-palette", contests: "art-brushes", collection: "football-sunset", donations: "food-baskets", quiz: "mountains", announcements: "kshs-assembly", ask: "microscope", tips: "handwash", events: "kshs-graduation",
 };
 // Sets offered when an admin picks a cover or a sport photo.
-export const COVER_CHOICES = Object.keys(PHOTOS);
+export const COVER_CHOICES = [...Object.keys(school), ...Object.keys(PHOTOS).filter((k) => !school[k])];

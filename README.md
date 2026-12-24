@@ -187,6 +187,7 @@ doesn't need to create a new link for every view and phones can cache them.
 - **Change password** is in the avatar menu for every account. The current password is checked first.
 - **Dashboards:** a club admin sees *Needs you* (everything waiting) and how busy the last 14 days were. The school
   admin sees the same for the whole school, only as numbers, never names.
+- **Photos of our own school** (campus, assembly, graduation, STEM Center, students) are in `web/img/photos/kshs-*.webp`. They are behind the greeting and the login, on five club covers, on some headings and on the map's place cards. To add one, put a `.webp` file there and add a line to `SCHOOL` in `web/js/photos.js`. Ask the people in a photo first.
 - **Club photo:** each club admin picks the big photo of the club in *Welcome page → Change photo*.
 
 ## Photos of the clubs and sports

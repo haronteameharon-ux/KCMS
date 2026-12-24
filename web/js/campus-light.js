@@ -35,14 +35,14 @@ export function buildSky(scene, U) {
   return { dome, u };
 }
 
-// Flat-topped hills far away, one behind the other, as seen around Mekelle.
+// Low hills far away, one behind the other, as on the drone photo of the school.
 export function buildHills(scene, seedFn) {
   const R = seedFn(99), rows = [], group = new THREE.Group();
   for (let k = 0; k < 3; k++) {
-    const rad = 1500 + k * 560, H = 95 + k * 85, seg = 150, pos = [], col = [], idx = [], off = R() * 100;
+    const rad = 1500 + k * 560, H = 58 + k * 44, seg = 150, pos = [], col = [], idx = [], off = R() * 100;
     const nz = (a) => { let s = 0; for (const [f, w] of [[3, 0.5], [7, 0.3], [15, 0.14], [31, 0.06]]) s += w * (0.5 + 0.5 * Math.sin(a * f + off * f + Math.sin(a * 2 + off))); return s; };
     for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2, n = nz(a), flat = Math.min(1, Math.max(0, (n - 0.36) / 0.2)), h = H * (0.22 + 0.62 * flat * flat * (3 - 2 * flat) + 0.16 * n);
+      const a = (i / seg) * Math.PI * 2, n = nz(a), flat = Math.min(1, Math.max(0, (n - 0.36) / 0.2)), h = H * (0.2 + 0.3 * flat * flat * (3 - 2 * flat) + 0.5 * n * n);
       pos.push(Math.cos(a) * rad, -30, Math.sin(a) * rad, Math.cos(a) * (rad + H * 0.9), h * 0.55, Math.sin(a) * (rad + H * 0.9), Math.cos(a) * (rad + H * 1.25), h, Math.sin(a) * (rad + H * 1.25));
       col.push(0, 0.62 + 0.1 * Math.sin(a * 41), 1);
       if (i) { const p = i * 3; idx.push(p - 3, p - 2, p, p, p - 2, p + 1, p - 2, p - 1, p + 1, p + 1, p - 1, p + 2); }

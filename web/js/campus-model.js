@@ -157,6 +157,16 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     tyre: std({ color: 0x2b2624 }),
   };
   const roofMats = new Map();
+  // Walls of tall buildings repeat the window row on every floor; some walls have their own colour.
+  const wallKinds = new Map(), plains = new Map();
+  const wallMat = (tall, tint) => {
+    if (!tall && !tint) return M.wall;
+    const key = `${tall}|${tint}`; if (wallKinds.has(key)) return wallKinds.get(key);
+    const up = (t) => { if (!tall) return t; const c = t.clone(); c.wrapT = THREE.RepeatWrapping; c.needsUpdate = true; return c; };
+    const m = std({ map: up(windowTex), emissiveMap: up(litTex), emissive: 0xffffff, emissiveIntensity: 0, color: tint ?? 0xffffff });
+    wallKinds.set(key, m); return m;
+  };
+  const plainMat = (tint) => { if (!tint) return M.wallPlain; if (!plains.has(tint)) plains.set(tint, std({ color: tint })); return plains.get(tint); };
   const roofMat = (color, plain = false) => {
     const key = `${color}-${plain}`;
     if (!roofMats.has(key)) { const metal = color === C.roofMetal; roofMats.set(key, std({ color: metal ? 0xb4babf : color, map: plain ? null : roofTex, roughness: metal ? 0.55 : 0.72, metalness: metal ? 0.12 : 0.02, side: THREE.DoubleSide })); }
@@ -272,11 +282,12 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   const OV = (list) => list.map(([x, y]) => ov(x, y));
 
   // ---- buildings -----------------------------------------------------------
-  const wallGeo = (w, h, d) => {
+  const wallGeo = (w, h, d, floors = 1) => {
     const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, mod = 3.6, off = Math.floor(random() * 4) / 4;
     for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
       const k = f * 4 + i; let u = uv.getX(k), v = uv.getY(k);
       if (f < 2) u = off + u * Math.max(1, Math.round(d / mod)) / 4; else if (f > 3) u = off + u * Math.max(1, Math.round(w / mod)) / 4; else { u = 0.004; v = 0.6; }
+      if (f < 2 || f > 3) v *= floors;
       uv.setXY(k, u, v);
     }
     return g;
@@ -325,7 +336,7 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     const inside = (lx, lz, self) => parts.some((p) => p !== self && Math.abs(lx - (p.x ?? 0)) < p.w / 2 && Math.abs(lz - (p.z ?? 0)) < p.d / 2);
     for (const p of parts) {
       const h = p.h ?? 4.2, px = p.x ?? 0, pz = p.z ?? 0, pl = p.place ?? place;
-      const wall = new THREE.Mesh(wallGeo(p.w, h, p.d), p.windows === false ? M.wallPlain : M.wall);
+      const wall = new THREE.Mesh(wallGeo(p.w, h, p.d, p.floors), p.windows === false ? plainMat(p.tint) : wallMat(p.floors > 1, p.tint));
       wall.position.set(px, h / 2, pz);
       wall.castShadow = wall.receiveShadow = true;
       remember(wall, pl); g.add(wall);
@@ -435,6 +446,11 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     { x: 0, z: -5, w: 7.5, d: 3.5, h: 3.3, roof: "flat", color: 0x8f8b85, windows: false },
     { x: 0, z: 23, w: 7.5, d: 6, h: 3.3, roof: "flat", color: 0x9a968f, windows: false },
   ] });
+  // The two south ends: a grey-green panel with the school's round sign.
+  for (const [px, zf] of [[-10.5, 26.05], [10.5, 26.05]]) {
+    const sign = (geo, color, y, z) => { const m = new THREE.Mesh(geo, std({ color })); m.position.set(px, y, z); m.receiveShadow = true; remember(m, "main"); scene.add(m); };
+    sign(new THREE.PlaneGeometry(8.6, 3.9), 0xc7d4cb, 2.15, zf); sign(new THREE.CircleGeometry(1.05, 40), 0xfbfaf6, 2.6, zf + 0.03); sign(new THREE.RingGeometry(0.5, 0.66, 40), 0x8fa39a, 2.6, zf + 0.05); sign(new THREE.CircleGeometry(0.24, 24), 0x8fa39a, 2.6, zf + 0.05);
+  }
   rectFlat(0, 1, 7, 44, C.pave, 1, { block: false });
   flowerBed(0, -13.5, 4.4, 10); flowerBed(0, 9, 4.4, 11);
   flowerBed(-3.2, 37, 2.2, 14); flowerBed(3.2, 37, 2.2, 14);
@@ -456,9 +472,9 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   // ---- Hall, its forecourt, stage, red field --------------------------------
   const HX = 35, HZ = -80, HR = 2;
   building({ x: HX, z: HZ, rot: HR, place: "hall", parts: [
-    { x: -13, z: 0, w: 16, d: 16, h: 5.4 },
-    { x: 2, z: -1, w: 15, d: 14, h: 5.8, roof: "gable", alongX: false, rh: 4 },
-    { x: 16, z: 0, w: 18, d: 10, h: 5 },
+    { x: -13, z: 0, w: 16, d: 16, h: 5.4, color: C.roofRed },
+    { x: 2, z: -1, w: 15, d: 14, h: 5.8, roof: "gable", alongX: false, rh: 4, color: C.roofRed },
+    { x: 16, z: 0, w: 18, d: 10, h: 5, color: C.roofRed },
     { x: -23, z: -1, w: 4, d: 7, h: 3, roof: "flat", color: 0xb8a99a, windows: false },
   ] });
   rectFlat(29.5, -66, 44, 7, C.pave, 1);                                               // paved band
@@ -501,7 +517,7 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     ...[0, 1].map((i) => ({ x: 67 + i * 0.8, z: -27 + i * 7.7, w: 26 + i * 0.4, d: 7.7, h: 5.2, roof: "gable", alongX: true, color: C.roofMetal, o: 0.25 })),
   ] });
   building({ x: 0, z: 0, place: "stem", parts: [2, 3, 4, 5].map((i) => (
-    { x: 67 + i * 0.8, z: -27 + i * 7.7, w: 26 + i * 0.4, d: 7.7, h: 5.2, roof: "gable", alongX: true, color: C.roofMetal, o: 0.25 }
+    { x: 67 + i * 0.8, z: -27 + i * 7.7, w: 26 + i * 0.4, d: 7.7, h: 5.2, roof: "gable", alongX: true, color: C.roofMetal, o: 0.25, tint: 0xf3dba6 }
   )) });
   building({ x: 90, z: 6, parts: [{ w: 6, d: 6, h: 3, roof: "flat", color: C.roofMetal, windows: false }] });
   building({ x: 71, z: -53.5, rot: -25, parts: [{ w: 14, d: 9, h: 3.6, roof: "gable", color: C.roofGrey }] });
@@ -568,8 +584,9 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   }
   tapStand(-14.4, -87.6, 1, "tap1", false);
   building({ x: -33, z: -104.6, place: "dorm1", parts: [
-    { x: 0, z: -2, w: 22, d: 22, h: 4.8, color: C.roofPink },
-    { x: 0, z: 11, w: 14, d: 4, h: 3.6, roof: "flat", color: 0xb59a96 },
+    { x: 0, z: -2, w: 21, d: 21, h: 11.6, floors: 4, tint: 0xe3ebe3, color: C.roofPink, rh: 2.4, o: 0.2 },
+    { x: -3.5, z: 9.4, w: 4.4, d: 2.4, h: 12.8, roof: "flat", color: 0xcfd8d0, tint: 0xd5dfd7, windows: false },
+    { x: 1, z: 11.6, w: 13, d: 3.2, h: 3, roof: "flat", color: 0xb59a96 },
   ] });
   building({ x: -48, z: -160.6, rot: 35, place: "dorm2", parts: [
     { x: 0, z: 0, w: 28, d: 12, h: 4.4, color: C.roofGrey },
@@ -581,7 +598,10 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     .forEach(([px, py, s]) => { const [bx, bz] = ov(px, py); building({ x: bx, z: bz, rot: 35, place: "stores", parts: [{ w: s, d: s, h: 4 }] }); });
   building({ x: -58.5, z: -81.4, rot: 35, place: "gym", parts: [{ w: 16, d: 16, h: 5 }] });
   building({ x: -65.7, z: -185.4, rot: 35, parts: [{ w: 9, d: 7, h: 3.4, color: C.roofGrey }] });
-  building({ x: -58.9, z: -40.9, place: "southwest", parts: [{ w: 20, d: 24, h: 4.4, color: C.roofPink }] });
+  building({ x: -58.9, z: -40.9, place: "southwest", parts: [
+    { w: 19, d: 23, h: 11.4, floors: 4, tint: 0xeef0e8, color: C.roofPink, rh: 2.4, o: 0.2 },
+    { x: -2, z: 12.2, w: 4.4, d: 2.2, h: 12.6, roof: "flat", color: 0xdcded6, tint: 0xe4e6de, windows: false },
+  ] });
   rectFlat(-90, -64, 28, 18, 0xe5e1d8, 1, { rot: 35, place: "court" });
   {
     const L = (a, b, c, d) => ribbon([toWorld(a, b, -90, -64, 35), toWorld(c, d, -90, -64, 35)], 0.3, 0xffffff, 3, { block: false });
@@ -595,9 +615,9 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   {
     const GX = -11.4, GZ = -304;
     building({ x: GX, z: GZ, place: "greathall", parts: [
-      { x: 0, z: 6, w: 37, d: 30, h: 5.2 },
-      { x: -1, z: -14, w: 25, d: 13, h: 5 },
-      { x: 0, z: 3, w: 24, d: 16, h: 7.4, windows: false },
+      { x: 0, z: 6, w: 37, d: 30, h: 5.2, color: C.roofRed },
+      { x: -1, z: -14, w: 25, d: 13, h: 5, color: C.roofRed },
+      { x: 0, z: 3, w: 24, d: 16, h: 7.4, windows: false, color: C.roofRed },
     ] });
     wallLine([[GX - 7, GZ + 26.5], [GX - 24.5, GZ + 26.5], [GX - 24.5, GZ - 22.5], [GX + 24.5, GZ - 22.5], [GX + 24.5, GZ + 26.5], [GX + 7, GZ + 26.5]], 1.6);
     rectFlat(GX, GZ + 2, 49, 49, C.pave, 1);
@@ -879,7 +899,7 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
 
-  const ctx = { scene, sun, hemi, sky, hills, wallMats: [M.wall], U };
+  const ctx = { scene, sun, hemi, sky, hills, wallMats: [M.wall, ...wallKinds.values()], U };
   return {
     scene, sun, pickBoxes, places: PLACES, sway, U, plants, life, sky, waterMat, nav: { prints, walls, roads, paved },
     // Time of day; returns the exposure for the renderer. t blends from one to the other.

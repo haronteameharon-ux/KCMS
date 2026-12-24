@@ -67,6 +67,7 @@ const CSS = `
 
 .cv-info { position: absolute; left: 12px; bottom: 74px; width: min(360px, calc(100% - 24px)); padding: 16px 17px; animation: cv-up .32s cubic-bezier(.2,.8,.2,1); }
 @keyframes cv-up { from { transform: translateY(18px); opacity: 0; } }
+.cv-photo { display: block; width: calc(100% + 34px); height: 148px; object-fit: cover; object-position: 50% 62%; margin: -16px -17px 13px; border-radius: 18px 18px 0 0; } .cv-photo[hidden] { display: none; } .cv.narrow .cv-photo { height: 118px; } .cv-info.photo .cv-x { background: rgba(255,253,251,.92); color: var(--cv-ink); }
 .cv-info h3 { font-family: var(--display, inherit); font-size: 20px; line-height: 1.15; margin: 0 34px 0 0; font-weight: 650; letter-spacing: -.01em; }
 .cv-info p { margin: 7px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-2, #5d4a42); }
 .cv-info small { display: block; margin-top: 7px; font-size: 12.5px; color: var(--cv-muted); }
@@ -134,7 +135,7 @@ export function mountCampus(el, opts = {}) {
         <button type="button" class="cv-compass" title="Turn north to the top left again" aria-label="Turn the map back"><span class="cv-needle"><i>N</i></span></button>
         <div class="cv-scale" aria-hidden="true"><span></span><em>50 m</em></div>
       </div>
-      <section class="cv-card cv-info" hidden aria-live="polite"><button type="button" class="cv-x" aria-label="Close">×</button><h3></h3><p></p><small></small><div class="cv-evs"></div>
+      <section class="cv-card cv-info" hidden aria-live="polite"><button type="button" class="cv-x" aria-label="Close">×</button><img class="cv-photo" alt="" hidden><h3></h3><p></p><small></small><div class="cv-evs"></div>
         <div class="cv-go">${SVG(ICO.walk, 22)}<select aria-label="Walk here from"></select></div><div class="cv-way" hidden></div></section>
       <div class="cv-hint" aria-hidden="true">Drag to move, pinch to zoom, two fingers to turn</div>
       <div class="cv-card cv-banner" hidden><span></span><button type="button">Cancel</button></div>
@@ -284,6 +285,8 @@ export function mountCampus(el, opts = {}) {
     p.chip?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
     info.hidden = false; info.style.animation = "none"; void info.offsetWidth; info.style.animation = ""; root.classList.add("card");
     info.querySelector("h3").textContent = p.name;
+    const ph = q(".cv-photo"); ph.hidden = true; info.classList.remove("photo");
+    if (p.photo) { ph.onload = () => { if (current === id) { ph.hidden = false; info.classList.add("photo"); } }; ph.alt = `Photo: ${p.name}`; ph.src = `img/photos/${p.photo}.webp`; }
     info.querySelector("p").textContent = p.note;
     info.querySelector("p").hidden = !p.note;
     info.querySelector("small").textContent = p.size;

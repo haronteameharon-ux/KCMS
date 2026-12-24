@@ -18,6 +18,8 @@ you saw.
 - [ ] A disabled account can't log in (School admin → People → turn it off).
 - [ ] The account picker shows both accounts on a phone used by a student who is
       also a club admin.
+- [ ] The login page and the home page show our campus from the air. Girls Club, Science, Civics, Young Explorer and Health show photos of our own school (an admin can pick another in *Welcome page → Change photo*).
+- [ ] On the campus map, STEM, the red field and the main building show a real photo in their card.
 
 ## 2. Joining clubs and announcements
 

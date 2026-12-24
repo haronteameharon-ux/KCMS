@@ -18,7 +18,7 @@ import { artHTML } from "./art.js";
 $("#auth-art").innerHTML = ["sport", "art", "science", "english", "explorer", "health", "civics", "girls", "gem", "charity"].map((a) => artHTML(a, { cls: "float", eager: true })).join("");
 
 // The photos beside the form (computers only).
-if (innerWidth >= 1000) $("#auth-photos").innerHTML = ["art", "basketball", "science", "explorer", "books"].map((p) => `<span>${photoHTML(`photo:${p}`, { sizes: "300px", max: 640, eager: true, alt: "" })}</span>`).join("");
+if (innerWidth >= 1000) $("#auth-photos").innerHTML = ["kshs-graduation", "kshs-campus", "kshs-stem", "kshs-assembly", "kshs-green"].map((p) => `<span>${photoHTML(`photo:${p}`, { sizes: "300px", max: 640, eager: true, alt: "" })}</span>`).join("");
 $("#show-pw").innerHTML = icon("eye", 19);
 $("#show-pw").addEventListener("click", (e) => {
   const on = $("#password").type === "password";

@@ -3,7 +3,7 @@
 import { sb, $, esc, icon, toast, showError, emptyHTML, canRun, openDialog, busy } from "./core.js";
 import { publicUrl, preparePhoto, remove } from "./media.js";
 import { plural, formDialog, must, act, inDays, pickHTML, uploadPair, dbMessage } from "./kit.js";
-import { photoHTML, COVER_CHOICES } from "./photos.js";
+import { photoHTML, coverOf, coverChoices } from "./photos.js";
 import { eventWhen, eventOver, dateBadge } from "./events.js";
 import { barsHTML } from "./charts.js";
 import { countUp, num } from "./live.js";
@@ -45,7 +45,7 @@ export function coverDialog(club, profile, done) {
     <p class="muted small" style="margin-top:0">This photo is behind your club's name everywhere. Choose one of ours, or your own.</p>
     <label class="drop" style="padding:.9rem"><input type="file" accept="image/*" data-file><span><b>Upload your own photo</b><small data-st>A wide photo works best. Ask the people in it first.</small></span></label>
     <div data-mine></div>
-    <p class="k-sub">Or one of these</p>${pickHTML("cover", COVER_CHOICES, club.cover)}` });
+    <p class="k-sub">Or one of these</p>${pickHTML("cover", coverChoices(club.slug), coverOf(club.slug, club.cover))}` });
   let prepared = null;
   $("[data-file]", form).addEventListener("change", async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (!file) return;

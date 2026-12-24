@@ -10,7 +10,7 @@ import { initGirlsAdmin } from "./club-admin-girls.js";
 import { initSportAdmin } from "./club-admin-sport.js";
 import { canRun } from "./core.js";
 import { drawPulse, initLiveAdmin, coverDialog } from "./club-admin-live.js";
-import { photoHTML } from "./photos.js";
+import { photoHTML, coverOf } from "./photos.js";
 import { countUp, num } from "./live.js";
 
 const profile = await requireUser(["club_admin"]);
@@ -77,9 +77,9 @@ async function load() {
 function renderHero() {
   $("#hero").setAttribute("style", clubStyle(club));
   $("#hero").classList.toggle("has-photo", !!club.cover);
-  $("#cover-now").innerHTML = `${photoHTML(club.cover, { sizes: "420px", max: 640 })}<button type="button" class="btn small" id="change-cover">${icon("image", 16)} Change photo</button>`;
+  $("#cover-now").innerHTML = `${photoHTML(coverOf(club.slug, club.cover), { sizes: "420px", max: 640 })}<button type="button" class="btn small" id="change-cover">${icon("image", 16)} Change photo</button>`;
   $("#hero").innerHTML = `
-    ${club.cover ? `<div class="hero-photo">${photoHTML(club.cover, { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}<div class="hero-in">
+    ${club.cover ? `<div class="hero-photo">${photoHTML(coverOf(club.slug, club.cover), { sizes: "(min-width: 900px) 760px, 100vw", eager: true, alt: "" })}</div>` : ""}<div class="hero-in">
     <div class="panel-head" style="margin:0">
       <span class="chip light">Club dashboard</span>
       <a class="round-btn" href="club.html?c=${encodeURIComponent(club.slug)}" title="See the club page" aria-label="See the club page">${icon("arrow", 18)}</a>

@@ -1,6 +1,6 @@
 // My progress: only the student sees this page. Points, days and badges.
 import { sb, $, esc, icon, requireUser, renderShell, displayName, initials, clubStyle, cacheGet, cacheSet, emptyHTML, installApp, isInstalled, passwordDialog, showError } from "./core.js";
-import { photoHTML } from "./photos.js";
+import { photoHTML, coverOf } from "./photos.js";
 import { countUp, num, addToCalendar } from "./live.js";
 import { dayGridHTML } from "./charts.js";
 import { loadCalendar, calRowHTML } from "./calendar.js";
@@ -47,7 +47,7 @@ function draw() {
   $("#me-days").innerHTML = `<div class="panel-head"><h2>Days you took part</h2><span class="chip">${plural(days, "day")}</span></div>${dayGridHTML(p.days ?? {})}`;
   $("#me-badges").innerHTML = `<div class="section-title"><h2>Badges</h2><span class="muted small">${got.length} of ${list.length}</span></div>
     <ul class="badges">${[...list].sort((a, b) => b.got - a.got || b.have / b.goal - a.have / a.goal).map((b) => `<li class="badge ${b.got ? "got" : ""}"><span class="medal">${artHTML(b.art)}${b.got ? "" : `<i>${icon("lock", 14)}</i>`}</span><b>${b.name}</b><small>${b.got ? "Earned" : b.how}</small>${b.got ? "" : `<div class="pj-bar"><i style="--w:${Math.min(100, (b.have / b.goal) * 100)}%"></i></div><small class="num">${Math.min(b.have, b.goal)} / ${b.goal}</small>`}</li>`).join("")}</ul>`;
-  $("#me-clubs").innerHTML = `<div class="panel-head"><h2>My clubs</h2></div>${clubs.length ? `<div class="mini-clubs flat">${clubs.map((m) => `<a href="club.html?c=${encodeURIComponent(m.club.slug)}" style="${clubStyle(m.club)}"><span class="mini-ph">${photoHTML(m.club.cover, { sizes: "72px", max: 360, alt: "" })}</span><span class="who-col"><strong>${esc(m.club.name)}</strong><span>${m.status === "pending" ? "Waiting for approval" : esc(m.club.meeting_time || "Member")}</span></span>${icon("next", 18)}</a>`).join("")}</div>` : `${emptyHTML("You're not in a club yet.", "mark")}<p style="text-align:center"><a class="btn primary" href="home.html#all-clubs">Look at the clubs</a></p>`}`;
+  $("#me-clubs").innerHTML = `<div class="panel-head"><h2>My clubs</h2></div>${clubs.length ? `<div class="mini-clubs flat">${clubs.map((m) => `<a href="club.html?c=${encodeURIComponent(m.club.slug)}" style="${clubStyle(m.club)}"><span class="mini-ph">${photoHTML(coverOf(m.club.slug, m.club.cover), { sizes: "72px", max: 360, alt: "" })}</span><span class="who-col"><strong>${esc(m.club.name)}</strong><span>${m.status === "pending" ? "Waiting for approval" : esc(m.club.meeting_time || "Member")}</span></span>${icon("next", 18)}</a>`).join("")}</div>` : `${emptyHTML("You're not in a club yet.", "mark")}<p style="text-align:center"><a class="btn primary" href="home.html#all-clubs">Look at the clubs</a></p>`}`;
   countUp($("#content"));
 }
 

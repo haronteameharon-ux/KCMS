@@ -6,7 +6,7 @@ import {
 import { formatBytes } from "./media.js";
 import { num, countUp, liveChip, ringHTML } from "./live.js";
 import { barsHTML } from "./charts.js";
-import { photoHTML } from "./photos.js";
+import { photoHTML, coverOf } from "./photos.js";
 import { formDialog, must, act, plural } from "./kit.js";
 import { FAQ_TOPICS } from "./help.js";
 
@@ -147,7 +147,7 @@ function renderClubs() {
         const admins = clubAdminsOf(c.id);
         return `
           <div class="row-item" data-club="${c.id}" style="${clubStyle(c)}">
-            <span class="swatch-dot">${photoHTML(c.cover, { sizes: "52px", max: 360, alt: "" })}</span>
+            <span class="swatch-dot">${photoHTML(coverOf(c.slug, c.cover), { sizes: "52px", max: 360, alt: "" })}</span>
             <div class="who-col">
               <strong>${esc(c.name)}</strong>
               <span class="club-desc">${esc(c.tagline || c.description || "No welcome text yet")}</span>
