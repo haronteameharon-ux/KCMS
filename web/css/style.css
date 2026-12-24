@@ -2103,11 +2103,11 @@ body:has(> #page):not([data-account="login"])::before { content: ""; position: f
 .next-up { display: inline-flex; align-items: center; gap: .55rem; max-width: 100%; margin-top: 1rem; padding: .6rem .95rem; border-radius: 16px; background: rgba(255, 255, 255, .92); color: var(--ink-brown); text-decoration: none; font-size: .92rem; line-height: 1.3; animation: rise .4s var(--ease); } .next-up span { min-width: 0; } .next-up .icon:first-child { color: var(--crimson); } .next-up:hover { background: #fff; }
 @media (min-width: 760px) {
   .hero-photo { left: 38%; height: auto; bottom: 0; } .hero-photo .ph { height: 114%; }
-  .hero-photo::after { background: linear-gradient(90deg, var(--club) 0%, color-mix(in srgb, var(--club) 55%, transparent) 38%, transparent 78%); }
-  .has-photo .hero-in { padding: 2.1rem 2rem 2.9rem; } .has-photo .hero-in > :not(.panel-head) { max-width: 62%; } .has-photo .hero-in > h1 { max-width: min(62%, 16ch); }
+  .hero-photo::after { background: linear-gradient(90deg, var(--club) 0%, color-mix(in srgb, var(--club) 88%, transparent) 26%, color-mix(in srgb, var(--club) 45%, transparent) 48%, transparent 80%); }
+  .has-photo .hero-in { padding: 2.1rem 2rem 2.9rem; } .has-photo .hero-in > :not(.panel-head) { max-width: 58%; } .has-photo .hero-in > h1 { max-width: min(62%, 16ch); }
 }
 .tab-photo .health-head { position: relative; isolation: isolate; overflow: hidden; align-items: flex-end; min-height: 150px; padding: 3.2rem 1.2rem 1.1rem; margin-bottom: 1.1rem; border-radius: 22px; color: #fff; background: linear-gradient(180deg, rgba(47, 21, 14, .18), rgba(47, 21, 14, .86)), var(--tab-photo) center / cover, linear-gradient(120deg, var(--brown), var(--brown-deep)); }
-.tab-photo .health-head h2 { font-size: 1.75rem; } .tab-photo .health-head p, .tab-photo .health-head .muted { color: rgba(255, 255, 255, .9); }
+.tab-photo .health-head h2 { font-size: 1.75rem; overflow-wrap: break-word; } @media (max-width: 759px) { .tab-photo .health-head h2 { max-width: calc(100% - 92px); } } .tab-photo .health-head p, .tab-photo .health-head .muted { color: rgba(255, 255, 255, .9); }
 .tab-photo .health-head > .btn:not(.primary) { background: #fff; color: var(--ink-brown); }
 @media (min-width: 760px) { .tab-photo .health-head { min-height: 176px; padding: 1.4rem 1.6rem; background: linear-gradient(90deg, rgba(47, 21, 14, .92) 0%, rgba(47, 21, 14, .66) 48%, rgba(47, 21, 14, .12) 100%), var(--tab-photo) center / cover, linear-gradient(120deg, var(--brown), var(--brown-deep)); } }
 
@@ -2227,7 +2227,7 @@ body[data-account="login"] { padding: 0; }
 .wel-dots { display: flex; justify-content: center; gap: .4rem; margin: .4rem 0 .2rem; } .wel-dots i { width: 9px; height: 9px; background: var(--rose); rotate: 45deg; transition: background .25s, scale .25s; } .wel-dots i.on { background: var(--crimson); scale: 1.35; }
 @media (min-width: 760px) {
   .hero-art { right: 5%; top: auto; bottom: 9%; width: clamp(180px, 22vw, 290px); height: auto; }
-  .tab-photo .health-head::after { right: 1.6rem; top: 50%; translate: 0 -50%; width: 142px; height: 142px; }
+  .tab-photo .health-head::after { right: 1.6rem; top: 50%; translate: 0 -50%; width: 142px; height: 142px; } .tab-photo .health-head:has(> .btn, > .btn-row, > .row-actions)::after { right: 15rem; }
   .help-hero > .art { right: 2rem; top: 50%; translate: 0 -50%; width: 170px; height: 170px; } .help-hero > :not(.art) { max-width: calc(100% - 210px); }
   .focus-card > .art { right: 1.6rem; top: 1.2rem; width: 142px; height: 142px; }
 }

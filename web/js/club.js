@@ -251,13 +251,12 @@ async function showTab(key) {
   // A real photo behind the heading of this part (see photos.js).
   const ph = TAB_PHOTO[key];
   body.classList.toggle("tab-photo", !!ph);
-  const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => body.style.setProperty("--tab-photo", u ? `url("${u}")` : "none");
+  const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => [body, $("#tab-banner")].forEach((el) => el.style.setProperty("--tab-photo", u ? `url("${u}")` : "none"));
   tabPhoto(src);
   if (src && backup) { const probe = new Image(); probe.onerror = () => { if (location.hash === `#${key}`) tabPhoto(new URL(backup, document.baseURI).href); }; probe.src = src; }
   for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "gem"));
   const banner = BANNERS[key];
   $("#tab-banner").className = banner ? "tab-photo" : "";
-  $("#tab-banner").style.setProperty("--tab-photo", body.style.getPropertyValue("--tab-photo"));
   $("#tab-banner").innerHTML = banner ? headHTML(...banner) : "";
   if (dir) { slideIn(body, dir); if (banner) slideIn($("#tab-banner"), dir); }
   body.onclick = null;
