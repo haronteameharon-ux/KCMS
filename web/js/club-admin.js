@@ -10,6 +10,7 @@ import { initGirlsAdmin } from "./club-admin-girls.js";
 import { initSportAdmin } from "./club-admin-sport.js";
 import { canRun } from "./core.js";
 import { drawPulse, initLiveAdmin, coverDialog } from "./club-admin-live.js";
+import { jumpBar } from "./jump.js";
 import { photoHTML, coverOf } from "./photos.js";
 import { countUp, num } from "./live.js";
 
@@ -28,24 +29,34 @@ let members = [];
 let requests = [];
 let announcements = [];
 
+// The bar with the parts of this page. "Needs you" and the numbers in the bar
+// are read now, and again after everything the admin does.
+const jump = jumpBar($("#jump"));
+const pulse = () => drawPulse(club, $("#pulse"), profile).then(jump.waiting).catch(() => {});
+let pulseTimer = 0;
+document.addEventListener("kcms-done", () => { clearTimeout(pulseTimer); pulseTimer = setTimeout(pulse, 500); });
+$("#pulse").addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); jump.go(a.hash.slice(1)); } });
+
+pulse();
 await load();
 fillAboutForm();
-initLiveAdmin(club, profile, $("#live-panels"))
+initLiveAdmin(club, profile, $("#live-panels")).then(jump.draw)
   .then(() => initClubFeatures(club, profile, $("#feature-panels")))
   .then(() => initCharityAdmin(club, profile, $("#charity-panels")))
   .then(() => initTraceAdmin(club, profile, $("#trace-panels")))
   .then(() => initHealthAdmin(club, profile, $("#health-panels")))
   .then(() => initGirlsAdmin(club, profile, $("#girls-panels")))
-  .then(() => initSportAdmin(club, profile, $("#sport-panels")))
+  .then(() => initSportAdmin(club, profile, $("#sport-panels"))).then(jump.draw)
   .then(async () => {
     // Loaded only for clubs that use them, so other admins' pages stay light.
     const runs = (keys) => keys.some((k) => canRun(profile, club, k));
     if (runs(["ideas", "discoveries", "ethics", "mistakes", "library", "words", "explore"])) await (await import("./club-admin-boards.js")).initBoardsAdmin(club, profile, $("#board-panels"));
     if (runs(["projects", "challenges", "lab", "debates", "elections", "rights", "explore", "words", "story", "guessing"])) await (await import("./club-admin-more.js")).initMoreAdmin(club, profile, $("#more-panels"));
+    jump.draw();
     const target = /^#[\w-]+$/.test(location.hash) && $(location.hash);
-    if (target) target.scrollIntoView();
+    if (target) jump.go(target.id);
   })
-  .catch((err) => showError(err, "Could not load part of this page. Reload to try again."));
+  .catch((err) => { jump.draw(); showError(err, "Could not load part of this page. Reload to try again."); });
 
 // ------------------------------------------------------------------
 async function load() {
@@ -68,7 +79,6 @@ async function load() {
 
   renderHero();
   renderStats();
-  drawPulse(club, $("#pulse")).catch(() => {});
   renderRequests();
   renderMembers($("#member-search").value);
   renderAnnouncements();

@@ -296,6 +296,7 @@ export function toast(message, type = "ok") {
   el.className = `toast show ${type}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  if (type !== "error") document.dispatchEvent(new Event("kcms-done"));   // the dashboard counts again what waits
 }
 
 // Turn database errors into plain messages.

@@ -10,17 +10,15 @@ import { photoHTML, coverOf } from "./photos.js";
 import { formDialog, must, act, plural } from "./kit.js";
 import { FAQ_TOPICS } from "./help.js";
 
-// The admin logins we suggest for each club: a username and what it runs
-// (nothing listed = everything). Two logins let two people share the work.
+// The admin pages of each club: a username and what it runs (nothing listed =
+// everything in one page). Three clubs share the work between two logins.
 // Every login can also approve members, post announcements and add events.
 const LOGINS = {
   "mini-media-art": [["media-admin", ["news"]], ["art-admin", ["showcase", "contests"]]],
   "charity-adikha-flet": [["charity-admin", ["donations"]], ["adikha-admin", ["heritage", "quiz"]]],
   "health-campus": [["campus-admin", ["trace", "fixit", "clean", "campaigns"]], ["health-admin", ["ask", "tips"]]],
-  girls: [["girls-admin", ["rolemodels", "scholarships"]], ["support-admin", ["support"]]],
-  sport: [["football-admin", ["football"]], ["field-admin", ["sports", "facilities"]]],
-  "science-innovation": [["science-admin", ["projects", "ideas", "opportunities", "challenges"]], ["lab-admin", ["lab"]]],
-  "civics-ethics": [["civics-admin", ["ideas", "debates", "rights", "ethics"]], ["election-admin", ["elections"]]],
+  girls: [["girls-admin", []]], sport: [["sport-admin", []]],
+  "science-innovation": [["science-admin", []]], "civics-ethics": [["civics-admin", []]],
   "young-explorer": [["explorer-admin", []]], "english-learning": [["english-admin", []]],
 };
 const runsText = (list) => (list?.length ? list.filter((f) => f !== "events").map(featureLabel).join(", ") : "Everything");
@@ -163,10 +161,32 @@ function notCovered(club) {
   if (on.some((a) => !a.manages?.length)) return [];
   return (club.features ?? []).filter((f) => f !== "events" && !on.some((a) => a.manages.includes(f)));
 }
-// The suggested logins whose work nobody does yet.
+// The suggested logins whose work nobody does yet: [username, what it runs, that login if it already exists].
 function missingLogins(club) {
-  const open = notCovered(club), none = !clubAdminsOf(club.id).length;
-  return (LOGINS[club.slug] ?? [[`${club.slug}-admin`.slice(0, 32), []]]).filter(([, runs]) => (runs.length ? runs.some((f) => open.includes(f)) : none));
+  const admins = clubAdminsOf(club.id), open = notCovered(club);
+  if (admins.some((a) => !a.is_disabled) && !open.length) return [];
+  return (LOGINS[club.slug] ?? [[`${club.slug}-admin`.slice(0, 32), []]])
+    .filter(([, runs]) => !runs.length || !admins.length || runs.some((f) => open.includes(f)))
+    .map(([user, runs]) => [user, runs, admins.find((a) => a.username === user)]);
+}
+// What the button for a missing login says.
+function missingText([user, runs, who]) {
+  return !who ? `+ ${user}: ${runsText(runs)}` : who.is_disabled ? `Turn ${user} back on` : `Let ${user} run: ${runsText(runs)}`;
+}
+// What a login runs: everything (one page for the whole club), or only the ticked parts.
+// The Girls Club inbox is private, so the form says who should get a login that opens it.
+function runsHTML(club, on = []) {
+  const features = (club?.features ?? []).filter((f) => f !== "events"); if (!features.length) return "";
+  const box = (attr, title, checked) => `<label class="feature-toggle"><input type="checkbox" ${attr} ${checked ? "checked" : ""}><span><b>${esc(title)}</b></span></label>`;
+  return `<div class="field runs"><label>This login runs</label>
+    <div class="feature-list">${box("data-all", "Everything, in one page", !on.length)}${features.map((f) => box(`name="manages" value="${esc(f)}"`, featureLabel(f), on.includes(f))).join("")}</div>
+    ${features.includes("support") ? `<p class="trust-note">${icon("shield", 18)}<span>This login can read the private <b>Safety &amp; support</b> messages. Give it only to a female teacher the girls trust.</span></p>` : ""}</div>`;
+}
+function wireRuns(form) {
+  const all = form.querySelector("[data-all]"), parts = [...form.querySelectorAll('input[name="manages"]')], note = form.querySelector(".trust-note"); if (!all) return () => {};
+  const show = () => { all.checked = !parts.some((x) => x.checked); note?.classList.toggle("hidden", !all.checked && !parts.find((x) => x.value === "support")?.checked); };
+  form.addEventListener("change", (e) => { if (e.target === all && all.checked) parts.forEach((x) => { x.checked = false; }); show(); }); show();
+  return (runs) => { parts.forEach((x) => { x.checked = runs.includes(x.value); }); show(); };
 }
 
 function renderClubs() {
@@ -181,7 +201,7 @@ function renderClubs() {
               <strong>${esc(c.name)}</strong>
               <span class="club-desc">${esc(c.tagline || c.description || "No welcome text yet")}</span>
               <div style="display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem">
-                <span class="chip">${n.members} members</span>
+                <span class="chip">${plural(n.members, "member")}</span>
                 ${n.pending ? `<span class="chip pending">${n.pending} waiting</span>` : ""}
                 ${c.is_active ? "" : `<span class="chip off">Hidden</span>`}
                 ${(c.features ?? []).map((f) => `<span class="chip feature">${esc(FEATURES.find((x) => x.key === f)?.label ?? f)}</span>`).join("")}
@@ -189,7 +209,7 @@ function renderClubs() {
               </div>
               ${peopleReady ? `<div class="club-logins"><b>Admin pages</b>
                 ${admins.map((a) => `<span class="chip ${a.is_disabled ? "off" : ""}">${icon("key", 12)} ${esc(a.username)}: ${esc(runsText(a.manages))}${a.is_disabled ? " (turned off)" : ""}</span>`).join("")}
-                ${missing.map(([u, runs], i) => `<button type="button" class="chip-btn" data-action="login" data-suggest="${i}">+ ${esc(u)}: ${esc(runsText(runs))}</button>`).join("")}
+                ${missing.map((m, i) => `<button type="button" class="chip-btn" data-action="login" data-suggest="${i}">${esc(missingText(m))}</button>`).join("")}
               </div>` : ""}
             </div>
             <div class="actions">
@@ -200,7 +220,7 @@ function renderClubs() {
           </div>`;
       }).join("")
     : emptyHTML("No clubs yet. Press “Add club” to create the first one.");
-  const made = clubs.reduce((n, c) => n + clubAdminsOf(c.id).length, 0), left = clubs.reduce((n, c) => n + missingLogins(c).length, 0);
+  const made = clubs.reduce((n, c) => n + clubAdminsOf(c.id).filter((a) => !a.is_disabled).length, 0), left = clubs.reduce((n, c) => n + missingLogins(c).length, 0);
   $("#logins-line").textContent = !clubs.length || !peopleReady ? "" : left ? `${made} of ${made + left} admin pages have a login. Press a + to make a missing one.` : `${made} admin pages, and every part of every club has someone who runs it.`;
 }
 
@@ -344,7 +364,8 @@ function credentialsHTML(username, password) {
 }
 
 function clubLoginDialog(club, start = null) {
-  const admins = clubAdminsOf(club.id), missing = missingLogins(club), features = (club.features ?? []).filter((f) => f !== "events");
+  const admins = clubAdminsOf(club.id), missing = missingLogins(club).filter(([, , who]) => !who);
+  const free = ["", 2, 3, 4, 5].map((n) => `${club.slug.slice(0, 25)}-admin${n}`).find((u) => !people.some((p) => p.username === u)) ?? "";
   const form = openDialog({
     title: `${club.name} login`,
     submitLabel: "Create login",
@@ -356,25 +377,20 @@ function clubLoginDialog(club, start = null) {
         <p class="hint">To reset a password or turn a login off, use People → Club admins.</p></div>` : ""}
       ${missing.length ? `<div class="login-picks"><p class="k-sub">Still missing</p>${missing.map(([u, runs], i) => `<button type="button" class="chip-btn" data-pick="${i}">${esc(u)}: ${esc(runsText(runs))}</button>`).join("")}</div>` : ""}
       <div class="row two">
-        <div class="field"><label for="l-user">New username</label><input id="l-user" name="username" autocapitalize="none" value="${esc(`${club.slug}-admin`.slice(0, 32))}"></div>
+        <div class="field"><label for="l-user">New username</label><input id="l-user" name="username" autocapitalize="none" value="${esc(free)}"></div>
         <div class="field"><label for="l-pass">Password</label><input id="l-pass" name="password" value="${makePassword()}"></div>
       </div>
-      ${features.length ? `
-        <div class="field"><label>This login runs</label>
-          <div class="feature-list">${features.map((f) => `
-            <label class="feature-toggle"><input type="checkbox" name="manages" value="${esc(f)}">
-              <span><b>${esc(featureLabel(f))}</b></span></label>`).join("")}</div>
-          <p class="hint">Leave all unticked to let this login run everything.</p></div>` : ""}
+      ${runsHTML(club)}
       <div id="l-result"></div>`,
   });
   // A suggested login fills in the username and ticks what it runs.
+  const setRuns = wireRuns(form);
   const pickLogin = (i) => {
-    const [user, runs] = missing[i]; form.username.value = user;
-    form.querySelectorAll('input[name="manages"]').forEach((x) => { x.checked = runs.includes(x.value); });
+    const [user, runs] = missing[i]; form.username.value = user; setRuns(runs);
     form.querySelectorAll("[data-pick]").forEach((b) => b.classList.toggle("on", b.dataset.pick === String(i)));
   };
   form.addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (b) pickLogin(Number(b.dataset.pick)); });
-  if (missing.length) pickLogin(start ?? 0);
+  if (missing.length) pickLogin(Math.max(0, missing.findIndex(([u]) => u === start)));
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -543,19 +559,26 @@ function importDialog() {
   });
 }
 
-function managesDialog(person) {
-  const club = clubs.find((c) => c.id === person.club_id);
-  const features = (club?.features ?? []).filter((f) => f !== "events");
+function turnLogin(btn, person, off) {
+  return busy(btn, async () => {
+    try {
+      await manageAccounts({ action: "set_disabled", user_id: person.id, disabled: off });
+      toast(`${displayName(person)} is turned ${off ? "off" : "back on"}`);
+      await loadPeople();
+      renderClubs();
+    } catch (err) { toast(err.message, "error"); }
+  });
+}
+
+function managesDialog(person, runs = person.manages ?? []) {
+  const club = clubs.find((c) => c.id === person.club_id), parts = runsHTML(club, runs);
   const form = openDialog({
     title: "What this login runs",
     submitLabel: "Save",
     body: `<p class="muted small"><b>${esc(person.username)}</b>, ${esc(club?.name ?? "club")}</p>
-      ${features.length ? `<div class="feature-list">${features.map((f) => `
-        <label class="feature-toggle"><input type="checkbox" name="manages" value="${esc(f)}" ${(person.manages ?? []).includes(f) ? "checked" : ""}>
-          <span><b>${esc(featureLabel(f))}</b></span></label>`).join("")}</div>
-        <p class="hint">Leave all unticked to let this login run everything.</p>`
-        : `<p class="muted">This club has no features switched on yet. Turn them on with the pencil button in Clubs.</p>`}`,
+      ${parts || `<p class="muted">This club has no features switched on yet. Turn them on with the pencil button in Clubs.</p>`}`,
   });
+  wireRuns(form);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const manages = [...form.querySelectorAll('input[name="manages"]:checked')].map((x) => x.value);
@@ -604,7 +627,10 @@ $("#club-list").addEventListener("click", (e) => {
   if (!btn) return;
   const club = clubs.find((c) => c.id === Number(btn.closest("[data-club]").dataset.club));
   if (btn.dataset.action === "edit") clubDialog(club);
-  if (btn.dataset.action === "login") clubLoginDialog(club, btn.dataset.suggest === undefined ? null : Number(btn.dataset.suggest));
+  if (btn.dataset.action === "login") {
+    const [user, runs, who] = missingLogins(club)[btn.dataset.suggest] ?? [];
+    if (who?.is_disabled) turnLogin(btn, who, false); else if (who) managesDialog(who, runs); else clubLoginDialog(club, user);
+  }
 });
 
 $("#people-tabs").addEventListener("click", (e) => {
@@ -630,14 +656,7 @@ $("#people-list").addEventListener("click", async (e) => {
   if (btn.dataset.action === "toggle") {
     const disable = !person.is_disabled;
     if (disable && !confirm(`Turn off ${name}'s account? They won't be able to log in until you turn it back on.`)) return;
-    await busy(btn, async () => {
-      try {
-        await manageAccounts({ action: "set_disabled", user_id: userId, disabled: disable });
-        toast(disable ? `${name} is turned off` : `${name} is turned back on`);
-        await loadPeople();
-        renderClubs();
-      } catch (err) { toast(err.message, "error"); }
-    });
+    await turnLogin(btn, person, disable);
   }
 
   if (btn.dataset.action === "delete") {

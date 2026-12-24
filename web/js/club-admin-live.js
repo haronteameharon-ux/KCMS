@@ -10,17 +10,22 @@ import { countUp, num } from "./live.js";
 import { PLACE_NAMES } from "./campus-places.js";
 
 const TODO = {
-  requests: ["person wants to join", "people want to join", "#requests-panel", "users"], posts: ["post to check", "posts to check", "#board-panels", "chat"],
+  requests: ["person wants to join", "people want to join", "#requests-panel", "users"], posts: ["post to check", "posts to check", "#posts-admin", "chat"],
   projects: ["project to check", "projects to check", "#projects-admin", "wrench"], lab: ["lab request", "lab requests", "#lab-admin", "inbox"],
-  candidates: ["candidate to check", "candidates to check", "#elections-admin", "user"], fields: ["field or equipment request", "field and equipment requests", "#sport-panels", "map"],
-  fixit: ["new Fix-it report", "new Fix-it reports", "#health-panels", "wrench"], questions: ["health question to answer", "health questions to answer", "#health-panels", "help"],
-  messages: ["private message", "private messages", "#girls-panels", "shield"],
+  candidates: ["candidate to check", "candidates to check", "#elections-admin", "user"], fields: ["field or equipment request", "field and equipment requests", "#facilities-admin", "map"],
+  fixit: ["new Fix-it report", "new Fix-it reports", "#fixit-admin", "wrench"], questions: ["health question to answer", "health questions to answer", "#ask-admin", "help"],
+  messages: ["private message", "private messages", "#support-admin", "shield"], traces: ["place reported in Trace it", "places reported in Trace it", "#trace-admin", "pin"],
 };
 
-export async function drawPulse(club, el) {
-  const { data } = await sb.rpc("club_pulse", { cid: club.id });
-  if (!data) { el.innerHTML = ""; return; }
-  const total = data.activity.reduce((a, b) => a + b, 0);
+// Draws both boxes, and gives back how many things wait in which part of the page.
+export async function drawPulse(club, el, profile) {
+  const [{ data }, places] = await Promise.all([
+    sb.rpc("club_pulse", { cid: club.id }),
+    canRun(profile, club, "trace") ? sb.from("traces").select("id", { count: "exact", head: true }).eq("club_id", club.id).eq("status", "open").gt("expires_at", new Date().toISOString()) : {},
+  ]);
+  if (!data) { el.innerHTML = ""; return new Map(); }
+  if (places.count) data.todo.push({ key: "traces", n: places.count });
+  const total = data.activity.reduce((a, b) => a + b, 0), before = el.offsetHeight;
   el.innerHTML = `
     <section class="panel needs"><div class="panel-head"><h2>Needs you</h2>${data.todo.length ? `<span class="chip pending">${data.todo.reduce((a, t) => a + t.n, 0)}</span>` : ""}</div>
       ${data.todo.length ? `<div class="need-list">${data.todo.filter((t) => TODO[t.key]).map((t) => `<a href="${TODO[t.key][2]}"><span class="s-ico">${icon(TODO[t.key][3], 18)}</span><b>${t.n}</b><span>${TODO[t.key][t.n === 1 ? 0 : 1]}</span>${icon("next", 17)}</a>`).join("")}</div>`
@@ -28,6 +33,9 @@ export async function drawPulse(club, el) {
     <section class="panel"><div class="panel-head"><h2>Last 14 days</h2></div>
       <p class="muted small" style="margin:-.5rem 0 .8rem">${num(total)} things done by students in this club: posts, comments, answers, sign-ups.</p>${barsHTML(data.activity)}</section>`;
   countUp(el);
+  // Something above changed its height while the admin works further down: stay in place (Safari doesn't do this itself).
+  if (before && el.getBoundingClientRect().bottom < 0 && !CSS.supports("overflow-anchor", "auto")) scrollBy({ top: el.offsetHeight - before, behavior: "instant" });
+  return new Map(data.todo.filter((t) => TODO[t.key]).map((t) => [TODO[t.key][2].slice(1), t.n]));
 }
 export async function initLiveAdmin(club, profile, mount) {
   const parts = [["events", "events-admin", loadEvents], ["sports", "sports-admin", loadSports]].filter(([k]) => canRun(profile, club, k));

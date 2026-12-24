@@ -13,7 +13,7 @@ renderShell(profile, { active: "me", crumbs: ["KCMS", "My progress"] });
 const LEVELS = [[0, "New here"], [10, "Curious"], [30, "Active"], [70, "Contributor"], [140, "Leader"], [250, "Legend"]];
 // name, what to do, how far, goal, 3D object
 const badges = (p) => [
-  ["Club member", "Join a club", p.clubs, 1, "mark"], ["Three worlds", "Be in 3 clubs", p.clubs, 3, "gem"],
+  ["Club member", "Join a club", p.clubs, 1, "mark"], ["Three worlds", "Be in 3 clubs", p.clubs, 3, "medal"],
   ["Problem solver", "5 challenges right", p.challenges_right, 5, "science"], ["Pathfinder", "3 finds approved", p.finds, 3, "explorer"],
   ["Knows the country", "5 places guessed right", p.places_right, 5, "pin"], ["Voice", "3 posts approved", p.posts, 3, "megaphone"],
   ["Well liked", "25 hearts on your posts", p.hearts, 25, "heart"], ["Word smith", "10 sentences approved", p.sentences, 10, "english"],

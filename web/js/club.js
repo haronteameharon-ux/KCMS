@@ -254,15 +254,15 @@ async function showTab(key) {
   const src = ph ? photoUrl(ph, innerWidth < 640 ? 800 : 1200) : "", backup = ph ? standIn(ph) : "", tabPhoto = (u) => [body, $("#tab-banner")].forEach((el) => { el.style.setProperty("--tab-photo", u ? `url("${u}")` : "none"); el.style.setProperty("--tab-pos", ph ? tabFocus(ph) : "50% 50%"); });
   tabPhoto(src);
   if (src && backup) { const probe = new Image(); probe.onerror = () => { if (location.hash === `#${key}`) tabPhoto(new URL(backup, document.baseURI).href); }; probe.src = src; }
-  for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "gem"));
+  for (const el of [body, $("#tab-banner")]) el.style.setProperty("--tab-art", artCss(TAB_ART[key] ?? "list"));
   const banner = BANNERS[key];
   $("#tab-banner").className = banner ? "tab-photo" : "";
   $("#tab-banner").innerHTML = banner ? headHTML(...banner) : "";
   if (dir) { slideIn(body, dir); if (banner) slideIn($("#tab-banner"), dir); }
   body.onclick = null;
   // Parts from other files draw into their own box, so a slow one can't
-  // draw over the part you opened next.
-  const own = () => { const box = document.createElement("div"); body.replaceChildren(box); return box; };
+  // draw over the part you opened next. The box shows at once that the tap worked.
+  const own = () => { const box = document.createElement("div"); box.innerHTML = `<div class="skel" style="height:260px"></div>`; body.replaceChildren(box); return box; };
   if (key === "showcase") return showShowcase(body);
   if (key === "contests") return showContests(body);
   if (key === "collection") return showCollection(body);
@@ -271,28 +271,28 @@ async function showTab(key) {
   if (key === "quiz") return showQuiz(body);
   if (key === "trace") return showTrace(own());
   if (["fixit", "clean", "campaigns", "ask", "tips"].includes(key)) {
-    const h = await import("./health.js");
+    const box = own(), h = await import("./health.js");
     if (currentTab !== key) return;
     const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
-    return fn(own(), { club, profile });
+    return fn(box, { club, profile });
   }
   if (["matches", "tables", "teams", "stats", "predict", "requests"].includes(key)) {
-    const sp = await import("./sport.js");
+    const box = own(), sp = await import("./sport.js");
     if (currentTab !== key) return;
     const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, predict: sp.showPredict, requests: sp.showRequests }[key];
-    return fn(own(), { club, profile });
+    return fn(box, { club, profile });
   }
   if (["rolemodels", "scholarships", "support"].includes(key)) {
-    const g = await import("./girls.js");
+    const box = own(), g = await import("./girls.js");
     if (currentTab !== key) return;
     const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships, support: g.showSupport }[key];
-    return fn(own(), { club, profile, isMember: status === "approved" });
+    return fn(box, { club, profile, isMember: status === "approved" });
   }
   const extra = key === "sports" ? ["sports", "Sports", "events", "showSports"] : MORE_TABS.find(([k]) => k === key);
   if (extra) {
-    const mod = await MODULES[extra[2]]();
+    const box = own(), mod = await MODULES[extra[2]]();
     if (currentTab !== key) return;
-    return mod[extra[3]](own(), { club, profile, isMember: status === "approved" });
+    return mod[extra[3]](box, { club, profile, isMember: status === "approved" });
   }
   return showNews(body);
 }

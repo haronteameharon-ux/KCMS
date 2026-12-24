@@ -6,10 +6,10 @@ export const artCss = (name, big = false) => (name ? `url("${at(name, big)}")` :
 export const artHTML = (name, { big = false, cls = "", eager = false } = {}) => (name ? `<img class="art ${cls}" src="img/3d/${name}${big ? "-l" : ""}.webp" alt="" width="${big ? 520 : 256}" height="${big ? 520 : 256}" ${eager ? "" : 'loading="lazy"'} decoding="async" draggable="false">` : "");
 
 const CLUB = { "mini-media-art": "art", "charity-adikha-flet": "charity", "health-campus": "health", girls: "girls", sport: "sport", "science-innovation": "science", "civics-ethics": "civics", "young-explorer": "explorer", "english-learning": "english" };
-export const clubArt = (slug) => CLUB[slug] ?? "gem";
+export const clubArt = (slug) => CLUB[slug] ?? "mark";
 // The object beside the heading of each part of a club.
 export const TAB_ART = {
-  events: "calendar", sports: "basketball", matches: "sport", tables: "list", teams: "sport", stats: "trophy", predict: "gem", requests: "clock",
+  events: "calendar", sports: "basketball", matches: "sport", tables: "list", teams: "sport", stats: "trophy", predict: "bulb", requests: "clock",
   projects: "gear", challenges: "science", lab: "science", opportunities: "girls", scholarships: "girls", rolemodels: "medal", support: "lock",
   words: "english", story: "pencil", guessing: "search", mistakes: "pencil", library: "english", explore: "explorer", discoveries: "camera",
   elections: "civics", debates: "mic", ideas: "bulb", ethics: "heart", rights: "list", fixit: "gear", clean: "health", campaigns: "health", ask: "chat", tips: "heart", trace: "map",

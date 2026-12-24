@@ -79,28 +79,32 @@ any feature; nothing is built for one club only.
 | **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
 | **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
-### Admin pages: 17 in all
+### Admin pages: 13 in all
 
-One page for the school admin, and 16 for the clubs. Each login opens its own dashboard with only the parts it runs:
+One page for the school admin, and 12 for the clubs. Each login opens its own dashboard with only the parts it runs:
 
 | Club | Admin pages | Login and what it runs |
 |---|---|---|
 | Mini Media & Art | 2 | `media-admin`: Kallamino News · `art-admin`: Showcase, Contests |
 | Charity & ዓድኻ ፍለጥ | 2 | `charity-admin`: Donations · `adikha-admin`: Know your country, Guess the place |
 | Health & Campus | 2 | `campus-admin`: Trace it, Fix-it, Clean areas, Campaigns · `health-admin`: Ask, Tip of the week |
-| Girls Club | 2 | `girls-admin`: Role models, Scholarships · `support-admin`: Safety & support (a trusted female teacher) |
-| Sport | 2 | `football-admin`: Football · `field-admin`: Sports, Field & equipment |
-| Science & Innovation | 2 | `science-admin`: Projects, Ideas, Classes, Challenges · `lab-admin`: The lab |
-| Civics & Ethics | 2 | `civics-admin`: Ideas, Debates, Rights, Ethics · `election-admin`: Elections |
+| Girls Club | 1 | `girls-admin`: everything (Role models, Scholarships, Safety & support) |
+| Sport | 1 | `sport-admin`: everything (Football, Sports, Field & equipment) |
+| Science & Innovation | 1 | `science-admin`: everything (Projects, Ideas, Classes, Challenges, The lab) |
+| Civics & Ethics | 1 | `civics-admin`: everything (Ideas, Debates, Elections, Quotes & rights, Ethics) |
 | Young Explorer | 1 | `explorer-admin`: everything |
 | English Learning | 1 | `english-admin`: everything |
 
 Every login of a club can also approve members, post announcements, add events and edit the welcome page.
+A bar at the top of each dashboard jumps to any part, and shows a number on the parts where something is waiting.
+
+> `girls-admin` can read the private **Safety & support** messages. Give that login only to a female teacher the girls
+> trust. If a student leader should post role models, make her a second login that runs only that part.
 
 **The easy way:** log in as the school admin and open **Clubs**. Each club shows its admin pages, and a **+** for each
 one that has no login yet. Press the +, then **Create login**, and copy the password.
 
-**With the Python tool** (the same 16 logins):
+**With the Python tool** (the same 12 logins):
 
 ```
 python3 scripts/import_accounts.py club-admin --club mini-media-art --username media-admin --manages news
@@ -109,19 +113,16 @@ python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --usern
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username adikha-admin --manages heritage,quiz
 python3 scripts/import_accounts.py club-admin --club health-campus --username campus-admin --manages trace,fixit,clean,campaigns
 python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages ask,tips
-python3 scripts/import_accounts.py club-admin --club girls --username girls-admin --manages rolemodels,scholarships
-python3 scripts/import_accounts.py club-admin --club girls --username support-admin --manages support
-python3 scripts/import_accounts.py club-admin --club sport --username football-admin --manages football
-python3 scripts/import_accounts.py club-admin --club sport --username field-admin --manages sports,facilities
-python3 scripts/import_accounts.py club-admin --club science-innovation --username science-admin --manages projects,ideas,opportunities,challenges
-python3 scripts/import_accounts.py club-admin --club science-innovation --username lab-admin --manages lab
-python3 scripts/import_accounts.py club-admin --club civics-ethics --username civics-admin --manages ideas,debates,rights,ethics
-python3 scripts/import_accounts.py club-admin --club civics-ethics --username election-admin --manages elections
+python3 scripts/import_accounts.py club-admin --club girls --username girls-admin
+python3 scripts/import_accounts.py club-admin --club sport --username sport-admin
+python3 scripts/import_accounts.py club-admin --club science-innovation --username science-admin
+python3 scripts/import_accounts.py club-admin --club civics-ethics --username civics-admin
 python3 scripts/import_accounts.py club-admin --club young-explorer --username explorer-admin
 python3 scripts/import_accounts.py club-admin --club english-learning --username english-admin
 ```
 
-A login with nothing after `--manages` runs everything.
+A login without `--manages` runs everything in one page. To change what a login runs later: **People → Club admins**,
+the gear button.
 
 **Weekly photo limit.** Each admin login can upload **10 images per week** (News cover
 photos included). Drive covers, organization photos, quiz photos, Fix-it photos, role model photos and scholarship posters count too. Writing is unlimited. The week starts on Monday in the school's time
@@ -389,7 +390,7 @@ Each person then turns it on from the bell: **Phone notifications → Turn on**.
 
 Log in as the school admin, then:
 
-1. **Clubs**: press each **+** under *Admin pages* to create that login (16 in all) and give it to that club's leaders.
+1. **Clubs**: press each **+** under *Admin pages* to create that login (12 in all) and give it to that club's leaders.
 2. **People → Import list**: paste or upload the student list
    (`full_name, grade, username, password`). Download the logins file and hand them out.
    For a very long list you can also use:

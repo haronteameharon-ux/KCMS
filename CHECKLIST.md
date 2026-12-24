@@ -26,6 +26,8 @@ you saw.
 - [ ] The club admin approves. The student gets "You're in …".
 - [ ] A club announcement reaches members only. School news reaches everyone.
 - [ ] The school admin sees member **counts**, not names.
+- [ ] School admin → **Clubs** says how many of the 12 admin pages have a login. A **+** makes a missing one.
+- [ ] Club dashboard: the bar at the top jumps to each part. A number shows where something waits, and goes away when it is done.
 
 ## 3. Mini Media & Art Club
 
@@ -64,11 +66,12 @@ you saw.
 - [ ] Scholarships: post one with a deadline 5 days away. A student taps **Save** and gets
       "5 days left to apply" (if pg_cron is on, the next morning; otherwise when she opens the tab).
 - [ ] Safety & support: a student who is **not** a member sees only the help contacts.
-- [ ] A member sends "I just want to talk". The support admin gets "Someone wants to talk" with no text
+- [ ] A member sends "I just want to talk". The Girls Club admin gets "Someone wants to talk" with no text
       in the notification, replies privately, and only that student sees the reply.
 - [ ] A shared story shows the admin's edited version, with no names.
 - [ ] Tap **Call 991** / **Call 7711** on a phone: it opens the dialler with the number.
-- [ ] The girls-admin login can't open the support inbox.
+- [ ] The girls-admin login is with a female teacher the girls trust: it can read the private inbox.
+- [ ] A second Girls Club login that runs only Role models can't open the inbox.
 
 ## 5c. Sport Club
 

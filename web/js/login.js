@@ -15,7 +15,7 @@ import { photoHTML } from "./photos.js";
 import { artHTML } from "./art.js";
 
 // The objects of the clubs, floating behind the form.
-$("#auth-art").innerHTML = ["sport", "art", "science", "english", "explorer", "health", "civics", "girls", "gem", "charity"].map((a) => artHTML(a, { cls: "float", eager: true })).join("");
+$("#auth-art").innerHTML = ["sport", "art", "science", "english", "explorer", "health", "civics", "girls", "trophy", "charity"].map((a) => artHTML(a, { cls: "float", eager: true })).join("");
 
 // The photos beside the form (computers only).
 if (innerWidth >= 1000) $("#auth-photos").innerHTML = ["kshs-graduation", "kshs-campus", "kshs-stem", "kshs-assembly", "kshs-green"].map((p) => `<span>${photoHTML(`photo:${p}`, { sizes: "300px", max: 640, eager: true, alt: "" })}</span>`).join("");
