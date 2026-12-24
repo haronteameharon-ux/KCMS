@@ -2242,9 +2242,10 @@ body[data-account="login"] .auth { background: linear-gradient(180deg, rgba(251,
   .today { background: var(--tint), linear-gradient(90deg, #fbe6d2 0, rgba(251, 230, 210, .86) 30%, rgba(251, 230, 210, 0) 62%), linear-gradient(180deg, rgba(246, 220, 214, 0) 0, rgba(246, 220, 214, 0) 170px, #f6dcd6 296px), url("../img/photos/kshs-sky.webp") 100% -64px / 72% auto no-repeat, linear-gradient(180deg, #fbe6d2 0%, var(--rose) 100%); }
 }
 @media (max-width: 759px) { body[data-account="login"] .auth { place-items: start center; padding-top: 148px; } .auth::before { opacity: .25; } .auth-art .art:nth-child(1), .auth-art .art:nth-child(2) { display: none; } .auth-logo { width: min(196px, 62%); } .auth-hero { padding: 1.1rem 1.4rem 1.6rem; margin-bottom: 1.1rem; } }
-.club-hero:has(img[src*="kshs-girls"]) .hero-art { width: 82px; height: 82px; top: 152px; right: 1rem; }
-.club-card:has(> img[src*="kshs-girls"]) > .art { top: auto; bottom: 3.1rem; width: 70px; height: 70px; }
-@media (min-width: 760px) { .club-hero:has(img[src*="kshs-girls"]) .hero-art { width: clamp(104px, 11vw, 148px); height: auto; top: auto; right: 2.5%; bottom: 7%; } }
+.club-hero:has(img:is([src*="kshs-girls"], [src*="club-english"], [src*="club-charity"], [src*="club-sport"])) .hero-art { width: 82px; height: 82px; top: 152px; right: 1rem; }
+.club-hero:has(img:is([src*="club-english"], [src*="club-charity"])) .hero-art { width: 70px; height: 70px; top: 10px; right: .5rem; }
+.club-card:has(> img:is([src*="kshs-girls"], [src*="club-english"], [src*="club-charity"], [src*="club-sport"])) > .art { top: auto; bottom: 3.1rem; width: 70px; height: 70px; }
+@media (min-width: 760px) { .club-hero:has(img:is([src*="kshs-girls"], [src*="club-english"], [src*="club-charity"], [src*="club-sport"])) .hero-art { width: clamp(104px, 11vw, 148px); height: auto; top: auto; right: 2.5%; bottom: 7%; } }
 @media (min-width: 1000px) { body[data-account="login"] .auth { background: linear-gradient(160deg, #fdeedd, var(--rose)); } }
 @media (max-width: 759px) and (max-height: 700px) { body[data-account="login"] .auth { padding-top: 88px; } .auth-logo { width: 150px; } .auth-hero { padding: .9rem 1.4rem 1.4rem; margin-bottom: .9rem; } }
 @media (min-width: 1000px) and (max-height: 820px) { .auth-art .art { width: 92px; } .auth-art .art:nth-child(1) { left: 1%; top: 1.5%; } }

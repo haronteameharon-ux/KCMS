@@ -100,16 +100,23 @@ const SCHOOL = { // name: [what it shows, focus point, focus point behind a head
   "kshs-girls": ["Two students in the school uniform", "50% 4%"],
   "kshs-stem": ["The STEM Center", "40% 50%"],
   "kshs-green": ["The STEM Power building between green bushes", "50% 62%", "50% 100%"],
+  "kshs-graduate": ["A KSHS graduate raising her cap", "78% 55%"],
+  "kshs-graduate-wide": ["A KSHS graduate raising her cap", "50% 50%", "50% 88%", "headings only"],
+  // Pictures the school chose for three clubs.
+  "club-sport": ["Balls, rackets and shoes on the grass", "50% 30%", "50% 22%"],
+  "club-charity": ["Two hands holding a card that says charity", "50% 45%", "50% 100%"],
+  "club-english": ["The word English, written by a group", "66% 40%"],
 };
 const school = {};
-for (const [k, [alt, focus, tab]] of Object.entries(SCHOOL)) school[k] = PHOTOS[k] = { local: `img/photos/${k}.webp`, alt, by: "Kallamino Special High School", school: true, focus, tab };
+for (const [k, [alt, focus, tab, only]] of Object.entries(SCHOOL)) (only ? {} : school)[k] = PHOTOS[k] = { local: `img/photos/${k}.webp`, alt, by: "Kallamino Special High School", school: true, focus, tab };
 
-// Five clubs started with a photo from Unsplash. Until their admin picks
-// another one, they show the school's own photo instead.
+// Eight clubs started with a photo from Unsplash. Until their admin picks
+// another one, they show the school's own picture instead.
 //   club: [the photo it started with, the school's photo]
 const SCHOOL_COVER = {
   girls: ["graduation", "kshs-girls"], "science-innovation": ["science", "kshs-stem"], "civics-ethics": ["vote", "kshs-assembly"],
   "young-explorer": ["explorer", "kshs-campus"], "health-campus": ["planting", "kshs-green"],
+  sport: ["football", "club-sport"], "charity-adikha-flet": ["charity", "club-charity"], "english-learning": ["books", "club-english"],
 };
 export const coverOf = (slug, cover) => { const s = SCHOOL_COVER[slug]; return s && cover === `photo:${s[0]}` ? `photo:${s[1]}` : cover; };
 export const coverChoices = (slug) => COVER_CHOICES.filter((k) => k !== SCHOOL_COVER[slug]?.[0]);
@@ -153,11 +160,11 @@ export const tabFocus = (name) => PHOTOS[name]?.tab ?? (PHOTOS[name]?.school ? P
 
 // Photo behind the heading of each club page.
 export const TAB_PHOTO = {
-  sports: "athletics-track", matches: "football", tables: "football-goal", teams: "football-ball", stats: "athletics-run", predict: "football-sunset", requests: "basketball-court",
-  projects: "kshs-stem", challenges: "science-tubes", lab: "lab", opportunities: "laptop", scholarships: "kshs-graduation", rolemodels: "graduation", support: "tree",
+  sports: "club-sport", matches: "club-sport", tables: "football-goal", teams: "football-ball", stats: "athletics-run", predict: "football-sunset", requests: "basketball-court",
+  projects: "kshs-stem", challenges: "science-tubes", lab: "lab", opportunities: "laptop", scholarships: "kshs-graduation", rolemodels: "kshs-graduate-wide", support: "tree",
   words: "pen", story: "writing", guessing: "microphone", mistakes: "books-pile", library: "library",
   explore: "compass", discoveries: "magnifier", elections: "vote", debates: "debate", ideas: "kshs-assembly", ethics: "seedling", rights: "old-map",
-  fixit: "kshs-campus", clean: "kshs-green", campaigns: "planting", showcase: "art-palette", contests: "art-brushes", collection: "football-sunset", donations: "food-baskets", quiz: "mountains", announcements: "kshs-assembly", ask: "microscope", tips: "handwash", events: "kshs-graduation",
+  fixit: "kshs-campus", clean: "kshs-green", campaigns: "planting", showcase: "art-palette", contests: "art-brushes", collection: "football-sunset", donations: "club-charity", quiz: "mountains", announcements: "kshs-assembly", ask: "microscope", tips: "handwash", events: "kshs-graduation",
 };
 // Sets offered when an admin picks a cover or a sport photo.
-export const COVER_CHOICES = [...Object.keys(school), ...Object.keys(PHOTOS).filter((k) => !school[k])];
+export const COVER_CHOICES = [...Object.keys(school), ...Object.keys(PHOTOS).filter((k) => !PHOTOS[k].school)];
