@@ -980,13 +980,15 @@ export const addisMoment = (date, time) => new Date(`${date}T${time}:00+03:00`);
 export async function showRequests(body, { club, profile }) {
   body.innerHTML = `<p class="loading">Loading…</p>`;
   const from = new Date(), to = new Date(Date.now() + 14 * 864e5);
-  const [bRes, eRes, mRes] = await Promise.all([
+  const [bRes, eRes, mRes, lRes] = await Promise.all([
     sb.rpc("field_bookings", { cid: club.id, p_from: from.toISOString(), p_to: to.toISOString() }),
     sb.from("sport_equipment").select("*").eq("club_id", club.id).order("name"),
     canAct(profile) ? sb.from("sport_requests").select("*").eq("club_id", club.id).eq("author_id", profile.id).order("starts_at", { ascending: false }).limit(20) : { data: [] },
+    sb.rpc("sport_requests_left", { cid: club.id }),
   ]);
   if (bRes.error) return showError(bRes.error, "Could not load the field calendar.");
   const bookings = bRes.data ?? [], equipment = eRes.data ?? [], mine = mRes.data ?? [];
+  const left = lRes.data ?? 10;                          // the whole school shares 10 requests a day
   const eqById = new Map(equipment.map((x) => [x.id, x]));
   let kind = "field";
   const days = [];
@@ -1015,9 +1017,9 @@ export async function showRequests(body, { club, profile }) {
               ${["pending", "approved"].includes(r.status) && new Date(r.starts_at) > new Date() ? `<button type="button" class="btn-text" data-cancel-req="${r.id}" style="margin:0">Cancel</button>` : ""}
             </div>`).join("")}</div></section>` : ""}
         </div>
-        ${canAct(profile) ? `
+        ${canAct(profile) && left <= 0 ? `<section class="panel req-form"><h3 style="margin-top:0">Limit reached</h3><p class="muted" style="margin:0">10 requests were already sent today, and that is the most the school can send in one day. Try again tomorrow.</p></section>` : canAct(profile) ? `
         <form class="panel req-form" novalidate>
-          <h3 style="margin-top:0">New request</h3>
+          <div class="panel-head" style="margin-bottom:.8rem"><h3 style="margin:0">New request</h3><span class="chip ${left <= 3 ? "pending" : ""}">${left} of 10 left today</span></div>
           <div class="tabs-pill" role="radiogroup" style="margin-bottom:.9rem">
             <label class="pill-radio"><input type="radio" name="kind" value="field" ${kind === "field" ? "checked" : ""}><span>Use the field</span></label>
             <label class="pill-radio"><input type="radio" name="kind" value="equipment" ${kind === "equipment" ? "checked" : ""}><span>Borrow equipment</span></label>
@@ -1033,7 +1035,7 @@ export async function showRequests(body, { club, profile }) {
           <p class="hint">Up to 60 days ahead and 12 hours long. You'll get a notification when it's approved.</p>
         </form>` : ""}
       </div>`;
-    const form = $(".req-form", body);
+    const form = $("form.req-form", body);
     if (!form) return;
     const refreshFree = async () => {
       if (kind !== "equipment" || !equipment.length) return;
@@ -1062,7 +1064,7 @@ export async function showRequests(body, { club, profile }) {
       if (kind === "equipment" && !items.length) return fail("Choose how many of each thing you need.");
       await busy(e.submitter, async () => {
         const { error } = await sb.from("sport_requests").insert({ club_id: club.id, kind, purpose, starts_at: s.toISOString(), ends_at: en.toISOString(), items });
-        if (error) return fail(/Daily limit/.test(error.message) ? "You can send 5 requests a day." : /passed|60 days/.test(error.message) ? error.message : "Could not send. Please try again.");
+        if (error) return fail(/Limit reached/.test(error.message) ? "Limit reached. 10 requests were already sent today. Try again tomorrow." : /Daily limit/.test(error.message) ? "You can send 5 requests a day." : /passed|60 days/.test(error.message) ? error.message : "Could not send. Please try again.");
         toast("Request sent. You'll get a notification when the Sport Club decides.");
         showRequests(body, { club, profile });
       });

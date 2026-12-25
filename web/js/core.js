@@ -198,7 +198,7 @@ export async function signIn(username, password) {
   const { data: profile } = await temp.from("profiles")
     .select("id, username, full_name, kind, club_id, is_disabled").eq("id", data.user.id).maybeSingle();
   if (!profile) throw new Error("No profile for this account");
-  if (profile.is_disabled) throw new Error("banned");
+  if (profile.is_disabled) { const { data: by } = await temp.rpc("my_ban"); throw Object.assign(new Error("banned"), { club: by || "" }); }
 
   let club = "";
   if (profile.kind === "club_admin") {
@@ -461,6 +461,7 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
       if (err) return;                                    // offline: keep going
       if (!data || data.is_disabled) {
         try { localStorage.removeItem(`kcms-cache:${key}`); } catch { /* ignore */ }
+        await rememberBan();
         await sb.auth.signOut({ scope: "local" });
         return location.replace("index.html?disabled=1");
       }
@@ -477,6 +478,7 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
     return never;
   }
   if (error || !profile || profile.is_disabled) {
+    await rememberBan();
     await sb.auth.signOut({ scope: "local" });
     location.replace("index.html?disabled=1");
     return never;
@@ -495,6 +497,12 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
   cacheSet(key, profile);
   return profile;
 }
+
+// The login page names the club that turned the account off.
+async function rememberBan() {
+  try { const { data } = await sb.rpc("my_ban"); sessionStorage.setItem("kcms-ban", data || ""); } catch { /* the page still says it is off */ }
+}
+export const banText = (club) => (club ? `Your account is turned off by ${club}. Go to that club's admin in person to turn it back on.` : "That account is turned off. Ask the school admin.");
 
 async function expireAdmin() {
   await getClient("admin").auth.signOut({ scope: "local" });

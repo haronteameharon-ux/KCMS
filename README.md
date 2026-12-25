@@ -157,7 +157,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   controls the server itself, so for an important election let a teacher hold that login.
 - **What students write** (ideas, discoveries, stories, library posts, proofs) is public only after the club admin
   approves it. Comments, chain-story sentences and guessing games show at once; 3 reports hide one until the admin looks.
-  A hidden name is hidden from the admin too. Later edits to an approved project are not checked again.
+  A hidden name is hidden from students. The admin who checks that board can press **Show name** when a post breaks a
+  rule (the Help page says so). A club admin can turn off a student's account; the student comes in person to get it back. Later edits to an approved project are not checked again.
 - **Student photos** go only into the student's own folder, 6 a day at most, and count toward the same 10 a week.
 - **Trace it privacy:** other students and the school admin never see who sent a report;
   only the Health club's Trace it admin does. Fixed reports disappear from everyone's map
@@ -282,6 +283,7 @@ supabase/sql/
   15_red_gold_brown.sql         New club colours for databases that still have an old starter colour
   16_live.sql                   Events, sports, calendar, today, my progress, search, help, dashboards, club photos
   17_trace_report.sql           Trace it: "No recycle bin", clearer messages, one more help answer
+  18_safety_and_limits.sql      hidden names for the admin, turning accounts off, 10 sport requests a day, challenge times
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -320,7 +322,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `17_trace_report.sql` if you already ran `16`), and not `99`. File `16` switches Events on for every club
+   (for example only `18_safety_and_limits.sql` if you already ran `17`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
    The Girls Club starts with help contacts: a trusted female teacher, the director's office, the EWLA free help line
    **7711** (Tigrigna, Amharic, Afan Oromo) and the police **991**. Put real names in and check the numbers before going live.

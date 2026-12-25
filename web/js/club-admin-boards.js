@@ -6,6 +6,7 @@ import { publicUrl, remove } from "./media.js";
 import { nl, plural, isOpen, pillsHTML, formDialog, must, act, photoDialog, timeChip, inDays, nameOf } from "./kit.js";
 import { BOARDS, STAGES, VALUES, FINDS, LIB_TYPES, labelOf, sendPost, commentsHTML } from "./boards.js";
 import { refreshMeters } from "./club-admin-features.js";
+import { banBtn } from "./safety.js";
 
 export const KINDS = {
   idea: ["ideas", "Ideas", "Idea"], discovery: ["discoveries", "Discoveries", "Discovery"], ethics: ["ethics", "Experiences", "Experience"], mistake: ["mistakes", "Mistakes", "Mistake"],
@@ -38,7 +39,7 @@ async function loadPosts(kinds) {
   el.innerHTML = `
     <div class="panel-head"><h2>What students sent</h2><div class="tools">${waiting.length ? `<span class="chip pending">${waiting.length} to check</span>` : ""}
       ${own.includes("library") ? `<button type="button" class="btn small" data-own="library">${icon("plus", 15)} Add to the library</button>` : own.includes("discovery") ? `<button type="button" class="btn small" data-own="discovery">${icon("plus", 15)} Post a discovery</button>` : ""}</div></div>
-    <p class="muted small">Nothing here is public until you approve it. When a student hides their name, nobody can see it, you included.</p>
+    <p class="muted small">Nothing here is public until you approve it. When a student hides their name, other students can't see it. Open the post and press Show name only if it breaks a rule.</p>
     ${pillsHTML("av", views, view)}
     <div class="list">${shown.length ? shown.map((p) => `
       <div class="row-item ab-row">
@@ -76,8 +77,9 @@ function reviewDialog(p, reload) {
     title: p.status === "pending" ? "Check this" : "Change", submitLabel: "Save",
     fields: [
       { type: "html", name: "show", html: `<div class="ab-full">${p.photo_path ? `<img src="${esc(publicUrl(p.photo_path))}" alt="">` : ""}
-        <h3>${headline(p)}</h3><p class="muted small" style="margin:0 0 .5rem">${nameOf(p)}${typeText(p) ? ` · ${esc(typeText(p))}` : ""}${p.extra.place ? ` · ${esc(p.extra.place)}` : ""}${p.extra.author ? ` · by ${esc(p.extra.author)}` : ""}</p>
-        ${p.kind === "mistake" ? `<p>Meant: “${esc(p.extra.meant)}”</p>` : ""}${p.body && p.kind !== "sentence" ? `<p>${nl(p.body)}</p>` : ""}</div>` },
+        <h3>${headline(p)}</h3><p class="muted small" style="margin:0 0 .5rem"><span data-name>${nameOf(p)}</span>${typeText(p) ? ` · ${esc(typeText(p))}` : ""}${p.extra.place ? ` · ${esc(p.extra.place)}` : ""}${p.extra.author ? ` · by ${esc(p.extra.author)}` : ""}</p>
+        ${p.kind === "mistake" ? `<p>Meant: “${esc(p.extra.meant)}”</p>` : ""}${p.body && p.kind !== "sentence" ? `<p>${nl(p.body)}</p>` : ""}
+        <div class="ab-safety">${p.author ? "" : `<button type="button" class="btn small" data-show-name>${icon("eye", 15)} Show name</button>`}${banBtn("post", p.id, "btn small ghost")}</div></div>` },
       { name: "status", label: "Decision", type: "select", value: p.status === "rejected" ? "rejected" : "approved", options: [["approved", p.kind === "proof" ? "Approve and give the points" : "Approve: everyone can see it"], ["rejected", "Don't approve"]] },
       { name: "note", label: "Private note to the writer", max: 300, value: p.admin_note, placeholder: "Why not, or how to make it better" },
       ...(isIdea ? [{ name: "stage", label: "Where is this idea now?", type: "select", value: p.stage, options: [["", "Just shared"], ["planned", "Planned"], ["doing", "Being done"], ["done", "Done"]], hint: "Everyone who supported it is told when this changes." }] : []),
@@ -89,6 +91,11 @@ function reviewDialog(p, reload) {
       toast(v.status === "approved" ? "Saved" : "Not approved. The student gets a notification."); reload();
     },
   });
+  form.querySelector("[data-show-name]")?.addEventListener("click", (e) => act(e.currentTarget, async () => {
+    const [a] = await must(sb.rpc("post_author", { pid: p.id })), out = form.querySelector("[data-name]");
+    out.innerHTML = a ? `<b>${esc(a.full_name)}</b> (${esc(a.username)}${a.grade ? `, Grade ${esc(a.grade)}` : ""}). Hidden from students.` : "This name was hidden before admins could see names, so it stays hidden.";
+    form.querySelector("[data-show-name]")?.remove();
+  }));
   if (!Number(p.comments)) return;
   const load = async () => { const { data } = await sb.rpc("post_comments", { pid: p.id }); $("[data-comments]", form).innerHTML = commentsHTML(data ?? [], { admin: true }); };
   load();

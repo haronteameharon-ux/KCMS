@@ -6,7 +6,7 @@
 //   School admin     -> tap, then type the password (login lasts until the
 //                       browser closes)
 import {
-  $, esc, icon, initials, busy, getClient, signIn, setActive, rememberedAccounts, forgetAccount,
+  $, esc, icon, initials, busy, getClient, signIn, setActive, rememberedAccounts, forgetAccount, banText,
   rememberAccount, storedStudentId, storedAdminId, HOME_FOR, KIND_LABEL,
   installApp, isInstalled,
 } from "./core.js";
@@ -43,7 +43,7 @@ if (!isInstalled()) {
 
 // ---- messages from other pages ----
 if (params.has("expired")) notice("Your club admin login ended after 1 hour without activity. Enter the password again.");
-if (params.has("disabled")) notice("That account is turned off. Ask the school admin.");
+if (params.has("disabled")) notice(banText(sessionStorage.getItem("kcms-ban")));
 
 if (isSample) showSamples();
 
@@ -207,7 +207,7 @@ form.addEventListener("submit", async (event) => {
     } catch (error) {
       const msg = error?.message ?? "";
       if (/invalid login/i.test(msg)) showLoginError("Wrong username or password.");
-      else if (/banned/i.test(msg)) showLoginError("This account is turned off. Ask the school admin.");
+      else if (/banned/i.test(msg)) showLoginError(banText(error.club));
       else if (/fetch|network/i.test(msg)) showLoginError("No connection. Check your internet and try again.");
       else showLoginError("Could not log in. Please try again.");
     }

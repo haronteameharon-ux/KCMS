@@ -1925,7 +1925,7 @@ blockquote.k-body { margin: .8rem 0 0; padding-left: .9rem; border-left: 3px sol
 .word-card h3 { font-size: clamp(2.6rem, 11vw, 4.4rem); line-height: 1; letter-spacing: -.03em; color: var(--crimson); overflow-wrap: anywhere; }
 .word-date { margin: 0 0 .5rem; font-weight: 650; font-size: .9rem; color: var(--brown); }
 .word-say { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: .9rem 0 0; color: var(--brown); } .word-say b { font-size: 1.1rem; }
-.word-play { width: 42px; height: 42px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--crimson); color: #fff; cursor: pointer; } .word-play:hover { background: var(--crimson-deep); }
+.word-play { width: 42px; height: 42px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--crimson); color: #fff; }
 .word-mean { margin: 1rem 0 0; font-size: 1.15rem; font-weight: 600; max-width: 46ch; } .word-ex { margin: .5rem 0 0; font-family: var(--serif); font-size: 1.15rem; font-style: italic; max-width: 52ch; }
 .word-list { list-style: none; margin: 0; padding: 0; } .word-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .8rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line); } .word-list li:first-child { border-top: 0; }
 .word-list p { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; } .word-list .k-heart { grid-column: 2; grid-row: 1 / span 2; }
@@ -2279,3 +2279,6 @@ body:is([data-page="club-admin"], [data-page="admin"]) .empty::before { flex: no
 .sample-box { margin: 0 0 1.1rem; padding: .9rem 1rem; border-radius: 16px; background: var(--rose-soft); color: var(--brown-deep); font-size: .92rem; } .sample-box p { margin: 0 0 .7rem; }
 .sample-row { display: flex; flex-wrap: wrap; gap: .45rem; } .sample-box details { margin-top: .7rem; } .sample-box summary { cursor: pointer; font-weight: 650; } .sample-box details .sample-row { margin-top: .6rem; } .sample-box .chip-btn { background: #fff; }
 body.looking .auth-card > :not(.auth-hero) { display: none; } body.looking .auth-card::after { content: "Opening KCMS…"; display: block; padding: 1.2rem 0 .4rem; text-align: center; color: var(--muted); }
+
+/* ---- Safety: show a hidden name, turn an account off ---- */
+.ab-safety { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; } .time-picks { margin-bottom: .2rem; }

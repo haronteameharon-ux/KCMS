@@ -166,7 +166,7 @@ export function challengeHTML(c, { canAnswer = false } = {}) {
       return canAnswer && open && !c.answered ? `<button type="button" class="${cls}" data-choose="${c.id}:${i}">${inner}</button>` : `<div class="${cls}">${inner}</div>`;
     }).join("")}</div>` : canAnswer && open && !c.answered ? `<form class="pj-add" data-short="${c.id}" novalidate><input name="v" maxlength="100" placeholder="Your answer" aria-label="Your answer" autocomplete="off"><button class="btn primary small">Send</button></form>`
       : c.my_answer !== null ? `<p class="small">Your answer: <b>${esc(c.my_answer)}</b></p>` : ""}
-    ${c.answered && open && c.my_right === null ? `<p class="ch-note">${icon("lock", 15)} Answer locked in. The solution opens when the challenge closes.</p>` : ""}
+    ${c.answered && open && c.my_right === null ? `<p class="ch-note">${icon("lock", 15)} Answer locked in. You get the solution in a notification when it closes.</p>` : ""}
     ${c.my_right !== null && c.answered ? `<p class="ch-note ${c.my_right ? "good-note" : "bad-note"}">${c.my_right ? `${icon("check", 16)} You got it: ${plural(c.points, "point")}` : "Not this time."}</p>` : ""}
     ${c.correct !== null || c.accepted?.length ? `<details class="ch-sol" ${c.answered && !open ? "open" : ""}><summary>Solution</summary><p>${mc ? `<b>${letter(c.correct)}. ${esc(c.options[c.correct])}</b>` : `<b>${esc(c.accepted[0])}</b>`}</p>${c.solution ? `<p>${nl(c.solution)}</p>` : ""}</details>` : ""}
     <p class="muted small" style="margin:.6rem 0 0">${plural(c.tries, "answer")}${c.right_count !== null && c.right_count !== undefined ? `, ${c.right_count} right` : ""}</p>
@@ -179,13 +179,12 @@ export async function showChallenges(body, ctx) {
   const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
   const [cRes, lRes] = await Promise.all([sb.rpc("challenges_feed", { cid: club.id }), sb.rpc("challenge_leaderboard", { cid: club.id, since: chBoard === "month" ? month.toISOString() : "2000-01-01T00:00:00Z" })]);
   if (cRes.error) { body.innerHTML = panelEmpty("Could not load the challenges."); return showError(cRes.error, "Could not load the challenges."); }
-  const list = cRes.data ?? [], open = list.filter((c) => isOpen(c.closes_at)), past = list.filter((c) => !isOpen(c.closes_at));
+  const list = cRes.data ?? [], open = list.filter((c) => isOpen(c.closes_at));
   const reload = () => showChallenges(body, ctx);
   body.innerHTML = `
-    ${headHTML("Weekly challenges", "Maths, science and ICT puzzles. You get one answer each, and points if it's right. Solutions open when the time is up.")}
+    ${headHTML("Weekly challenges", "Maths, science and ICT puzzles. You get one answer each, and points if it's right. When the time is up, you get the solution in a notification.")}
     <div class="quiz-layout"><div class="stack">
       ${open.length ? open.map((c) => challengeHTML(c, { canAnswer: student })).join("") : panelEmpty("No challenge is open right now. Members get a notification when a new one starts.")}
-      ${past.length ? `<div class="section-title"><h2>Past challenges</h2></div>${past.map((c) => challengeHTML(c)).join("")}` : ""}
     </div><div>${pillsHTML("chb", [["month", "This month"], ["all", "All time"]], chBoard, "Time")}
       ${pointsHTML(lRes.data ?? [], { title: "Top solvers", empty: "Points appear after a challenge closes." })}</div></div>`;
   const send = (btn, id, choice, answer) => act(btn, async () => { await must(sb.rpc("challenge_answer", { chid: id, p_choice: choice, p_answer: answer })); await reload(); }, "Answer locked in. Good luck!");

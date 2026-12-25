@@ -107,7 +107,10 @@ you saw.
 - [ ] A debate: sign up, vote, open the second vote, close it: the result shows who changed more minds.
 - [ ] An election: two students stand, the admin approves them, voting opens, each student votes once.
       Before it closes nobody sees counts, the admin included. After it closes everyone does.
-- [ ] A story with a hidden name shows "Name hidden" to the admin too.
+- [ ] A story with a hidden name shows "Name hidden"; the admin sees the name only after pressing Show name.
+- [ ] Turn off a student's account from a post. The login page names the club; "Turn back on" works.
+- [ ] The 11th field or equipment request of the day says "Limit reached".
+- [ ] Change the time of a challenge, close it, and check that students get the answer in a notification.
 
 ## 5g. Young Explorer Club
 

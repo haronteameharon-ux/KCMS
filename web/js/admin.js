@@ -38,6 +38,7 @@ const PALETTE = ["#b3142a", "#5a3022", "#d4ad62", "#f3d3d6", "#7a1220", "#8f5f3f
 const PEOPLE_LIMIT = 1000;
 
 let peopleReady = false;
+let bans = new Map();                  // student -> the club that turned the account off
 let clubs = [];
 let counts = new Map();
 let storageUse = new Map();
@@ -77,6 +78,7 @@ async function loadPeople() {
     .order("full_name").limit(PEOPLE_LIMIT);
   if (error) showError(error, "Could not load people.");
   people = data ?? []; peopleReady = true;
+  const { data: off } = await sb.rpc("bans_list"); bans = new Map((off ?? []).map((b) => [b.user_id, b.club]));
   renderPeople();
   if (clubs.length) renderClubs();      // the clubs list shows each club's admin pages
 }
@@ -242,7 +244,7 @@ function renderPeople() {
             <span class="avatar">${esc(initials(displayName(p)))}</span>
             <div class="who-col"><strong>${esc(displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
             <div class="actions">
-              ${p.is_disabled ? `<span class="chip off">Off</span>` : ""}
+              ${p.is_disabled ? `<span class="chip off">${bans.has(p.id) ? `Off, by ${esc(bans.get(p.id))}` : "Off"}</span>` : ""}
               ${p.kind === "club_admin" ? `<button class="icon-btn" data-action="manages" title="What this login runs" aria-label="What this login runs">${icon("settings", 17)}</button>` : ""}
               <button class="icon-btn" data-action="password" title="Reset password" aria-label="Reset password">${icon("key", 17)}</button>
               ${self ? "" : `

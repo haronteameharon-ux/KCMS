@@ -1,6 +1,7 @@
 // Pages where students write and the club admin checks before the school
 // sees it: ideas (with polls and comments), discoveries, ethical
 // experiences, funny mistakes and the library.
+import { banBtn } from "./safety.js";
 import { sb, $, $$, esc, icon, toast, showError, emptyHTML, timeAgo } from "./core.js";
 import { publicUrl, remove } from "./media.js";
 import {
@@ -25,7 +26,7 @@ export const BOARDS = {
     fields: () => [
       { name: "title", label: "Your idea in one line", max: 120, required: true, minLength: 4, placeholder: "A homework corner in the library" },
       { name: "body", label: "Tell us more", type: "textarea", max: 4000, placeholder: "Why is it needed? How could it work?" },
-      { name: "anonymous", type: "check", label: "Hide my name", hint: "Nobody sees who wrote it, not even the admin." }],
+      { name: "anonymous", type: "check", label: "Hide my name", hint: "Students can't see your name." }],
   },
   discovery: {
     tab: "discoveries", title: "Discoveries", heart: "Wow", heartIcon: "star", comments: true, button: "Post a discovery", photo: true,
@@ -46,7 +47,7 @@ export const BOARDS = {
       { name: "title", label: "Title", max: 120, required: true, minLength: 3, placeholder: "The phone on the bus" },
       { name: "x_value", label: "What is it about?", type: "select", options: VALUES },
       { name: "body", label: "What happened, and what did you learn?", type: "textarea", rows: 6, max: 4000, required: true, minLength: 20 },
-      { name: "anonymous", type: "check", value: true, label: "Hide my name", hint: "Nobody sees who wrote it, not even the admin." }],
+      { name: "anonymous", type: "check", value: true, label: "Hide my name", hint: "Students can't see your name." }],
   },
   mistake: {
     tab: "mistakes", title: "Funny mistakes", heart: "Ha ha", heartIcon: "smile", button: "Share a mistake",
@@ -56,7 +57,7 @@ export const BOARDS = {
       { name: "x_said", label: "What I said or wrote", max: 300, required: true, minLength: 2, placeholder: "I am very boring in this class" },
       { name: "x_meant", label: "What I meant", max: 300, required: true, minLength: 2, placeholder: "I am very bored in this class" },
       { name: "body", label: "What happened?", type: "textarea", max: 4000, placeholder: "My teacher smiled and said…" },
-      { name: "anonymous", type: "check", label: "Hide my name", hint: "Nobody sees who wrote it, not even the admin." }],
+      { name: "anonymous", type: "check", label: "Hide my name", hint: "Students can't see your name." }],
   },
   library: {
     tab: "library", title: "Library", heart: "Like", heartIcon: "heart", button: "Share something", photo: true,
@@ -287,7 +288,7 @@ export const commentsHTML = (list, { canReport = false, admin = false } = {}) =>
   <li class="${c.hidden ? "is-hidden" : ""}"><div><b>${esc(c.author)}</b> <small class="muted">${c.grade ? `${esc(c.grade)} · ` : ""}${timeAgo(c.created_at)}</small>
     ${admin && c.reports ? `<span class="chip off">${plural(c.reports, "report")}${c.hidden ? ", hidden" : ""}</span>` : ""}<p>${nl(c.body)}</p></div>
     <span class="k-ctools">${admin && c.reports ? `<button type="button" class="btn small" data-ok-c="${c.id}">It's fine</button>` : ""}
-      ${c.mine || admin ? `<button type="button" class="icon-btn danger" data-del-c="${c.id}" title="Delete" aria-label="Delete comment">${icon("trash", 15)}</button>`
+      ${admin && !c.mine ? banBtn("comment", c.id) : ""}${c.mine || admin ? `<button type="button" class="icon-btn danger" data-del-c="${c.id}" title="Delete" aria-label="Delete comment">${icon("trash", 15)}</button>`
         : canReport ? `<button type="button" class="icon-btn" data-rep="${c.id}" title="Report" aria-label="Report comment">${icon("flag", 15)}</button>` : ""}</span></li>`).join("")}</ul>`
   : emptyHTML("No comments yet."));
 

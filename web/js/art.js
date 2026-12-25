@@ -12,7 +12,7 @@ export const TAB_ART = {
   events: "calendar", sports: "basketball", matches: "sport", tables: "list", teams: "sport", stats: "trophy", predict: "bulb", requests: "clock",
   projects: "gear", challenges: "science", lab: "science", opportunities: "girls", scholarships: "girls", rolemodels: "medal", support: "lock",
   words: "english", story: "pencil", guessing: "search", mistakes: "pencil", library: "english", explore: "explorer", discoveries: "camera",
-  elections: "civics", debates: "mic", ideas: "bulb", ethics: "heart", rights: "list", fixit: "gear", clean: "health", campaigns: "health", ask: "chat", tips: "heart", trace: "map",
+  elections: "civics", debates: "mic", ideas: "bulb", ethics: "question", rights: "list", fixit: "gear", clean: "health", campaigns: "health", ask: "chat", tips: "heart", trace: "map",
   showcase: "art", contests: "medal", collection: "trophy", news: "news", heritage: "explorer", donations: "charity", quiz: "pin", announcements: "megaphone",
 };
 // What to do today, badges and sports.

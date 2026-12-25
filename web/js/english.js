@@ -1,9 +1,8 @@
 // English Learning Club (word of the day, chain story, guessing game) and
 // Young Explorer Club (exploration challenges), student side.
 import { sb, $, esc, icon, toast, showError, timeAgo, emptyHTML } from "./core.js";
-import { publicUrl } from "./media.js";
 import {
-  nl, isStudent, plural, isOpen, headHTML, panelEmpty, formDialog, must, act, report, photoDialog, timeChip, pointsHTML, dayLabel, shortDay, todayISO,
+  nl, isStudent, plural, isOpen, headHTML, panelEmpty, formDialog, must, act, report, timeChip, pointsHTML, dayLabel, shortDay, todayISO,
 } from "./kit.js";
 import { sendPost, heartBtn, toggleHeart, mineHTML, deletePost } from "./boards.js";
 
@@ -13,13 +12,6 @@ const HEART = { heart: "Like", heartIcon: "heart" };
 // =====================================================================
 // 1. Word of the day
 // =====================================================================
-function speak(word) {
-  if (!("speechSynthesis" in window)) return toast("This phone can't read words aloud.", "error");
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(word);
-  u.lang = "en-GB"; u.rate = 0.85;
-  speechSynthesis.speak(u);
-}
 let wordId = null;
 export async function showWords(body, ctx) {
   const { club, profile } = ctx, student = isStudent(profile);
@@ -32,12 +24,12 @@ export async function showWords(body, ctx) {
   const list = sRes.data ?? [], mine = (mRes.data ?? []).filter((p) => p.ref_id === w.id), sent = mine.some((p) => p.status !== "rejected");
   const reload = () => showWords(body, ctx);
   body.innerHTML = `
-    ${headHTML("Word of the day", "One new word every day. Read it, hear it, then use it in your own sentence.")}
+    ${headHTML("Word of the day", "One new word every day. Read it, then use it in your own sentence.")}
     <div class="stack">
       <article class="word-card">
         <p class="word-date">${isToday ? "Today" : dayLabel(w.show_on)}</p>
         <h3>${esc(w.word)}</h3>
-        <p class="word-say"><button type="button" class="word-play" data-say aria-label="Hear the word">${icon("sound", 18)}</button>${w.say ? `<span>${esc(w.say)}</span>` : ""}${w.part ? `<i>${esc(w.part)}</i>` : ""}${w.tigrigna ? `<b lang="ti">${esc(w.tigrigna)}</b>` : ""}</p>
+        <p class="word-say"><span class="word-play" aria-hidden="true">${icon("sound", 18)}</span>${w.say ? `<span>${esc(w.say)}</span>` : ""}${w.part ? `<i>${esc(w.part)}</i>` : ""}${w.tigrigna ? `<b lang="ti">${esc(w.tigrigna)}</b>` : ""}</p>
         <p class="word-mean">${esc(w.meaning)}</p>${w.example ? `<p class="word-ex">${esc(w.example)}</p>` : ""}
       </article>
       ${student && !sent ? `<form class="panel word-form" novalidate><label for="w-s">Your sentence with <b>${esc(w.word)}</b></label><div class="pj-add"><input id="w-s" name="v" maxlength="300" autocomplete="off" placeholder="Write one sentence"><button class="btn primary small">Send</button></div></form>` : ""}
@@ -48,7 +40,6 @@ export async function showWords(body, ctx) {
     </div>`;
   body.onclick = (e) => {
     const t = (s) => e.target.closest(s);
-    if (t("[data-say]")) return speak(w.word);
     if (t("[data-word]")) { wordId = Number(t("[data-word]").dataset.word); return reload().then(() => body.scrollIntoView({ block: "start" })); }
     if (t("[data-heart]") && student) return toggleHeart(t("[data-heart]"), list, HEART, profile);
     if (t("[data-del-post]")) return deletePost(Number(t("[data-del-post]").dataset.delPost), t("[data-del-post]"), reload);
@@ -122,7 +113,7 @@ export async function showGuessing(body, ctx) {
   const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
   const [gRes, lRes] = await Promise.all([sb.rpc("guess_feed", { cid: club.id }), sb.rpc("guess_leaderboard", { cid: club.id, since: month.toISOString() })]);
   if (gRes.error) return loadFail(body, gRes.error, "the game");
-  const list = gRes.data ?? [], open = list.filter((g) => isOpen(g.closes_at)), past = list.filter((g) => !isOpen(g.closes_at)), reload = () => showGuessing(body, ctx);
+  const list = gRes.data ?? [], open = list.filter((g) => isOpen(g.closes_at)), reload = () => showGuessing(body, ctx);
   const card = (g) => {
     const on = isOpen(g.closes_at), left = 5 - g.my_tries.length, shown = g.clues.length;
     return `<article class="panel k-card gs-card">
@@ -130,20 +121,19 @@ export async function showGuessing(body, ctx) {
       <ol class="gs-clues">${[0, 1, 2].map((i) => (i < shown ? `<li>${esc(g.clues[i])}</li>` : `<li class="locked">${icon("lock", 14)} Clue ${i + 1} opens later</li>`)).join("")}</ol>
       ${g.answer ? `<p class="ch-note ${g.my_points ? "good-note" : ""}">${g.my_points ? `${icon("check", 16)} You got it for ${plural(g.my_points, "point")}: ` : "Answer: "}<b>${esc(g.answer)}</b></p>` : ""}
       ${on && student && !g.mine && !g.my_points && left > 0 ? `<form class="pj-add" data-g="${g.id}" novalidate><input name="v" maxlength="80" autocomplete="off" placeholder="Who or what is it?" aria-label="Your guess"><button class="btn primary small">Guess</button></form><p class="muted small" style="margin:.4rem 0 0">${plural(left, "guess", "guesses")} left${g.my_tries.length ? `. You tried: ${g.my_tries.map(esc).join(", ")}` : ""}</p>` : ""}
-      ${on && !g.mine && !g.my_points && left <= 0 ? `<p class="ch-note bad-note">No guesses left. The answer shows when the game ends.</p>` : ""}
+      ${on && !g.mine && !g.my_points && left <= 0 ? `<p class="ch-note bad-note">No guesses left. You get the answer in a notification when the game ends.</p>` : ""}
       <p class="k-by">By ${g.mine ? "you" : esc(g.author)} · ${plural(g.right_count, "person", "people")} got it, ${plural(g.tries, "guess", "guesses")}
         ${g.mine ? `<button type="button" class="link-btn k-more" data-del-g="${g.id}">Delete</button>` : student ? `<button type="button" class="link-btn k-more" data-rep-g="${g.id}">Report</button>` : ""}</p>
     </article>`;
   };
   body.innerHTML = `
     ${headHTML("Guess who, guess what", "Describe a film, a singer or a character in English and let the others guess. The fewer clues you need, the more points you win.", student ? `<button type="button" class="btn primary" data-new>${icon("plus", 17)} Make a game</button>` : "")}
-    <div class="quiz-layout"><div class="stack">${open.length ? open.map(card).join("") : panelEmpty("No game is on. Make one: three clues are enough.")}
-      ${past.length ? `<div class="section-title"><h2>Finished games</h2></div>${past.map(card).join("")}` : ""}</div>
+    <div class="quiz-layout"><div class="stack">${open.length ? open.map(card).join("") : panelEmpty("No game is on. Make one: three clues are enough.")}</div>
       ${pointsHTML(lRes.data ?? [], { title: "Best guessers", note: month.toLocaleDateString(undefined, { month: "long" }), verb: "guessed" })}</div>`;
   body.onclick = (e) => {
     const t = (q) => e.target.closest(q);
     if (t("[data-new]")) return formDialog({
-      title: "Make a game", submitLabel: "Start the game", intro: "Three clues in English, from hard to easy. Don't use the name in a clue. The game runs for 3 days.",
+      title: "Make a game", submitLabel: "Start the game", intro: "Three clues in English, from hard to easy. Don't use the name in a clue. The game runs for 3 days; the club can make it longer or shorter.",
       fields: [
         { name: "category", label: "It is a", type: "select", options: GUESS_KINDS },
         { name: "answer", label: "The answer", max: 80, required: true, minLength: 2, half: true },
@@ -175,34 +165,31 @@ export const RANKS = [[1, "Scout"], [3, "Tracker"], [6, "Pathfinder"], [10, "Mas
 export async function showExplore(body, ctx) {
   const { club, profile } = ctx, student = isStudent(profile);
   body.innerHTML = `<p class="loading">Loading challenges…</p>`;
-  const [cRes, nRes, mRes, pRes, lRes] = await Promise.all([
+  const [cRes, nRes, mRes, lRes] = await Promise.all([
     sb.from("explore_challenges").select("*").eq("club_id", club.id).order("closes_at", { ascending: false }).limit(40),
     sb.rpc("explore_counts", { cid: club.id }), student ? sb.rpc("my_posts", { cid: club.id, p_kind: "proof" }) : { data: [] },
-    sb.rpc("posts_feed", { cid: club.id, p_kind: "proof" }), sb.rpc("explore_leaderboard", { cid: club.id })]);
+    sb.rpc("explore_leaderboard", { cid: club.id })]);
   if (cRes.error) return loadFail(body, cRes.error, "the challenges");
-  const list = cRes.data ?? [], found = new Map((nRes.data ?? []).map((r) => [r.challenge_id, Number(r.found)])), mine = mRes.data ?? [], finds = pRes.data ?? [], reload = () => showExplore(body, ctx);
-  const open = list.filter((c) => isOpen(c.closes_at)).reverse(), past = list.filter((c) => !isOpen(c.closes_at));
+  const list = cRes.data ?? [], found = new Map((nRes.data ?? []).map((r) => [r.challenge_id, Number(r.found)])), mine = mRes.data ?? [], reload = () => showExplore(body, ctx);
+  const open = list.filter((c) => isOpen(c.closes_at)).reverse();
   const myFinds = mine.filter((p) => p.status === "approved").length, rank = [...RANKS].reverse().find(([n]) => myFinds >= n), next = RANKS.find(([n]) => myFinds < n);
   const card = (c) => {
-    const on = isOpen(c.closes_at), my = mine.find((p) => p.ref_id === c.id), shots = finds.filter((p) => p.ref_id === c.id);
+    const on = isOpen(c.closes_at), my = mine.find((p) => p.ref_id === c.id);
     return `<article class="panel k-card ex-card">
       <div class="k-chips"><span class="chip gold">${plural(c.points, "point")}</span>${timeChip(c.closes_at)}</div>
       <h3>${esc(c.title)}</h3><p class="k-body">${nl(c.clue)}</p>
       ${my ? `<p class="ch-note ${my.status === "approved" ? "good-note" : my.status === "rejected" ? "bad-note" : ""}">${my.status === "approved" ? `${icon("check", 16)} Found: ${plural(c.points, "point")}` : my.status === "pending" ? `${icon("clock", 15)} Sent. The admin is checking it.` : `Not quite${my.admin_note ? `: ${esc(my.admin_note)}` : "."} ${on ? "You can try again." : ""}`}</p>` : ""}
-      ${shots.length ? `<div class="ex-shots">${shots.map((p) => `<button type="button" ${p.photo_path ? `data-photo="${esc(p.photo_path)}"` : ""} title="${esc(p.author)}: ${esc(p.body)}">${p.photo_thumb_path ? `<img src="${esc(publicUrl(p.photo_thumb_path))}" alt="Found by ${esc(p.author)}" loading="lazy" decoding="async">` : ""}<span>${esc(p.author)}</span></button>`).join("")}</div>` : ""}
       <div class="k-foot"><span class="muted small">${plural(found.get(c.id) ?? 0, "explorer")} found it</span>${on && student && (!my || my.status === "rejected") ? `<button type="button" class="btn primary small" data-found="${c.id}">I found it</button>` : ""}</div>
     </article>`;
   };
   body.innerHTML = `
-    ${headHTML("Exploration challenges", "Read the clue, find it on campus, and send a photo as proof. Everyone's finds are shown when the challenge closes.")}
+    ${headHTML("Exploration challenges", "Read the clue, find it on campus, and send a photo as proof.")}
     <div class="quiz-layout"><div class="stack">
       ${student ? `<div class="ex-rank"><span class="round-btn">${icon("compass", 22)}</span><div><b>${rank ? rank[1] : "New explorer"}</b><span>${plural(myFinds, "find")}${next ? `. ${plural(next[0] - myFinds, "more find")} to become ${next[1]}.` : ". The top rank!"}</span></div></div>` : ""}
-      ${open.length ? open.map(card).join("") : panelEmpty("No challenge is open right now. Members get a notification when a new one starts.")}
-      ${past.length ? `<div class="section-title"><h2>Past challenges</h2></div>${past.map(card).join("")}` : ""}</div>
+      ${open.length ? open.map(card).join("") : panelEmpty("No challenge is open right now. Members get a notification when a new one starts.")}</div>
       ${pointsHTML(lRes.data ?? [], { title: "Top explorers", verb: "found" })}</div>`;
   body.onclick = (e) => {
     const t = (q) => e.target.closest(q);
-    if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
     if (t("[data-found]")) {
       const c = list.find((x) => x.id === Number(t("[data-found]").dataset.found));
       formDialog({

@@ -227,5 +227,7 @@ if (saved) { apply(saved); render(); }
 await load();
 // Reminders for events tomorrow (also sent every morning by the database).
 sb.rpc("event_reminders").then(() => {}, () => {});
+// Answers of the challenges and games that have closed (also sent by the database).
+sb.rpc("send_answers").then(() => {}, () => {});
 liveNow(); setInterval(() => { if (!document.hidden) liveNow(); }, 45000);
 if (!location.hash) maybeWelcome(profile);

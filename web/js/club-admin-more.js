@@ -4,6 +4,7 @@
 // Each panel shows only for a login that runs that feature.
 import { sb, $, $$, esc, icon, toast, showError, emptyHTML, timeAgo, canRun } from "./core.js";
 import { publicUrl } from "./media.js";
+import { banBtn } from "./safety.js";
 import { nl, plural, isOpen, formDialog, must, act, timeChip, inDays, whenLong, shortDay, todayISO, addDays } from "./kit.js";
 import { loadProjects, projectDialog, projectForm, deleteProject, PROJECT_STAGES, SUBJECTS, letter, buildHTML, buildForm, REQ_CHIP } from "./science.js";
 import { peopleHTML, resultHTML, electionState, whoCanVote, electionResultsHTML } from "./civics.js";
@@ -28,6 +29,25 @@ const addBtn = (label) => `<button type="button" class="btn small primary" data-
 const row = (title, sub, actions, thumb = "") => `<div class="row-item">${thumb}<div class="who-col"><strong>${title}</strong><span>${sub}</span></div><div class="actions">${actions}</div></div>`;
 const editBtn = (id) => `<button type="button" class="icon-btn" data-edit="${id}" title="Edit" aria-label="Edit">${icon("edit", 17)}</button>`;
 const delBtn = (id) => `<button type="button" class="icon-btn danger" data-del="${id}" title="Delete" aria-label="Delete">${icon("trash", 17)}</button>`;
+const timeBtn = (id) => `<button type="button" class="btn small" data-time="${id}">${icon("clock", 15)} Change time</button>`;
+// How long a challenge or a game stays: a new closing time, or closed now.
+function timeDialog(kind, id, title, closes, done) {
+  const left = (d) => { const x = new Date(Date.now() + d * 864e5); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+  const form = formDialog({
+    title: "How long does it stay?", submitLabel: "Save", intro: esc(title),
+    fields: [{ type: "html", name: "quick", html: `<div class="k-chips time-picks">${[[1, "1 day"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"]].map(([d, l]) => `<button type="button" class="chip-btn" data-days="${d}">${l} from now</button>`).join("")}</div>` },
+      { name: "closes", label: "Closes", type: "datetime", required: true, value: closes },
+      { type: "html", name: "now", html: `<button type="button" class="btn small ghost" data-close-now>${icon("x", 15)} Close it now</button>` }],
+    onSubmit: async (v) => { future(v.closes); await must(sb.rpc("challenge_time", { p_kind: kind, p_id: id, p_closes: v.closes })); toast("Time changed"); done(); },
+  });
+  form.addEventListener("click", (e) => {
+    const d = e.target.closest("[data-days]"), now = e.target.closest("[data-close-now]");
+    if (d) form.elements.closes.value = left(Number(d.dataset.days));
+    if (now && confirm("Close it now? Students can't answer any more.")) act(now, async () => {
+      await must(sb.rpc("challenge_time", { p_kind: kind, p_id: id, p_closes: new Date().toISOString() })); await sb.rpc("send_answers"); now.closest("dialog").close(); await done();
+    }, "Closed");
+  });
+}
 const listOf = (rows, empty) => `<div class="list">${rows.length ? rows.join("") : emptyHTML(empty)}</div>`;
 const future = (iso, what = "The closing time") => { if (!isOpen(iso)) throw new Error(`${what} must be in the future.`); };
 
@@ -55,12 +75,13 @@ async function loadProjectsAdmin(el) {
 // ---------------------------------------------------------------- Weekly challenges
 async function loadChallenges(el) {
   const list = await must(sb.rpc("challenges_feed", { cid: club.id })), reload = () => loadChallenges(el);
-  el.innerHTML = `${head("Weekly challenges", "Multiple choice or a short answer. The system marks the answers; students see the solution when it closes.", addBtn("New challenge"))}
+  el.innerHTML = `${head("Weekly challenges", "Multiple choice or a short answer. The system marks the answers; everyone who tried gets the solution in a notification when it closes. You decide how long it stays.", addBtn("New challenge"))}
     ${listOf(list.map((c) => row(esc(c.title), `${SUBJECTS.find(([k]) => k === c.subject)[1]} · ${plural(c.points, "point")} · ${plural(c.tries, "answer")}, ${c.right_count} right · Answer: ${esc(c.options.length ? `${letter(c.correct)}. ${c.options[c.correct]}` : c.accepted[0])}`,
-      `${timeChip(c.closes_at)}${Number(c.tries) ? "" : editBtn(c.id)}${delBtn(c.id)}`)), "No challenges yet. One good puzzle a week is enough.")}`;
+      `${timeChip(c.closes_at)}${isOpen(c.closes_at) ? timeBtn(c.id) : ""}${Number(c.tries) ? "" : editBtn(c.id)}${delBtn(c.id)}`)), "No challenges yet. One good puzzle a week is enough.")}`;
   el.onclick = (e) => {
     const t = (s) => e.target.closest(s);
     if (t("[data-new]")) return challengeForm(null, reload);
+    if (t("[data-time]")) { const c = list.find((x) => x.id === Number(t("[data-time]").dataset.time)); return timeDialog("science", c.id, c.title, c.closes_at, reload); }
     if (t("[data-edit]")) return challengeForm(list.find((c) => c.id === Number(t("[data-edit]").dataset.edit)), reload);
     if (t("[data-del]") && confirm("Delete this challenge with its answers and points?")) act(t("[data-del]"), async () => { await must(sb.rpc("challenge_delete", { chid: Number(t("[data-del]").dataset.del) })); await reload(); }, "Deleted");
   };
@@ -229,7 +250,7 @@ function simpleClicks(el, list, form, table, reload, warn = "Delete this?") {
 async function loadExplore(el) {
   const [list, counts] = await Promise.all([must(sb.from("explore_challenges").select("*").eq("club_id", club.id).order("closes_at", { ascending: false })), must(sb.rpc("explore_counts", { cid: club.id }))]);
   const found = new Map(counts.map((c) => [c.challenge_id, c.found])), reload = () => loadExplore(el);
-  el.innerHTML = `${head("Exploration challenges", "Write a clue, students send a photo as proof, and you approve it in the list of what students sent. Finds stay secret until the challenge closes.", addBtn("New challenge"))}
+  el.innerHTML = `${head("Exploration challenges", "Write a clue, students send a photo as proof, and you approve it in the list of what students sent. You decide how long it stays: press Edit to change the time.", addBtn("New challenge"))}
     ${listOf(list.map((c) => row(esc(c.title), `${plural(c.points, "point")} · ${found.get(c.id) ?? 0} found it · ${esc(c.clue.slice(0, 90))}`, timeChip(c.closes_at) + editBtn(c.id) + delBtn(c.id))), "No challenges yet. Try: find the oldest tree, a bird's nest, three kinds of leaves.")}`;
   simpleClicks(el, list, (c) => formDialog({
     title: c ? "Edit challenge" : "New challenge", submitLabel: c ? "Save" : "Start", fields: [
@@ -286,7 +307,7 @@ async function loadStories(el) {
   const bad = list.reduce((n, s) => n + s.lines.filter((l) => l.reports).length, 0);
   el.innerHTML = `${head("Chain stories", "Sentences show at once. A sentence that 3 students report is hidden until you look at it.", `${bad ? `<span class="chip off">${bad} reported</span>` : ""}${addBtn("Start a story")}`)}
     ${list.length ? list.map((s) => `<details class="k-old st-admin" ${s.lines.some((l) => l.reports) ? "open" : ""}><summary><b>${esc(s.title)}</b> <span class="muted small">${s.status === "open" ? `${s.lines.length} of ${s.max_lines}` : "Finished"}</span></summary>
-      ${listOf(s.lines.map((l) => row(esc(l.body), `${esc(l.author)}${l.reports ? ` · <b style="color:var(--danger)">${plural(l.reports, "report")}</b>${l.hidden ? ", hidden" : ""}` : ""}`, `${l.reports ? `<button type="button" class="btn small" data-fine="${l.id}">It's fine</button>` : ""}<button type="button" class="icon-btn danger" data-dl="${s.id}:${l.id}" aria-label="Delete sentence">${icon("trash", 15)}</button>`)), "")}
+      ${listOf(s.lines.map((l) => row(esc(l.body), `${esc(l.author)}${l.reports ? ` · <b style="color:var(--danger)">${plural(l.reports, "report")}</b>${l.hidden ? ", hidden" : ""}` : ""}`, `${l.reports ? `<button type="button" class="btn small" data-fine="${l.id}">It's fine</button>` : ""}${l.mine ? "" : banBtn("line", l.id)}<button type="button" class="icon-btn danger" data-dl="${s.id}:${l.id}" aria-label="Delete sentence">${icon("trash", 15)}</button>`)), "")}
       <div class="k-foot">${s.status === "open" ? `<button type="button" class="btn small" data-fin="${s.id}">End the story</button>` : ""}<button type="button" class="btn small ghost" data-ds="${s.id}">Delete story</button></div></details>`).join("") : emptyHTML("No stories yet.")}`;
   const run = (btn, args, msg) => act(btn, async () => { await must(sb.rpc("chain_manage", args)); await reload(); }, msg);
   el.onclick = (e) => {
@@ -303,11 +324,12 @@ async function loadStories(el) {
 // ---------------------------------------------------------------- Guessing game
 async function loadGuessing(el) {
   const list = await must(sb.rpc("guess_feed", { cid: club.id })), reload = () => loadGuessing(el);
-  el.innerHTML = `${head("Guessing game", "Students make and play the games themselves. Delete one that breaks the rules; a game 3 students report is hidden until you look.")}
+  el.innerHTML = `${head("Guessing game", "Students make and play the games themselves. A game runs for 3 days unless you change its time. Delete one that breaks the rules; a game 3 students report is hidden until you look.")}
     ${listOf(list.map((g) => row(esc(g.answer), `${esc(GUESS_KINDS.find(([k]) => k === g.category)?.[1] ?? "")} · by ${esc(g.author)} · ${timeAgo(g.created_at)} · ${g.right_count} got it<br>${g.clues.map(esc).join(" / ")}`,
-      `${g.reports ? `<span class="chip off">${plural(g.reports, "report")}</span><button type="button" class="btn small" data-fine="${g.id}">It's fine</button>` : timeChip(g.closes_at)}${delBtn(g.id)}`)), "No games yet.")}`;
+      `${g.reports ? `<span class="chip off">${plural(g.reports, "report")}</span><button type="button" class="btn small" data-fine="${g.id}">It's fine</button>` : timeChip(g.closes_at)}${isOpen(g.closes_at) ? timeBtn(g.id) : ""}${g.mine ? "" : banBtn("game", g.id)}${delBtn(g.id)}`)), "No games yet.")}`;
   el.onclick = (e) => {
-    const f = e.target.closest("[data-fine]"), d = e.target.closest("[data-del]");
+    const f = e.target.closest("[data-fine]"), d = e.target.closest("[data-del]"), tm = e.target.closest("[data-time]");
+    if (tm) { const g = list.find((x) => x.id === Number(tm.dataset.time)); return timeDialog("game", g.id, g.answer, g.closes_at, reload); }
     if (f) return act(f, async () => { await must(sb.rpc("reports_clear", { p_kind: "game", p_item: Number(f.dataset.fine) })); await reload(); }, "Reports cleared");
     if (d && confirm("Delete this game?")) act(d, async () => { await must(sb.rpc("guess_delete", { gid: Number(d.dataset.del) })); await reload(); }, "Deleted");
   };

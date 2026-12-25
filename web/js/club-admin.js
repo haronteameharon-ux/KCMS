@@ -11,6 +11,7 @@ import { initSportAdmin } from "./club-admin-sport.js";
 import { canRun } from "./core.js";
 import { drawPulse, initLiveAdmin, coverDialog } from "./club-admin-live.js";
 import { jumpBar } from "./jump.js";
+import { wireBans, banBtn } from "./safety.js";
 import { photoHTML, coverOf } from "./photos.js";
 import { countUp, num } from "./live.js";
 
@@ -39,6 +40,7 @@ $("#pulse").addEventListener("click", (e) => { const a = e.target.closest('a[hre
 
 pulse();
 await load();
+wireBans(club, $("#bans-panel"), () => load()).then(jump.draw);
 fillAboutForm();
 initLiveAdmin(club, profile, $("#live-panels")).then(jump.draw)
   .then(() => initClubFeatures(club, profile, $("#feature-panels")))
@@ -62,7 +64,7 @@ initLiveAdmin(club, profile, $("#live-panels")).then(jump.draw)
 async function load() {
   const [mRes, aRes] = await Promise.all([
     sb.from("memberships")
-      .select("user_id, status, requested_at, decided_at, profile:profiles(full_name, username, grade)")
+      .select("user_id, status, requested_at, decided_at, profile:profiles(full_name, username, grade, is_disabled)")
       .eq("club_id", club.id),
     sb.from("announcements").select("*").eq("club_id", club.id)
       .order("created_at", { ascending: false }).limit(50),
@@ -136,7 +138,7 @@ function renderMembers(query = "") {
   $("#members-count").textContent = `${members.length}`;
   $("#members").innerHTML = list.length
     ? list.map((m) => personRow(m,
-        `<button class="icon-btn danger" data-action="remove" title="Remove from club" aria-label="Remove from club">${icon("trash", 17)}</button>`)).join("")
+        `${m.profile?.is_disabled ? `<span class="chip off">Turned off</span>` : banBtn("member", m.user_id)}<button class="icon-btn danger" data-action="remove" title="Remove from club" aria-label="Remove from club">${icon("trash", 17)}</button>`)).join("")
     : emptyHTML(q ? "No member matches." : "No members yet. Approve requests to add them.");
 }
 
