@@ -22,13 +22,17 @@ export const POSITIONS = [
   { key: "GK", label: "Goalkeeper", plural: "Goalkeepers" }, { key: "DF", label: "Defender", plural: "Defenders" },
   { key: "MF", label: "Midfielder", plural: "Midfielders" }, { key: "FW", label: "Forward", plural: "Forwards" },
 ];
-export const PLAYER_STATUS = {
-  available: { label: "Available", cls: "" }, doubtful: { label: "Doubtful", cls: "warn" },
-  injured: { label: "Injured", cls: "bad" }, suspended: { label: "Suspended", cls: "bad" }, unavailable: { label: "Unavailable", cls: "warn" },
-};
-export const MATCH_STATUS = {
-  scheduled: "Scheduled", live: "Live", half_time: "Half time", finished: "Full time", postponed: "Postponed", cancelled: "Cancelled",
-};
+export const PLAYER_STATUS = { available: { label: "Fit", cls: "" }, injured: { label: "Injured", cls: "bad" } };
+export const MATCH_STATUS = { scheduled: "Scheduled", finished: "Full time", postponed: "Postponed", cancelled: "Cancelled" };
+// There are no live updates: the clock says where a match is, and the
+// result shows once the sport admin publishes it.
+export const MATCH_LASTS = 2 * 3600e3;
+export function matchPhase(m) {
+  if (m.status !== "scheduled") return m.status;
+  if (!m.kickoff || new Date(m.kickoff) > new Date()) return "before";
+  return Date.now() - new Date(m.kickoff) < MATCH_LASTS ? "playing" : "waiting";
+}
+export const PHASE_TEXT = { playing: "The match is currently being played", waiting: "Match ended, waiting for the result" };
 export const GENDERS = { boys: "Boys", girls: "Girls", mixed: "Mixed" };
 export const FORMATS = { league: "League", knockout: "Knockout", groups: "Groups, then knockout" };
 export const EVENT_KINDS = {
@@ -59,14 +63,15 @@ export function shortNames(players) {
 }
 
 export function matchStatusChip(m) {
-  if (m.status === "live") return `<span class="m-status live"><i></i>${m.minute != null ? `${m.minute}'` : "Live"}</span>`;
-  if (m.status === "half_time") return `<span class="m-status live">HT</span>`;
+  const ph = matchPhase(m);
+  if (ph === "playing") return `<span class="m-status live"><i></i>Now</span>`;
+  if (ph === "waiting") return `<span class="m-status">Ended</span>`;
   if (m.status === "finished") return `<span class="m-status ft">FT</span>`;
   if (m.status === "postponed") return `<span class="m-status off">Postp.</span>`;
   if (m.status === "cancelled") return `<span class="m-status off">Canc.</span>`;
   return m.kickoff ? `<span class="m-status">${timeLabel(m.kickoff)}</span>` : `<span class="m-status">TBD</span>`;
 }
-export const hasScore = (m) => ["live", "half_time", "finished"].includes(m.status);
+export const hasScore = (m) => m.status === "finished";
 export const isPlayed = (m) => m.status === "finished";
 
 export function matchWinner(m) {
@@ -140,7 +145,7 @@ function markerHTML(l, side, team, player, name, marks, motm, editable) {
       data-pl="${l.player_id}" data-pside="${side}" ${editable ? `tabindex="0" role="button" aria-label="Move ${esc(player?.name ?? "")}"` : ""}>
       <span class="pl-shirt">${esc(String(shirt))}${l.captain ? `<b class="pl-c" title="Captain">C</b>` : ""}</span>
       ${ratingBadge(l.rating, "pl-r")}
-      <span class="pl-icons">${"⚽".repeat(Math.min(mk.goals || 0, 3))}${mk.yellow && !mk.red ? `<i class="card-y"></i>` : ""}${mk.red ? `<i class="card-r"></i>` : ""}${mk.subOff != null ? `<i class="sub-off" title="Off ${mk.subOff}'">↓</i>` : ""}${motm ? `<i class="motm" title="Man of the match">★</i>` : ""}</span>
+      <span class="pl-icons">${l.injured ? `<i class="inj" title="Injured">✚</i>` : ""}${"⚽".repeat(Math.min(mk.goals || 0, 3))}${mk.yellow && !mk.red ? `<i class="card-y"></i>` : ""}${mk.red ? `<i class="card-r"></i>` : ""}${mk.subOff != null ? `<i class="sub-off" title="Off ${mk.subOff}'">↓</i>` : ""}${motm ? `<i class="motm" title="Man of the match">★</i>` : ""}</span>
       <span class="pl-name">${esc(name ?? "")}</span>
     </div>`;
 }
@@ -150,7 +155,7 @@ function markerHTML(l, side, team, player, name, marks, motm, editable) {
 export function pitchHTML({ match, home, away, lineups, players, events = [], editSide = null, only = null }) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const marks = eventMarks(events);
-  const parts = [];
+  const parts = [], has = (t) => lineups.some((l) => l.team_id === t.id);
   for (const [side, team, formation] of [["home", home, match.home_formation], ["away", away, match.away_formation]]) {
     if (!team || (only && only !== side)) continue;
     const starters = lineups.filter((l) => l.team_id === team.id && l.starter);
@@ -167,8 +172,8 @@ export function pitchHTML({ match, home, away, lineups, players, events = [], ed
         <rect x="13.84" y="87.5" width="40.32" height="16.5"/><rect x="24.84" y="98.5" width="18.32" height="5.5"/><circle cx="34" cy="93" r=".6" class="dot"/>
         <path d="M26.7 87.5a9.15 9.15 0 0 1 14.6 0"/>
       </svg>
-      ${away && (!only || only === "away") ? `<span class="pitch-team top">${esc(away.short_name)} · ${esc(match.away_formation)}</span>` : ""}
-      ${home && (!only || only === "home") ? `<span class="pitch-team bottom">${esc(home.short_name)} · ${esc(match.home_formation)}</span>` : ""}
+      ${away && (!only || only === "away") && has(away) ? `<span class="pitch-team top">${esc(away.short_name)} · ${esc(match.away_formation)}</span>` : ""}
+      ${home && (!only || only === "home") && (only || has(home)) ? `<span class="pitch-team bottom">${esc(home.short_name)} · ${esc(match.home_formation)}</span>` : ""}
       ${parts.join("")}
     </div>`;
 }
@@ -278,6 +283,13 @@ export const formHTML = (form) => `<span class="form">${form.map((f) => `<i clas
 // ---------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------
+const LINEUP_COLS = "match_id, player_id, team_id, starter, x, y, shirt, captain, injured";
+const withRatings = (lineups, ratings) => { const by = new Map(ratings.map((r) => [`${r.match_id}:${r.player_id}`, Number(r.rating)])); return lineups.map((l) => ({ ...l, rating: by.get(`${l.match_id}:${l.player_id}`) ?? null })); };
+// Each side's formation comes with the line-up its manager sent.
+function setFormations(matches, sent) {
+  const by = new Map(sent.map((s) => [`${s.match_id}:${s.team_id}`, s.formation]));
+  for (const m of matches) { m.home_formation = by.get(`${m.id}:${m.home_team_id}`) ?? m.home_formation; m.away_formation = by.get(`${m.id}:${m.away_team_id}`) ?? m.away_formation; }
+}
 export async function loadFootball(clubId, { withDetail = false } = {}) {
   const [t, p, c, ct, m] = await Promise.all([
     sb.from("sport_teams").select("*").eq("club_id", clubId).order("name"),
@@ -289,7 +301,7 @@ export async function loadFootball(clubId, { withDetail = false } = {}) {
   const err = t.error || p.error || c.error || m.error;
   if (err) throw err;
   const data = {
-    teams: t.data ?? [], players: p.data ?? [], comps: c.data ?? [], matches: m.data ?? [], lineups: [], events: [],
+    teams: t.data ?? [], players: p.data ?? [], comps: c.data ?? [], matches: m.data ?? [], lineups: [], events: [], sent: [],
   };
   const compIds = new Set(data.comps.map((x) => x.id));
   data.compTeams = (ct.data ?? []).filter((x) => compIds.has(x.competition_id));
@@ -300,8 +312,11 @@ export async function loadFootball(clubId, { withDetail = false } = {}) {
   data.compById = new Map(data.comps.map((x) => [x.id, x]));
   if (withDetail && data.matches.length) {
     const ids = data.matches.map((x) => x.id);
-    const [l, e] = await Promise.all([sb.from("sport_lineups").select("*").in("match_id", ids), sb.from("sport_events").select("*").in("match_id", ids)]);
-    data.lineups = l.data ?? []; data.events = e.data ?? [];
+    const [l, e, s, rt] = await Promise.all([sb.from("sport_lineups").select(LINEUP_COLS).in("match_id", ids), sb.from("sport_events").select("*").in("match_id", ids),
+      sb.from("sport_lineups_sent").select("*").in("match_id", ids), sb.rpc("lineup_ratings", { cid: clubId })]);
+    data.events = e.data ?? []; data.sent = s.data ?? [];
+    data.lineups = withRatings(l.data ?? [], rt.data ?? []);
+    setFormations(data.matches, data.sent);
   }
   return data;
 }
@@ -329,14 +344,14 @@ export function matchRowHTML(data, m, { showComp = true } = {}) {
   const h = data.teamById.get(m.home_team_id), a = data.teamById.get(m.away_team_id);
   const w = isPlayed(m) ? matchWinner(m) : null;
   return `
-    <button type="button" class="m-row ${m.status === "live" || m.status === "half_time" ? "is-live" : ""}" data-match="${m.id}">
+    <button type="button" class="m-row ${matchPhase(m) === "playing" ? "is-live" : ""}" data-match="${m.id}">
       <span class="m-when">${matchStatusChip(m)}</span>
       <span class="m-teams">
         <span class="m-team ${w && w !== m.home_team_id ? "lost" : ""}">${crest(h, 24)}<span>${teamName(h, m.home_label)}</span></span>
         <span class="m-team ${w && w !== m.away_team_id ? "lost" : ""}">${crest(a, 24)}<span>${teamName(a, m.away_label)}</span></span>
       </span>
       <span class="m-score">${hasScore(m) ? `<b>${m.home_score}</b><b>${m.away_score}</b>` : ""}</span>
-      ${showComp ? `<span class="m-meta">${compLabel(data, m)}${stageLabel(m)}</span>` : ""}
+      ${PHASE_TEXT[matchPhase(m)] ? `<span class="m-meta m-now">${PHASE_TEXT[matchPhase(m)]}</span>` : showComp ? `<span class="m-meta">${compLabel(data, m)}${stageLabel(m)}</span>` : ""}
       ${m.home_pens != null && m.away_pens != null && isPlayed(m) ? `<span class="m-pens">Pens ${m.home_pens}–${m.away_pens}</span>` : ""}
     </button>`;
 }
@@ -359,8 +374,8 @@ export async function showMatches(body, { club, profile }) {
       const g = m.competition_id ? data.compById.get(m.competition_id)?.gender : data.teamById.get(m.home_team_id)?.gender;
       return genderOk(g);
     });
-    const live = list.filter((m) => m.status === "live" || m.status === "half_time");
-    const upcoming = list.filter((m) => ["scheduled", "postponed"].includes(m.status)).sort((a, b) => (a.kickoff ?? "9") < (b.kickoff ?? "9") ? -1 : 1);
+    const now = list.filter((m) => matchPhase(m) === "playing"), waiting = list.filter((m) => matchPhase(m) === "waiting").sort((a, b) => (a.kickoff < b.kickoff ? 1 : -1));
+    const upcoming = list.filter((m) => ["before", "postponed"].includes(matchPhase(m))).sort((a, b) => (a.kickoff ?? "9") < (b.kickoff ?? "9") ? -1 : 1);
     const results = list.filter((m) => m.status === "finished" || m.status === "cancelled").sort((a, b) => (a.kickoff ?? "") < (b.kickoff ?? "") ? 1 : -1);
     const byDay = (arr) => {
       const g = new Map();
@@ -368,7 +383,7 @@ export async function showMatches(body, { club, profile }) {
       return [...g].map(([k, ms]) => `<h4 class="m-day">${k === "tbd" ? "Date to be set" : dayLabel(ms[0].kickoff)}</h4><div class="m-list">${ms.map((m) => matchRowHTML(data, m, { showComp: matchComp === "all" })).join("")}</div>`).join("");
     };
     body.innerHTML = `
-      <div class="health-head"><div><h2>Matches</h2><p class="muted">Fixtures and results. Tap a match for the line-ups, goals and ratings.</p></div></div>
+      <div class="health-head"><div><h2>Matches</h2><p class="muted">Fixtures and results. Line-ups show from kick-off; the score, goals and ratings show when the result is published.</p></div></div>
       ${highlightsHTML(highlights(data, { comp: matchComp !== "all" && matchComp !== "friendly" ? data.compById.get(Number(matchComp)) : null }).filter((h) => {
         const g = h.match.competition_id ? data.compById.get(h.match.competition_id)?.gender : data.teamById.get(h.match.home_team_id)?.gender; return genderOk(g); }))}
       <div class="sp-filters">
@@ -378,7 +393,8 @@ export async function showMatches(body, { club, profile }) {
           ${data.matches.some((m) => !m.competition_id) ? `<option value="friendly" ${matchComp === "friendly" ? "selected" : ""}>Friendlies</option>` : ""}</select></label>` : ""}
       </div>
       ${!list.length ? `<div class="panel">${emptyHTML("No matches yet. The Sport Club will post fixtures here.")}</div>` : ""}
-      ${live.length ? `<section class="panel m-section"><h3 class="m-h live-h"><i></i>Live now</h3><div class="m-list">${live.map((m) => matchRowHTML(data, m)).join("")}</div></section>` : ""}
+      ${now.length ? `<section class="panel m-section"><h3 class="m-h live-h"><i></i>Being played now</h3><div class="m-list">${now.map((m) => matchRowHTML(data, m)).join("")}</div></section>` : ""}
+      ${waiting.length ? `<section class="panel m-section"><h3 class="m-h">Waiting for the result</h3><div class="m-list">${waiting.map((m) => matchRowHTML(data, m)).join("")}</div></section>` : ""}
       ${upcoming.length ? `<section class="panel m-section"><h3 class="m-h">Fixtures</h3>${byDay(upcoming.slice(0, 40))}</section>` : ""}
       ${results.length ? `<section class="panel m-section"><h3 class="m-h">Results</h3>${byDay(results.slice(0, 40))}</section>` : ""}`;
   };
@@ -411,17 +427,20 @@ export async function openMatch(matchId, data) {
   dlg.showModal();
   const student = me && canAct(me);
   const predOpen = m.status === "scheduled" && m.home_team_id && m.away_team_id && (!m.kickoff || new Date(m.kickoff) > new Date());
-  const voteOpen = ["live", "half_time", "finished"].includes(m.status) && new Date(m.kickoff ?? m.created_at) > new Date(Date.now() - 3 * 864e5);
-  const [lRes, eRes, myPred, counts, myVote, votes] = await Promise.all([
-    sb.from("sport_lineups").select("*").eq("match_id", m.id),
+  const phase = matchPhase(m), started = !["before", "postponed", "cancelled"].includes(phase);
+  const voteOpen = isPlayed(m) && new Date(m.kickoff ?? m.created_at) > new Date(Date.now() - 3 * 864e5);
+  const [lRes, eRes, myPred, counts, myVote, votes, sRes] = await Promise.all([
+    started ? sb.from("sport_lineups").select(LINEUP_COLS).eq("match_id", m.id) : { data: [] },
     sb.from("sport_events").select("*").eq("match_id", m.id).order("minute"),
     student ? sb.from("sport_predictions").select("*").eq("match_id", m.id).eq("user_id", me.id).maybeSingle() : { data: null },
     m.home_team_id && m.away_team_id ? sb.rpc("prediction_counts", { mid: m.id }) : { data: [] },
     student && voteOpen ? sb.from("sport_fan_votes").select("*").eq("match_id", m.id).eq("user_id", me.id).maybeSingle() : { data: null },
-    ["live", "half_time", "finished"].includes(m.status) ? sb.rpc("fan_vote_results", { mid: m.id }) : { data: [] },
+    isPlayed(m) ? sb.rpc("fan_vote_results", { mid: m.id }) : { data: [] },
+    started ? sb.from("sport_lineups_sent").select("*").eq("match_id", m.id) : { data: [] },
   ]);
+  setFormations([m], sRes.data ?? []);
   let pred = myPred.data, crowd = (counts.data ?? [])[0] ?? null, vote = myVote.data, voteRows = votes.data ?? [];
-  const lineups = lRes.data ?? [], events = (eRes.data ?? []).sort((a, b) => a.minute - b.minute || a.added - b.added || a.id - b.id);
+  const lineups = withRatings(lRes.data ?? [], data.lineups.filter((l) => l.match_id === m.id && l.rating != null)), events = (eRes.data ?? []).sort((a, b) => a.minute - b.minute || a.added - b.added || a.id - b.id);
   const players = data.players.filter((p) => p.team_id === m.home_team_id || p.team_id === m.away_team_id);
   const byId = new Map(players.map((p) => [p.id, p]));
   const comp = m.competition_id ? data.compById.get(m.competition_id) : null;
@@ -429,7 +448,11 @@ export async function openMatch(matchId, data) {
   const motmL = motm ? lineups.find((l) => l.player_id === motm.id) : null;
   const scorers = (teamId) => events.filter((e) => ((e.kind === "goal" || e.kind === "pen_goal") && e.team_id === teamId) || (e.kind === "own_goal" && e.team_id !== teamId && (e.team_id === m.home_team_id || e.team_id === m.away_team_id)))
     .map((e) => `${esc(byId.get(e.player_id)?.name.split(" ")[0] ?? "")} ${e.minute}'${e.added ? `+${e.added}` : ""}${e.kind === "pen_goal" ? " (P)" : e.kind === "own_goal" ? " (OG)" : ""}`);
-  let tab = lineups.length && !predOpen ? "lineups" : "summary";
+  const sent = (team) => team && lineups.some((l) => l.team_id === team.id);
+  const noLineup = (team) => (team && !sent(team) ? `<p class="no-lineup">${crest(team, 22)}<span><b>${esc(team.name)}</b> Line-up not available</span></p>` : "");
+  // During the match the page is the line-ups and nothing else.
+  const TABS = isPlayed(m) ? [["summary", "Summary"], ["lineups", "Line-ups"], ["ratings", "Ratings"]] : [];
+  let tab = isPlayed(m) ? "summary" : started ? "lineups" : "summary";
 
   const eventRow = (e) => {
     const side = e.team_id === m.home_team_id ? "home" : "away";
@@ -447,7 +470,7 @@ export async function openMatch(matchId, data) {
     return `<div class="bench"><h4>${crest(team, 20)} ${esc(team.short_name)} bench</h4>${subs.length ? `<ul>${subs.map((l) => {
       const p = byId.get(l.player_id), mk = marks.get(l.player_id) ?? {};
       return `<li><span class="bench-no" style="--c1:${esc(team.color)};--c2:${esc(team.color2)}">${esc(String(l.shirt ?? p?.number ?? ""))}</span>
-        <span class="bench-name">${esc(p?.name ?? "")}${mk.subOn != null ? ` <small class="sub-on">↑ ${mk.subOn}'</small>` : ""}${mk.goals ? " ⚽".repeat(mk.goals) : ""}</span>${ratingBadge(l.rating)}</li>`;
+        <span class="bench-name">${esc(p?.name ?? "")}${l.injured ? ` <span class="st-chip bad">Injured</span>` : ""}${mk.subOn != null ? ` <small class="sub-on">↑ ${mk.subOn}'</small>` : ""}${mk.goals ? " ⚽".repeat(mk.goals) : ""}</span>${ratingBadge(l.rating)}</li>`;
     }).join("")}</ul>` : `<p class="muted small">No substitutes listed.</p>`}</div>`;
   };
   const ratingsList = (team) => {
@@ -508,28 +531,27 @@ export async function openMatch(matchId, data) {
           <div class="mh-mid">
             ${showScore ? `<span class="mh-score">${m.home_score}<i>–</i>${m.away_score}</span>` : `<span class="mh-time">${m.kickoff ? timeLabel(m.kickoff) : "TBD"}</span>`}
             ${m.home_pens != null && m.away_pens != null && showScore ? `<span class="mh-pens">${m.home_pens}–${m.away_pens} on penalties</span>` : m.decided === "extra_time" && isPlayed(m) ? `<span class="mh-pens">After extra time</span>` : m.decided === "walkover" && isPlayed(m) ? `<span class="mh-pens">Walkover</span>` : ""}
-            <span class="mh-status ${m.status === "live" || m.status === "half_time" ? "live" : ""}">${m.status === "live" ? `<i></i>Live${m.minute != null ? ` ${m.minute}'` : ""}` : MATCH_STATUS[m.status]}</span>
+            ${PHASE_TEXT[phase] ? "" : `<span class="mh-status">${MATCH_STATUS[m.status]}</span>`}
           </div>
           <div class="mh-team">${crest(away, 52)}<b>${teamName(away, m.away_label)}</b></div>
         </div>
         ${showScore ? `<div class="mh-scorers"><span>${scorers(m.home_team_id).join("<br>")}</span><span>${scorers(m.away_team_id).join("<br>")}</span></div>` : ""}
         <p class="mh-info">${m.kickoff ? `${icon("clock", 14)} ${dayLabel(m.kickoff)}, ${timeLabel(m.kickoff)}` : ""}${m.venue ? ` · ${icon("pin", 14)} ${esc(m.venue)}` : ""}${m.referee ? ` · Referee: ${esc(m.referee)}` : ""}</p>
       </div>
-      <div class="tabs-pill mh-tabs" role="tablist">
-        <button type="button" data-mtab="summary" class="${tab === "summary" ? "active" : ""}">Summary</button>
-        <button type="button" data-mtab="lineups" class="${tab === "lineups" ? "active" : ""}">Line-ups</button>
-        <button type="button" data-mtab="ratings" class="${tab === "ratings" ? "active" : ""}">Ratings</button>
-      </div>
+      ${TABS.length ? `<div class="tabs-pill mh-tabs" role="tablist">${TABS.map(([k, label]) => `<button type="button" data-mtab="${k}" class="${tab === k ? "active" : ""}">${label}</button>`).join("")}</div>` : ""}
+      ${PHASE_TEXT[phase] ? `<p class="mh-now ${phase}">${PHASE_TEXT[phase]}</p>` : ""}
       <div class="mh-body">
         ${tab === "summary" ? `
           ${predictBox()}
           ${fanVoteBox()}
           ${motm ? `<div class="motm-card"><span class="motm-star">★</span><div><small>Man of the match</small><b>${esc(motm.name)}</b><span class="muted small">${esc(data.teamById.get(motm.team_id)?.name ?? "")}</span></div>${ratingBadge(motmL?.rating, "big")}</div>` : ""}
-          ${events.length ? `<ol class="timeline">${events.map(eventRow).join("")}</ol>` : `<p class="muted" style="text-align:center;padding:1.5rem 0">${isPlayed(m) ? "No match events were added." : "Kick-off hasn't happened yet."}</p>`}
+          ${events.length ? `<ol class="timeline">${events.map(eventRow).join("")}</ol>` : `<p class="muted" style="text-align:center;padding:1.5rem 0">${isPlayed(m) ? "No match events were added." : "The line-ups show here from kick-off."}</p>`}
           ${m.notes ? `<div class="mh-notes">${esc(m.notes).replace(/\n/g, "<br>")}</div>` : ""}` : ""}
         ${tab === "lineups" ? (lineups.length ? `
           ${pitchHTML({ match: m, home, away, lineups, players, events })}
-          <div class="benches">${bench(away)}${bench(home)}</div>` : `<p class="muted" style="text-align:center;padding:1.5rem 0">Line-ups haven't been posted yet.</p>`) : ""}
+          ${lineups.some((l) => l.injured) ? `<p class="hint inj-key"><i class="inj">✚</i> Injured, but picked by the team's manager.</p>` : ""}
+          ${noLineup(away)}${noLineup(home)}
+          <div class="benches">${sent(away) ? bench(away) : ""}${sent(home) ? bench(home) : ""}</div>` : `<p class="no-lineup all"><b>Line-up not available</b></p>`) : ""}
         ${tab === "ratings" ? (lineups.some((l) => l.rating != null) ? `<div class="r-lists">${ratingsList(home)}${ratingsList(away)}</div>
           <p class="hint">Ratings from 1 to 10, given by the Sport Club after the match.</p>` : `<p class="muted" style="text-align:center;padding:1.5rem 0">No ratings yet. They're added after the match.</p>`) : ""}
       </div>`;
@@ -611,7 +633,7 @@ export function bracketHTML(data, comp) {
     const tag = res.twoLegs ? "div" : "button";
     return `<${tag} ${res.twoLegs ? "" : `type="button" data-match="${first.id}"`} class="br-match ${res.twoLegs ? "two-legs" : ""}">
       ${side(h, first.home_label, res.aggH, pens[0], res.home)}${side(a, first.away_label, res.aggA, pens[1], res.away)}
-      ${res.twoLegs ? `${legsLine}${res.done ? `<span class="br-when">Aggregate</span>` : ""}` : `<span class="br-when">${isPlayed(first) ? "FT" : first.status === "live" ? "Live" : first.kickoff ? `${dayLabel(first.kickoff)} ${timeLabel(first.kickoff)}` : ""}</span>`}</${tag}>`;
+      ${res.twoLegs ? `${legsLine}${res.done ? `<span class="br-when">Aggregate</span>` : ""}` : `<span class="br-when">${isPlayed(first) ? "FT" : matchPhase(first) === "playing" ? "Now" : first.kickoff ? `${dayLabel(first.kickoff)} ${timeLabel(first.kickoff)}` : ""}</span>`}</${tag}>`;
   };
   return `<div class="bracket" style="--rounds:${rounds.length}">${rounds.map((r) => {
     const ms = ko.filter((m) => m.round_no === r);

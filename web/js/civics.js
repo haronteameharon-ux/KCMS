@@ -6,8 +6,8 @@ import { nl, isStudent, plural, isOpen, headHTML, panelEmpty, formDialog, must, 
 // =====================================================================
 // 1. Debates
 // =====================================================================
-export const ROLES = [["for", "For"], ["against", "Against"], ["judge", "Judge"], ["timekeeper", "Timekeeper"]];
-const SIDES = [["for", "For"], ["against", "Against"], ["unsure", "Not sure"]];
+export const ROLES = [["for", "Agree"], ["against", "Disagree"]];
+const SIDES = [...ROLES, ["unsure", "Still thinking"]];
 // Which side moved more minds? Compares the vote before and after.
 export function debateResult(r) {
   if (!r || !Number(r.n)) return null;
@@ -19,13 +19,13 @@ export function resultHTML(d) {
   const r = debateResult(d.result);
   if (!r) return `<p class="muted small">Nobody voted both before and after, so there is no audience result.</p>`;
   const row = (label, before, after, win) => `<div class="db-row ${win ? "win" : ""}"><b>${label}</b><div class="db-track"><i style="--w:${after}%"></i><em style="--x:${before}%" title="Before: ${before}%"></em></div><span>${before}% → <strong>${after}%</strong></span></div>`;
-  return `<div class="db-result"><p class="db-win">${r.winner === "draw" ? "A draw: both sides moved the same number of people." : `${icon("trophy", 18)} ${r.winner === "for" ? "For" : "Against"} changed more minds`}</p>
-    ${row("For", r.forBefore, r.forAfter, r.winner === "for")}${row("Against", r.againstBefore, r.againstAfter, r.winner === "against")}
+  return `<div class="db-result"><p class="db-win">${r.winner === "draw" ? "A draw: both sides moved the same number of people." : `${icon("trophy", 18)} ${r.winner === "for" ? "Agree" : "Disagree"} changed more minds`}</p>
+    ${row("Agree", r.forBefore, r.forAfter, r.winner === "for")}${row("Disagree", r.againstBefore, r.againstAfter, r.winner === "against")}
     <p class="muted small" style="margin:.4rem 0 0">${plural(r.n, "person", "people")} voted before and after.${d.best_speaker ? ` Best speaker: <b>${esc(d.best_speaker)}</b>` : ""}</p></div>`;
 }
 export function peopleHTML(d, admin = false) {
   const cell = ([k, l]) => {
-    const list = d.people.filter((p) => p.role === k), cap = k === "judge" ? 3 : k === "timekeeper" ? 1 : d.seats;
+    const list = d.people.filter((p) => p.role === k), cap = d.seats;
     return `<div class="db-side ${k}"><h4>${l} <small>${list.length}/${cap}</small></h4>${list.length ? `<ul>${list.map((p) => `<li>${esc(p.name)}${p.grade ? ` <small class="muted">${esc(p.grade)}</small>` : ""}${admin ? `<button type="button" class="icon-btn danger" data-rm-person="${d.id}:${esc(p.user_id)}" aria-label="Remove ${esc(p.name)}">${icon("x", 14)}</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">Nobody yet</p>`}</div>`;
   };
   return `<div class="db-people">${ROLES.map(cell).join("")}</div>`;
@@ -38,13 +38,13 @@ export async function showDebates(body, ctx) {
   const reload = () => showDebates(body, ctx);
   const card = (d) => {
     const canSign = student && d.phase === "signup" && isOpen(d.starts_at), after = d.phase === "after", mineVote = after ? d.my_after : d.my_before;
-    const full = (k) => d.people.filter((p) => p.role === k).length >= (k === "judge" ? 3 : k === "timekeeper" ? 1 : d.seats);
+    const full = (k) => d.people.filter((p) => p.role === k).length >= d.seats;
     return `<article class="panel k-card db-card">
       <div class="k-chips"><span class="chip ${d.phase === "done" ? "" : after ? "pending" : "ok"}">${d.phase === "done" ? "Finished" : after ? "Vote again now" : isOpen(d.starts_at) ? "Sign-up open" : "On now"}</span>
         <span class="chip">${icon("clock", 13)} ${whenLong(d.starts_at)}</span>${d.place ? `<span class="chip">${icon("pin", 12)} ${esc(d.place)}</span>` : ""}</div>
       <h3 class="db-motion">${esc(d.motion)}</h3>${d.background ? `<p class="k-body">${nl(d.background)}</p>` : ""}
       ${peopleHTML(d)}
-      ${canSign ? `<div class="db-act"><span class="small">${d.my_role ? `You're signed up: <b>${ROLES.find(([k]) => k === d.my_role)[1]}</b>` : "Take part as"}</span>
+      ${canSign ? `<div class="db-act"><span class="small">${d.my_role ? `You speak for: <b>${ROLES.find(([k]) => k === d.my_role)[1]}</b>` : "Speak for"}</span>
         <div class="db-btns">${ROLES.filter(([k]) => k !== d.my_role).map(([k, l]) => `<button type="button" class="btn small" data-role="${d.id}:${k}" ${full(k) ? "disabled" : ""}>${l}</button>`).join("")}${d.my_role ? `<button type="button" class="btn small ghost" data-role="${d.id}:">Leave</button>` : ""}</div></div>` : ""}
       ${d.phase === "done" ? resultHTML(d) : student && (d.phase === "signup" || d.my_before) ? `<div class="db-act vote"><span class="small">${after ? "You heard both sides. Where do you stand now?" : "Where do you stand before the debate?"}</span>
         <div class="db-btns">${SIDES.map(([k, l]) => `<button type="button" class="btn small ${mineVote === k ? "primary" : ""}" aria-pressed="${mineVote === k}" data-dvote="${d.id}:${k}">${l}</button>`).join("")}</div></div>` : ""}
@@ -52,7 +52,7 @@ export async function showDebates(body, ctx) {
     </article>`;
   };
   const list = data ?? [];
-  body.innerHTML = `${headHTML("Debates", "Sign up to speak, judge or keep time. The audience votes before and after, so the best arguments win, not the most popular side.")}
+  body.innerHTML = `${headHTML("Debates", "Sign up to speak for Agree or Disagree. The audience votes before and after, so the best arguments win, not the most popular side.")}
     ${list.length ? `<div class="stack">${list.map(card).join("")}</div>` : panelEmpty("No debate is planned yet. Suggest a topic on the ideas page.")}`;
   body.onclick = (e) => {
     const r = e.target.closest("[data-role]"), v = e.target.closest("[data-dvote]");
@@ -75,7 +75,7 @@ export function electionResultsHTML(e) {
     const tie = sorted.length > p.seats && line > 0 && Number(sorted[p.seats].votes) === line;
     return `<section class="el-pos"><h4>${esc(p.title)}${p.seats > 1 ? ` <small>${p.seats} seats</small>` : ""}</h4>
       ${sorted.length ? sorted.map((c) => { const n = Number(c.votes), pct = total ? Math.round((n / total) * 100) : 0, won = n > 0 && (tie ? n > line : n >= line), tied = tie && n === line;
-        return `<div class="el-res ${won ? "won" : ""}"><span>${won ? `${icon("trophy", 15)} ` : ""}${esc(c.name)} <small class="muted">${esc(c.grade)}</small>${tied ? ` <span class="chip pending">Tie</span>` : ""}</span><div class="pj-bar"><i style="--w:${pct}%"></i></div><b>${n}</b></div>`; }).join("") : `<p class="muted small">No candidates stood.</p>`}
+        return `<div class="el-res ${won ? "won" : ""}"><span>${won ? `${icon("trophy", 15)} ` : ""}${esc(c.name)} <small class="muted">${esc(c.grade)}</small>${tied ? ` <span class="chip pending">Tie</span>` : ""}</span><div class="pj-bar"><i style="--w:${pct}%"></i></div><b>${n}</b></div>`; }).join("") : `<p class="muted small">There were no candidates.</p>`}
       ${tie ? `<p class="muted small">There is a tie for the last seat. The school decides how to settle it, for example with a second vote.</p>` : ""}</section>`;
   }).join("");
 }
@@ -85,34 +85,23 @@ export async function showElections(body, ctx) {
   const { data, error } = await sb.rpc("elections_feed", { cid: club.id });
   if (error) { body.innerHTML = panelEmpty("Could not load the elections."); return showError(error, "Could not load the elections."); }
   const list = (data ?? []).map((e) => ({ ...e, positions: e.positions ?? [] })), reload = () => showElections(body, ctx);
-  const cand = (c) => `<li class="${c.status !== "approved" ? "waiting" : ""}"><b>${esc(c.name)}</b> <small class="muted">${esc(c.grade)}</small>${c.mine && c.status !== "approved" ? ` <span class="chip ${c.status === "pending" ? "pending" : "off"}">${c.status === "pending" ? "Waiting" : "Not approved"}</span>` : ""}${c.manifesto ? `<p>${nl(c.manifesto)}</p>` : ""}</li>`;
+  const cand = (c) => `<li><b>${esc(c.name)}</b> <small class="muted">${esc(c.grade)}</small>${c.mine ? ` <span class="chip ok">You</span>` : ""}${c.manifesto ? `<p>${nl(c.manifesto)}</p>` : ""}</li>`;
   const card = (e) => {
     const st = electionState(e);
     return `<article class="panel k-card el-card ${st}">
       <div class="k-chips"><span class="chip ${st === "open" ? "ok" : st === "soon" ? "gold" : ""}">${st === "open" ? "Voting is open" : st === "soon" ? `Voting opens ${whenLong(e.opens_at)}` : "Finished"}</span>${st === "open" ? timeChip(e.closes_at) : ""}<span class="chip">${esc(whoCanVote(e))}</span></div>
       <h3>${esc(e.title)}</h3>${e.description ? `<p class="k-body">${nl(e.description)}</p>` : ""}
-      ${st === "over" ? electionResultsHTML(e) : e.positions.map((p) => `<section class="el-pos"><h4>${esc(p.title)}${p.seats > 1 ? ` <small>${p.seats} seats</small>` : ""}</h4>${p.candidates.length ? `<ul class="el-cands">${p.candidates.map(cand).join("")}</ul>` : `<p class="muted small">No candidates yet.</p>`}</section>`).join("")}
+      ${st === "over" ? electionResultsHTML(e) : e.positions.map((p) => `<section class="el-pos"><h4>${esc(p.title)}${p.seats > 1 ? ` <small>${p.seats} seats</small>` : ""}</h4>${p.candidates.length ? `<ul class="el-cands">${p.candidates.map(cand).join("")}</ul>` : `<p class="muted small">The club hasn't added candidates yet.</p>`}</section>`).join("")}
+      <p class="muted small" style="margin:.6rem 0 0">Candidates chosen by the club.</p>
       <div class="el-foot"><span class="muted small">${plural(e.turnout, "student")} voted${st === "open" ? ". Counts stay hidden from everyone until voting closes." : ""}</span>
-        <div class="db-btns">${student && st === "soon" && e.can_vote ? (e.my_candidacy ? `<button type="button" class="btn small ghost" data-withdraw="${e.id}">Withdraw</button>` : "") + `<button type="button" class="btn small primary" data-stand="${e.id}">${e.my_candidacy ? "Edit my candidacy" : "Stand as a candidate"}</button>` : ""}
-        ${student && st === "open" ? (e.voted ? `<span class="chip ok">${icon("check", 14)} You voted</span>` : e.can_vote ? `<button type="button" class="btn primary" data-ballot="${e.id}">Vote now</button>` : `<span class="chip">Not open to your grade or club</span>`) : ""}</div></div>
+        <div class="db-btns">${student && st === "open" ? (e.voted ? `<span class="chip ok">${icon("check", 14)} You voted</span>` : e.can_vote ? `<button type="button" class="btn primary" data-ballot="${e.id}">Vote now</button>` : `<span class="chip">Not open to your grade or club</span>`) : ""}</div></div>
     </article>`;
   };
-  body.innerHTML = `${headHTML("Elections", "Student council, class representatives and more. Your ballot is secret: the system stores that you voted, and separately the votes, with nothing that joins the two.")}
+  body.innerHTML = `${headHTML("Elections", "The club chooses the candidates and you vote. Your ballot is secret: the system stores that you voted, and separately the votes, with nothing that joins the two.")}
     ${list.length ? `<div class="stack">${list.map(card).join("")}</div>` : panelEmpty("No election right now. All students get a notification when one is announced.")}`;
   body.onclick = (ev) => {
     const t = (s) => ev.target.closest(s), find = (id) => list.find((x) => x.id === Number(id));
     if (t("[data-ballot]")) return ballotDialog(find(t("[data-ballot]").dataset.ballot), reload);
-    if (t("[data-withdraw]")) { if (!confirm("Withdraw from this election?")) return; return act(t("[data-withdraw]"), async () => { await must(sb.rpc("candidate_withdraw", { eid: Number(t("[data-withdraw]").dataset.withdraw) })); await reload(); }, "You withdrew"); }
-    if (t("[data-stand]")) {
-      const e = find(t("[data-stand]").dataset.stand);
-      const mine = e.positions.flatMap((p) => p.candidates.filter((c) => c.mine).map((c) => ({ pos: p.id, c })))[0];
-      return formDialog({
-        title: "Stand as a candidate", submitLabel: "Send", intro: "Your name and grade are shown with what you write. The election admin checks it first.",
-        fields: [{ name: "pos", label: "Position", type: "select", options: e.positions.map((p) => [p.id, p.title]), value: mine?.pos },
-          { name: "text", label: "What will you do if you're elected?", type: "textarea", rows: 6, max: 1200, required: true, minLength: 20, value: mine?.c.manifesto }],
-        onSubmit: async (v) => { await must(sb.rpc("candidate_apply", { pos_id: Number(v.pos), p_manifesto: v.text })); toast("Sent. You'll get a notification when it's checked."); reload(); },
-      });
-    }
   };
 }
 

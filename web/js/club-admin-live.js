@@ -6,15 +6,16 @@ import { plural, formDialog, must, act, inDays, pickHTML, uploadPair, dbMessage 
 import { photoHTML, coverOf, coverChoices } from "./photos.js";
 import { eventWhen, eventOver, dateBadge } from "./events.js";
 import { barsHTML } from "./charts.js";
+import { artHTML, sportArt } from "./art.js";
 import { countUp, num } from "./live.js";
 import { PLACE_NAMES } from "./campus-places.js";
 
 const TODO = {
   requests: ["person wants to join", "people want to join", "#requests-panel", "users"], posts: ["post to check", "posts to check", "#posts-admin", "chat"],
   projects: ["project to check", "projects to check", "#projects-admin", "wrench"], lab: ["lab request", "lab requests", "#lab-admin", "inbox"],
-  candidates: ["candidate to check", "candidates to check", "#elections-admin", "user"], fields: ["field or equipment request", "field and equipment requests", "#facilities-admin", "map"],
-  fixit: ["new Fix-it report", "new Fix-it reports", "#fixit-admin", "wrench"], questions: ["health question to answer", "health questions to answer", "#ask-admin", "help"],
-  messages: ["private message", "private messages", "#support-admin", "shield"], traces: ["place reported in Trace it", "places reported in Trace it", "#trace-admin", "pin"],
+  fields: ["field or equipment request", "field and equipment requests", "#facilities-admin", "map"],
+  fixit: ["new Fix-it report", "new Fix-it reports", "#fixit-admin", "wrench"], results: ["match needs its result", "matches need their result", "#football-admin", "ball"],
+  traces: ["place reported in Trace it", "places reported in Trace it", "#trace-admin", "pin"],
 };
 
 // Draws both boxes, and gives back how many things wait in which part of the page.
@@ -139,16 +140,19 @@ function peopleDialog(title, people, empty, onRemove = null) {
 }
 
 // ---------------------------------------------------------------- Sports
-const SPORT_PHOTOS = ["football", "football-ball", "football-goal", "football-sunset", "basketball", "basketball-hoop", "basketball-court", "volleyball", "volleyball-ball", "athletics", "athletics-run", "athletics-track", "table-tennis", "chess", "chess-board", "own-football", "own-basketball", "own-athletics"];
+const MAX_SPORTS = 10;
 async function loadSports(club, profile, el) {
   const list = await must(sb.rpc("sports_feed", { cid: club.id })), reload = () => loadSports(club, profile, el);
-  el.innerHTML = `${head("Sports", "Add training days, the place and the coach. Students tap “I want to play”, and you see their names.", "Add a sport")}
-    <div class="list">${list.length ? list.map((k) => `<div class="row-item"><span class="story-thumb">${photoHTML(k.photo, { sizes: "72px", max: 360, alt: "" })}</span><div class="who-col"><strong>${esc(k.name)}</strong><span>${esc([k.training, k.place, k.coach].filter(Boolean).join(", ") || "No training time yet")}</span></div>
+  const full = list.length >= MAX_SPORTS;
+  el.innerHTML = `${head("Sports", "Add training days, the place and the coach. Students tap “I want to play”, and you see their names.", "Add a sport").replace(`<button type="button" class="btn small primary" data-new>`, `<span class="chip">${list.length} of ${MAX_SPORTS}</span>$&`)}
+    ${full ? `<p class="limit-note">${icon("ban", 16)} Limit reached: 10 sports. Delete one to add another.</p>` : ""}
+    <div class="list">${list.length ? list.map((k) => `<div class="row-item"><span class="story-thumb">${sportThumb(k)}</span><div class="who-col"><strong>${esc(k.name)}</strong><span>${esc([k.training, k.place, k.coach].filter(Boolean).join(", ") || "No training time yet")}</span></div>
       <div class="actions">${k.open ? "" : `<span class="chip off">Closed</span>`}<button type="button" class="btn small" data-who="${k.id}">${plural(k.players, "player")}</button>${tools(k.id)}</div></div>`).join("") : emptyHTML("No sports yet.")}</div>`;
+  $("[data-new]", el).disabled = full;
   el.onclick = async (ev) => {
     const t = (s) => ev.target.closest(s), find = (id) => list.find((k) => k.id === Number(id));
-    if (t("[data-new]")) return sportForm(club, null, list.length + 1, reload);
-    if (t("[data-edit]")) return sportForm(club, find(t("[data-edit]").dataset.edit), 0, reload);
+    if (t("[data-new]")) return sportForm(club, profile, null, Math.max(0, ...list.map((k) => k.position)) + 1, reload);
+    if (t("[data-edit]")) return sportForm(club, profile, find(t("[data-edit]").dataset.edit), 0, reload);
     if (t("[data-who]")) {
       const k = find(t("[data-who]").dataset.who), people = await must(sb.rpc("sport_people", { kid: k.id })).catch((err) => { showError(err); return null; });
       if (people) peopleDialog(`${k.name} players`, people, "Nobody has signed up yet.", async (uid) => { await must(sb.rpc("sport_people_remove", { kid: k.id, p_user: uid })); reload(); });
@@ -157,13 +161,14 @@ async function loadSports(club, profile, el) {
     if (t("[data-del]")) {
       const k = find(t("[data-del]").dataset.del);
       if (!confirm(`Delete ${k.name} and its list of players?`)) return;
-      return act(t("[data-del]"), async () => { await must(sb.from("sport_kinds").delete().eq("id", k.id)); await reload(); }, "Deleted");
+      return act(t("[data-del]"), async () => { await must(sb.from("sport_kinds").delete().eq("id", k.id)); if (k.photo_path) await remove([k.photo_path, k.photo_thumb_path]).catch(() => {}); await reload(); }, "Deleted");
     }
   };
 }
-function sportForm(club, k, position, done) {
+const sportThumb = (k) => (k.photo_thumb_path ? `<img src="${esc(publicUrl(k.photo_thumb_path))}" alt="" loading="lazy">` : k.photo ? photoHTML(k.photo, { sizes: "72px", max: 360, alt: "" }) : artHTML(sportArt(k)));
+function sportForm(club, profile, k, position, done) {
   formDialog({
-    title: k ? `Edit ${k.name}` : "Add a sport", submitLabel: "Save",
+    title: k ? `Edit ${k.name}` : "Add a sport", submitLabel: "Save", club, profile, photoPrefix: "sport",
     fields: [
       { name: "name", label: "Sport", max: 40, required: true, minLength: 2, value: k?.name, placeholder: "Handball" },
       { name: "tagline", label: "One line about it", max: 120, value: k?.tagline },
@@ -171,10 +176,13 @@ function sportForm(club, k, position, done) {
       { name: "place", label: "Place", max: 80, value: k?.place, placeholder: "Football field", half: true, suggest: PLACE_NAMES },
       { name: "coach", label: "Coach or captain", max: 80, value: k?.coach, half: true },
       { name: "description", label: "Rules, what to bring", type: "textarea", rows: 3, max: 1000, value: k?.description },
-      { name: "photo", label: "Photo", type: "pick", options: ["", ...SPORT_PHOTOS], value: k?.photo ?? "" },
+      { name: "photo", label: "Photo", type: "photo", value: k?.photo_thumb_path, hint: "Upload your own picture. Without one the card is a plain colour." },
       { name: "open", label: "Students can sign up", type: "check", value: k ? k.open : true },
     ],
-    onSubmit: async (v) => { await must(k ? sb.from("sport_kinds").update(v).eq("id", k.id) : sb.from("sport_kinds").insert({ ...v, club_id: club.id, position })); toast("Saved"); await done(); },
+    onSubmit: async (v) => { if (v.photo_path === null) for (const f of ["photo_path", "photo_thumb_path", "photo_width", "photo_height", "bytes"]) delete v[f];
+      await must(k ? sb.from("sport_kinds").update(v).eq("id", k.id) : sb.from("sport_kinds").insert({ ...v, club_id: club.id, position }));
+      if (v.photo_path && k?.photo_path) await remove([k.photo_path, k.photo_thumb_path]).catch(() => {});
+      toast("Saved"); await done(); },
   });
 }
 export { publicUrl };

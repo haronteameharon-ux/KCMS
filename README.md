@@ -54,41 +54,41 @@ any feature; nothing is built for one club only.
 | **Fix-it board** | Moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
 | **Clean areas** | Lists each class with its cleaning area, scores every area 1–10 each week | Ranking table for the month; the month's best average gets a gold banner in the **Collection**, kept forever (ties: all top classes) |
 | **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
-| **Ask the health club** | Answers chosen questions publicly as an FAQ (can reword them first), or replies privately | Ask anonymously, up to 3 a day; see the FAQ and your own replies. The page always says to see the school nurse or a doctor for anything personal |
 | **Tip of the week** | Posts short tips on styled text cards (no photos) | The newest tip, big, plus earlier tips |
 | **Role models** | Posts an interview: one photo, who she is, and her answers (1 to 8 questions; suggested questions are one tap away). Sees students' suggestions of who to interview | Read the interviews, filter by teacher / student / alumna / professional, tap **Inspired me**, suggest someone |
 | **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
-| **Safety & support** | Text only. Posts information (rights, body & health, staying safe, feeling well), reads an anonymous inbox, shares stories with names taken out, replies privately, keeps the **Who to talk to** list | Members: read the information and shared stories, share a story or send a private message to the trusted adult (anonymous), see private replies. Everyone: the red "In danger right now?" box and the help contacts |
-| **Football** | Adds teams (kit colours) and players (number, position, role, status such as injured). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. The match editor has full control: status, live minute, score (counted from goals, or typed), penalties, winner, line-ups dragged on a pitch with any formation, goals/assists/cards/subs, ratings from 1 to 10 and man of the match | **Matches** (live, fixtures, results) and a match page with both line-ups on one pitch (22 players with ratings, goals, cards, subs, captain, man of the match), a timeline and ratings. **Tables** and knockout **brackets**, **Teams** with squads and player pages (season stats, average rating), **Stats** leaders. Girls and boys filters everywhere |
+| **Football** | Adds teams (kit colours), players and one **manager** for each team (any student, by username). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. After kick-off the admin adds goals, assists, cards, substitutions, ratings and man of the match, and presses **Publish result**. The admin sees which line-ups were sent but can't edit them | Before kick-off: teams, day, time and place. From kick-off: "The match is currently being played" with both line-ups on one pitch, no score. After 2 hours: "Match ended, waiting for the result". When the result is published: score, timeline, ratings, man of the match. **Tables** and knockout **brackets**, **Teams** with squads and player pages, **Stats** leaders. Girls and boys filters everywhere |
+| **Team managers** | | The manager gets a **My team** tab: chooses the formation, who starts and who is on the bench, until kick-off. Then it locks and everyone sees it. Marks players injured or fit (an injured player can still be picked; the line-up shows it). A reminder comes a day before if nothing was sent. Never sent: the match page says "Line-up not available" |
 | **Tournaments** | **New tournament** wizard: girls/boys/mixed → knockout, league or groups + knockout (once or home and away, two-leg knockouts, third-place match, points) → number of teams (pick, pick at random, or add new ones) → a random **draw** with optional pots that keep strong teams apart → dates. After each result the system re-ranks; when the groups end it makes the knockout itself (group winners meet runners-up of another group); when the last match ends it crowns the champion and gives the awards | Watch the **draw** replayed team by team. **Predict** scores before kick-off (exact 3 points, right result 1) with a leaderboard. Vote for the **fans' man of the match**. **Highlights** (underdog wins, 3-in-a-row streaks, big wins, hat-tricks), **team of the round**, award races, fair-play table, and when it ends: champions, runners-up, third place, Golden Boot, Golden Glove, Best Player, Playmaker, Fair Play, Top Predictor, Fans' Favourite and the Team of the Tournament. A **poster** (1080 × 1350) to share on Telegram |
 | **Field & equipment** | Keeps the equipment list, approves or declines requests with a message, marks equipment returned. The field can't be double-booked and no more items are lent than exist | See when the field is booked this week, ask to use it or borrow equipment (shows how many are free), cancel |
-| **Ideas & polls** | Checks each idea before it is public, answers it, moves it Planned → Being done → Done, pins the best. Runs polls | Share an idea (name can be hidden), support, comment, report a bad comment, vote in polls. Results show after voting |
-| **Projects** | Approves registrations, can edit any project | Members register a project (category, team, description, photo), tick off steps, write progress notes, mark it Done. Everyone can follow |
+| **Ideas & polls** (Science, Civics) | Checks each idea before it is public, answers it, moves it Planned → Being done → Done, pins the best. Runs polls | Share an idea (name can be hidden), support, comment, report a bad comment, vote in polls. Results show after voting |
+| **Exploration ideas** (Young Explorer) | Checks each idea first | Share where to explore next; **like or dislike** (one choice, changeable). Only the counts show, most liked first |
+| **Projects** | Approves registrations, can edit any project | Members register a project (category, team, description, photo). After approval the name, text and photo are locked for the student. The owner adds **teammates** by username; all of them tick off steps and write progress notes. Everyone can follow |
 | **Classes & competitions** | Posts an online class or competition: poster, deadline, link (same tool as Scholarships) | Open / Saved / Closed, **Apply** button, reminders 7 days and 1 day before |
 | **Weekly challenges** | Writes a multiple-choice or short-answer question with a solution. The system marks it | One answer each; result, solution and points when it closes; monthly and all-time table |
 | **The lab** | Lists equipment and parts, approves loans (never more than exist), marks them returned, checks build ideas | See what is free, ask to borrow, suggest a build. Each build shows **We can build this now** or which parts are missing |
-| **Debates** | Announces a motion, opens the second vote after the speeches, closes it, names the best speaker | Sign up as For / Against / Judge / Timekeeper; vote before and after. The side that changed more minds wins |
-| **Elections** | Sets positions, seats, who votes and when; approves candidates | Stand as a candidate, read the others, cast one secret ballot, see results when voting closes |
+| **Debates** | Announces a motion, opens the second vote after the speeches, closes it, names the best speaker | Sign up to speak for **Agree** or **Disagree**; the audience votes Agree, Disagree or Still thinking, before and after. The side that changed more minds wins |
+| **Elections** | Sets positions, seats, who votes and when; adds the candidates (name, grade, what they promise; words only) until voting opens | Read about the candidates, cast one secret ballot, see results when voting closes |
 | **Quotes & rights** | Edits the cards (8 rights and 4 quotes are ready) | One quote a day, and students' rights in plain words with the article they come from |
 | **Ethical experiences** | Checks stories before they are public | Share a true story about doing the right thing; name hidden by default |
 | **Discoveries** | Checks posts before they are public | A photo of something found and what they noticed; Wow and comments |
-| **Exploration challenges** | Writes clues, approves the photo proofs | Find it on campus, send a photo, earn points and ranks (Scout → Master explorer). Finds are shown after closing |
+| **Exploration challenges** | Writes clues, approves the photo proofs | Find it on campus, send a photo, earn points and ranks (Scout → Master explorer). Approved finds show under the challenge until it closes |
 | **Word of the day** | Adds words ahead of time, one by one or many at once (14 are ready) | A new word every day with sound; write a sentence with it |
 | **Library** | Adds and checks books, texts, quotes and students' writing | Read, like, share |
 | **Funny mistakes** | Checks posts | Share what you said and what you meant |
 | **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
 | **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
-### Admin pages: 13 in all
+### Admin pages: 12 in all
 
-One page for the school admin, and 12 for the clubs. Each login opens its own dashboard with only the parts it runs:
+One page for the school admin, and 11 for the clubs. Each login opens its own dashboard with only the parts it runs:
 
 | Club | Admin pages | Login and what it runs |
 |---|---|---|
 | Mini Media & Art | 2 | `media-admin`: Kallamino News · `art-admin`: Showcase, Contests |
 | Charity & ዓድኻ ፍለጥ | 2 | `charity-admin`: Donations · `adikha-admin`: Know your country, Guess the place |
-| Health & Campus | 2 | `campus-admin`: Trace it, Fix-it, Clean areas, Campaigns · `health-admin`: Ask, Tip of the week |
-| Girls Club | 1 | `girls-admin`: everything (Role models, Scholarships, Safety & support) |
+| Health & Campus | 1 | `campus-admin`: everything (Trace it, Fix-it, Clean areas, Campaigns, Tip of the week) |
+| Girls Club | 1 | `girls-admin`: everything (Role models, Scholarships) |
 | Sport | 1 | `sport-admin`: everything (Football, Sports, Field & equipment) |
 | Science & Innovation | 1 | `science-admin`: everything (Projects, Ideas, Classes, Challenges, The lab) |
 | Civics & Ethics | 1 | `civics-admin`: everything (Ideas, Debates, Elections, Quotes & rights, Ethics) |
@@ -98,21 +98,17 @@ One page for the school admin, and 12 for the clubs. Each login opens its own da
 Every login of a club can also approve members, post announcements, add events and edit the welcome page.
 A bar at the top of each dashboard jumps to any part, and shows a number on the parts where something is waiting.
 
-> `girls-admin` can read the private **Safety & support** messages. Give that login only to a female teacher the girls
-> trust. If a student leader should post role models, make her a second login that runs only that part.
-
 **The easy way:** log in as the school admin and open **Clubs**. Each club shows its admin pages, and a **+** for each
 one that has no login yet. Press the +, then **Create login**, and copy the password.
 
-**With the Python tool** (the same 12 logins):
+**With the Python tool** (the same 11 logins):
 
 ```
 python3 scripts/import_accounts.py club-admin --club mini-media-art --username media-admin --manages news
 python3 scripts/import_accounts.py club-admin --club mini-media-art --username art-admin --manages showcase,contests
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username charity-admin --manages donations
 python3 scripts/import_accounts.py club-admin --club charity-adikha-flet --username adikha-admin --manages heritage,quiz
-python3 scripts/import_accounts.py club-admin --club health-campus --username campus-admin --manages trace,fixit,clean,campaigns
-python3 scripts/import_accounts.py club-admin --club health-campus --username health-admin --manages ask,tips
+python3 scripts/import_accounts.py club-admin --club health-campus --username campus-admin
 python3 scripts/import_accounts.py club-admin --club girls --username girls-admin
 python3 scripts/import_accounts.py club-admin --club sport --username sport-admin
 python3 scripts/import_accounts.py club-admin --club science-innovation --username science-admin
@@ -141,16 +137,14 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 - The answer to a quiz is stored apart from the quiz, so it can't be read before it closes.
 - **Nothing works without logging in:** the website's public key can only log people in;
   every table and database function is closed to it.
-- **Ask is anonymous to everyone,** the club admin and the school admin included: questions are only ever read
-  through database functions that never return who asked. The asker still gets a notification when answered.
-- **Girls Club Safety & support:** only approved Girls Club members (and the club's own admins) can read
-  it or write in it; the help contacts are shown to everyone. Stories and private messages are anonymous
-  even to the admin, like Ask. The admin's notification never contains the message (it could show on a lock
-  screen). Private messages are never shared. Messages nobody acts on are cleared after 60 days.
-  Accounts don't record whether a student is a girl, so the club admin keeps the club girls-only by
-  approving only girls.
+- **Bans.** A club admin can ban a student from **that club only**: the student can't open it, post, comment, vote or join,
+  and every other club still works. The club's page sends them to that club's admin in person; when the ban is lifted a
+  member gets the place back. The school admin sees which club banned whom (not why), can lift it, and is the only one
+  who can turn a whole account off (People page).
 - **Sport requests:** only the field & equipment login sees who asked; the field calendar shows times and
-  purposes, not names. Football itself (teams, players, results, ratings) is open to every logged-in account.
+  purposes, not names. Results are open to every logged-in account once they are published; a score, an event or a
+  rating can't be read before that, and a line-up can't be read before kick-off (except by the team's manager).
+- **Approved photos stay.** A student can't swap or delete the photo of an approved post or project, only delete the whole post.
 - **Elections are secret.** Who voted and what was voted are kept in two separate tables with nothing that joins
   them (no names, no times on the ballots). Nobody, the admins included, can see a count before voting closes.
   Candidates and positions lock when voting opens. The one limit to know: whoever owns the Supabase project
@@ -172,7 +166,7 @@ doesn't need to create a new link for every view and phones can cache them.
 ## Home, search and progress
 
 - **Home** opens with *today*: the most important thing open right now (a vote, a challenge, the word of the day…),
-  a ring that fills as the student does them, a live football score, and the school calendar by week or month.
+  a ring that fills as the student does them, a football match that is being played, and the school calendar by week or month.
   The calendar collects every date from every club by itself: events, matches, debates, clean-up days, votes, last days to apply.
 - **Search** (the glass, or the `/` key) finds clubs, their parts, events, news, projects, teams, classes and words.
 - **Me** shows a student their own points, level, active days and 14 badges. Nobody else can open it.
@@ -271,8 +265,8 @@ supabase/sql/
   03_news_admins_limits.sql Kallamino News, split club admins, weekly photo limit, contest types
   04_charity_heritage_quiz.sql  Donations, organizations, ዓድኻ ፍለጥ stories, Guess the place
   05_trace_notifications.sql    Trace it reports, notifications, phone notification devices
-  06_health_campus.sql          Fix-it board, clean areas, campaigns, Ask the health club, tips
-  07_girls.sql                  Role models, scholarships, Safety & support
+  06_health_campus.sql          Fix-it board, clean areas, campaigns, tips
+  07_girls.sql                  Role models, scholarships
   08_sport.sql                  Football (teams, players, competitions, matches, line-ups, events) and field & equipment requests
   09_tournament.sql             Two-leg ties, third-place match, the draw, predictions, fans' vote, awards
   10_heritage_colors.sql        Moves clubs that still use an old starter colour to the new heritage tones
@@ -284,6 +278,7 @@ supabase/sql/
   16_live.sql                   Events, sports, calendar, today, my progress, search, help, dashboards, club photos
   17_trace_report.sql           Trace it: "No recycle bin", clearer messages, one more help answer
   18_safety_and_limits.sql      hidden names for the admin, turning accounts off, 10 sport requests a day, challenge times
+  19_adjustments.sql           club bans, sport pictures (10 sports), team managers, publishing results, locked projects, candidates by the admin, likes
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -322,10 +317,8 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `18_safety_and_limits.sql` if you already ran `17`), and not `99`. File `16` switches Events on for every club
+   (for example only `19_adjustments.sql` if you already ran `18`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
-   The Girls Club starts with help contacts: a trusted female teacher, the director's office, the EWLA free help line
-   **7711** (Tigrigna, Amharic, Afan Oromo) and the police **991**. Put real names in and check the numbers before going live.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
    - turn **off** "Confirm email"

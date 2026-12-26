@@ -22,20 +22,18 @@ export const FEATURES = [
   { key: "fixit", label: "Fix-it board", hint: "Students report a problem spot; the admin moves it Seen → Fixing → Fixed with before/after photos" },
   { key: "clean", label: "Clean areas", hint: "Each class's cleaning area is scored 1-10 every week; the month's best class gets a gold banner" },
   { key: "campaigns", label: "Campaigns", hint: "Cleanup days and tree planting with sign-up, attendance and top helpers" },
-  { key: "ask", label: "Ask the health club", hint: "Anonymous health questions; chosen answers become a public FAQ" },
   { key: "tips", label: "Tip of the week", hint: "Short health tips on styled text cards (no photos)" },
   { key: "rolemodels", label: "Role models", hint: "Interviews with women and girls students can look up to: one photo and their answers" },
   { key: "scholarships", label: "Scholarships", hint: "Scholarship posters with deadlines; students save them and get reminders" },
-  { key: "support", label: "Safety & support", hint: "Rights and health info, anonymous stories and private messages to a trusted adult, help contacts. Text only" },
-  { key: "football", label: "Football", hint: "Teams, players, competitions (league, knockout, groups), fixtures, line-ups on a pitch, goals, cards, ratings, man of the match, tables and stats" },
+  { key: "football", label: "Football", hint: "Teams, players, competitions (league, knockout, groups), fixtures, line-ups sent by each team's manager, results with goals, cards and ratings, tables and stats" },
   { key: "facilities", label: "Field & equipment", hint: "Students ask to use the field or borrow equipment; the admin approves. No double bookings" },
   { key: "ideas", label: "Ideas & polls", hint: "Students share ideas and suggestions, support each other's and comment; the admin runs polls and shows what was done" },
   { key: "projects", label: "Projects", hint: "Members register projects (team, category, photo), tick off steps and write progress notes until they're done" },
   { key: "opportunities", label: "Classes & competitions", hint: "Online classes and competitions with a poster, an Apply link, Save and deadline reminders" },
   { key: "challenges", label: "Weekly challenges", hint: "Maths and science questions marked by the system, with a points table" },
   { key: "lab", label: "The lab", hint: "Equipment to borrow, and build ideas that show which parts are missing" },
-  { key: "debates", label: "Debates", hint: "Sign up to speak or judge; the audience votes before and after" },
-  { key: "elections", label: "Elections", hint: "Secret-ballot elections: candidates, one vote each, counts hidden from everyone until voting closes" },
+  { key: "debates", label: "Debates", hint: "Sign up to speak for one side; the audience votes before and after" },
+  { key: "elections", label: "Elections", hint: "Secret-ballot elections: the admin chooses the candidates, one vote each, counts hidden from everyone until voting closes" },
   { key: "rights", label: "Quotes & rights", hint: "A quote a day, and students' rights in plain words" },
   { key: "ethics", label: "Ethical experiences", hint: "True stories about doing the right thing; names can be hidden" },
   { key: "discoveries", label: "Discoveries", hint: "Students post a photo of something they found and what they noticed" },
@@ -47,6 +45,9 @@ export const FEATURES = [
   { key: "guessing", label: "Guessing game", hint: "Describe a film, singer or character in English and let others guess" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
+// Young Explorer has ideas to like or dislike, and no polls.
+export const isExplorer = (club) => hasFeature(club, "explore");
+export const featureName = (key, club) => (key === "ideas" && isExplorer(club) ? "Exploration ideas" : featureLabel(key));
 export const featureLabel = (key) => FEATURES.find((f) => f.key === key)?.label ?? key;
 
 // Can this club admin login run a feature? (an empty list = all features)
@@ -198,7 +199,7 @@ export async function signIn(username, password) {
   const { data: profile } = await temp.from("profiles")
     .select("id, username, full_name, kind, club_id, is_disabled").eq("id", data.user.id).maybeSingle();
   if (!profile) throw new Error("No profile for this account");
-  if (profile.is_disabled) { const { data: by } = await temp.rpc("my_ban"); throw Object.assign(new Error("banned"), { club: by || "" }); }
+  if (profile.is_disabled) throw new Error("banned");
 
   let club = "";
   if (profile.kind === "club_admin") {
@@ -407,6 +408,8 @@ const ICON_PATHS = {
   phone: '<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.5 1.5C10 20.5 3.5 14 3.5 5.5A1.5 1.5 0 0 1 5 4z"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  thumbUp: '<path d="M7 11v9H4.2A1.2 1.2 0 0 1 3 18.800v-6.600A1.200 1.200 0 0 1 4.200 11H7Zm0 0 4-7.500a2.300 2.300 0 0 1 2.300 2.300V9.500h5a2 2 0 0 1 2 2.300l-1 6.500A2 2 0 0 1 17.300 20H7"/>',
+  thumbDown: '<path d="M17 13V4h2.800A1.200 1.200 0 0 1 21 5.200v6.600a1.200 1.200 0 0 1-1.200 1.200H17Zm0 0-4 7.500a2.300 2.300 0 0 1-2.300-2.300V14.500h-5a2 2 0 0 1-2-2.300l1-6.500A2 2 0 0 1 6.700 4H17"/>',
   arrowUp: '<path d="M12 20V5M6 11l6-6 6 6"/>',
   smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8 13.5c.8 2.2 2.2 3.2 4 3.2s3.2-1 4-3.2zM8.7 9.3h.01M15.3 9.3h.01"/>',
   flag: '<path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12"/>',
@@ -461,7 +464,6 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
       if (err) return;                                    // offline: keep going
       if (!data || data.is_disabled) {
         try { localStorage.removeItem(`kcms-cache:${key}`); } catch { /* ignore */ }
-        await rememberBan();
         await sb.auth.signOut({ scope: "local" });
         return location.replace("index.html?disabled=1");
       }
@@ -478,7 +480,6 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
     return never;
   }
   if (error || !profile || profile.is_disabled) {
-    await rememberBan();
     await sb.auth.signOut({ scope: "local" });
     location.replace("index.html?disabled=1");
     return never;
@@ -498,11 +499,7 @@ export async function requireUser(kinds = ["student", "club_admin", "school_admi
   return profile;
 }
 
-// The login page names the club that turned the account off.
-async function rememberBan() {
-  try { const { data } = await sb.rpc("my_ban"); sessionStorage.setItem("kcms-ban", data || ""); } catch { /* the page still says it is off */ }
-}
-export const banText = (club) => (club ? `Your account is turned off by ${club}. Go to that club's admin in person to turn it back on.` : "That account is turned off. Ask the school admin.");
+export const banText = "Your account is turned off by the school admin. Go to them in person to turn it back on.";
 
 async function expireAdmin() {
   await getClient("admin").auth.signOut({ scope: "local" });

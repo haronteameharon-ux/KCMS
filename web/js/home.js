@@ -2,7 +2,7 @@
 // "Clubs" in the menu shows the second view of this same page (#all-clubs).
 import {
   sb, $, $$, esc, requireUser, renderShell, setActiveNav, displayName, showError, emptyHTML,
-  announcementHTML, clubStyle, icon, FEATURES, cacheGet, cacheSet,
+  announcementHTML, clubStyle, icon, FEATURES, featureName, cacheGet, cacheSet,
 } from "./core.js";
 import { leadStoryHTML, storyHTML, orderStories, NEWS_NAME } from "./news.js";
 import { photoHTML, coverOf } from "./photos.js";
@@ -82,13 +82,14 @@ function apply(d) {
   mine = new Map(d.mine); counts = new Map(d.counts);
   news = d.news; stories = d.stories ?? []; todo = d.todo ?? null;
 }
-// ---------------------------------------------------------------- Live football
+// ---------------------------------------------------------------- Football now
 async function liveNow() {
-  const { data } = await sb.from("sport_matches").select("id, club_id, home_score, away_score, minute, status, home:sport_teams!sport_matches_home_team_id_fkey(name), away:sport_teams!sport_matches_away_team_id_fkey(name)").in("status", ["live", "half_time"]).limit(3);
+  const { data } = await sb.from("sport_matches").select("id, club_id, kickoff, home:sport_teams!sport_matches_home_team_id_fkey(name), away:sport_teams!sport_matches_away_team_id_fkey(name)")
+    .eq("status", "scheduled").lte("kickoff", new Date().toISOString()).gt("kickoff", new Date(Date.now() - 2 * 3600e3).toISOString()).limit(3);
   const list = (data ?? []).filter((m) => clubById.has(m.club_id) && m.home && m.away);
   $("#live-now").innerHTML = list.map((m) => `
-    <a class="live-row" href="club.html?c=${encodeURIComponent(clubById.get(m.club_id).slug)}#matches">${liveChip(m.status === "half_time" ? "Half time" : m.minute ? `${m.minute}'` : "Live")}
-      <span>${esc(m.home.name)}</span><b class="num">${m.home_score}–${m.away_score}</b><span>${esc(m.away.name)}</span></a>`).join("");
+    <a class="live-row" href="club.html?c=${encodeURIComponent(clubById.get(m.club_id).slug)}&m=${m.id}#matches">${liveChip("Being played")}
+      <span>${esc(m.home.name)}</span><b>v</b><span>${esc(m.away.name)}</span></a>`).join("");
 }
 
 // ---------------------------------------------------------------- Today
@@ -146,7 +147,7 @@ async function later() {
 }
 
 // ---------------------------------------------------------------- Clubs
-const WORDS = (c) => (c.features ?? []).filter((f) => f !== "events").map((f) => FEATURES.find((x) => x.key === f)?.label).filter(Boolean);
+const WORDS = (c) => (c.features ?? []).filter((f) => f !== "events" && FEATURES.some((x) => x.key === f)).map((f) => featureName(f, c));
 function clubCard(club, { row = false } = {}) {
   const status = mine.get(club.id), n = counts.get(club.id) ?? 0;
   return `
@@ -229,5 +230,7 @@ await load();
 sb.rpc("event_reminders").then(() => {}, () => {});
 // Answers of the challenges and games that have closed (also sent by the database).
 sb.rpc("send_answers").then(() => {}, () => {});
+// A day before a match (line-up missing) and after it (add the result).
+sb.rpc("match_reminders").then(() => {}, () => {});
 liveNow(); setInterval(() => { if (!document.hidden) liveNow(); }, 45000);
 if (!location.hash) maybeWelcome(profile);

@@ -55,8 +55,6 @@ you saw.
       is told at each step.
 - [ ] Clean areas: scores saved for this week show in the ranking.
 - [ ] Campaigns: a student signs up, the admin ticks who came, the top helpers update.
-- [ ] Ask: a question arrives with **no name** for the Health admin. A private reply reaches
-      only the student who asked.
 - [ ] Tip of the week shows on the Tips tab.
 
 ## 5b. Girls Club
@@ -65,20 +63,19 @@ you saw.
 - [ ] A student suggests someone; the admin sees the name but not who suggested it.
 - [ ] Scholarships: post one with a deadline 5 days away. A student taps **Save** and gets
       "5 days left to apply" (if pg_cron is on, the next morning; otherwise when she opens the tab).
-- [ ] Safety & support: a student who is **not** a member sees only the help contacts.
-- [ ] A member sends "I just want to talk". The Girls Club admin gets "Someone wants to talk" with no text
-      in the notification, replies privately, and only that student sees the reply.
-- [ ] A shared story shows the admin's edited version, with no names.
-- [ ] Tap **Call 991** / **Call 7711** on a phone: it opens the dialler with the number.
-- [ ] The girls-admin login is with a female teacher the girls trust: it can read the private inbox.
-- [ ] A second Girls Club login that runs only Role models can't open the inbox.
 
 ## 5c. Sport Club
 
 - [ ] The football login adds 4 teams with colours and their players ("Add several" is quickest).
 - [ ] New competition → Knockout → tick the teams → **Make bracket**. Semi-finals and a final appear.
-- [ ] Edit a semi-final: Line-ups (Start / Bench, drag a player), Events (a goal: the score changes), Ratings and
-      man of the match, Details → Full time. Members get "Full time: …". The winner appears in the final.
+- [ ] Teams → **Manager**: type a student's username. That student gets a notification and a **My team** tab.
+- [ ] The manager marks a player injured and sends a line-up. Another student can't see it before kick-off.
+- [ ] From kick-off the match says "The match is currently being played" and shows only the line-ups. A team that sent
+      nothing says "Line-up not available".
+- [ ] After 2 hours it says "Match ended, waiting for the result" and the sport admin gets "Add the result".
+- [ ] **Add the result**: goals and cards, score, ratings, man of the match. Students see nothing until **Publish result**;
+      then members get "Full time: …" and the winner appears in the final.
+- [ ] Sports: a new sport takes an uploaded picture; at 10 sports the button is off.
 - [ ] A drawn knockout match with penalties sends the penalty winner through.
 - [ ] A league: **Make fixtures**, play a few, check the table order and points.
 - [ ] On a phone, the match page shows both line-ups on the pitch without names going off the edge.
@@ -91,13 +88,13 @@ you saw.
       Members get "The draw … is out!" and can watch it on the Tables tab.
 - [ ] A student predicts a score (Predict tab or the match page) and can change it until kick-off, not after.
 - [ ] Save the last group result: the knockout stage appears by itself (A1 v B2, B1 v A2).
-- [ ] During or after a match, students vote for the fans' man of the match.
+- [ ] After the result is published, students vote for the fans' man of the match.
 - [ ] Save the final: the tournament closes, members get "🏆 … win …", and the Tables tab shows the champions and awards.
 - [ ] **Poster** downloads a picture that looks right on a phone.
 
 ## 5e. Science & Innovation Club
 
-- [ ] A member registers a project; the science login approves it; the member ticks a step and writes a note.
+- [ ] A member registers a project; the science login approves it; the member ticks a step, writes a note and adds a teammate; the name, text and photo can't be changed any more.
 - [ ] A challenge: a student answers once; the solution and points show only after it closes.
 - [ ] A competition with a link: **Apply** opens it, **Save** keeps it.
 - [ ] The lab: a loan for more than is free can't be approved; a build shows the missing part.

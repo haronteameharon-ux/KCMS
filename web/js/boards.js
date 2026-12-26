@@ -2,7 +2,7 @@
 // sees it: ideas (with polls and comments), discoveries, ethical
 // experiences, funny mistakes and the library.
 import { banBtn } from "./safety.js";
-import { sb, $, $$, esc, icon, toast, showError, emptyHTML, timeAgo } from "./core.js";
+import { sb, $, $$, isExplorer, esc, icon, toast, showError, emptyHTML, timeAgo } from "./core.js";
 import { publicUrl, remove } from "./media.js";
 import {
   nl, isStudent, plural, isOpen, headHTML, pillsHTML, panelEmpty, nameOf, formDialog, must, act, fail, report, photoDialog, timeChip, dbMessage,
@@ -19,7 +19,7 @@ export const BOARDS = {
   idea: {
     tab: "ideas", title: "Ideas & polls", heart: "Support", heartIcon: "arrowUp", comments: true, button: "Share an idea",
     intro: { "civics-ethics": "Say what would make life at school better. Support the ideas you agree with; the club takes the strongest ones to the school.",
-      "young-explorer": "Talk about your explorations and suggest where the club should go next.",
+      "young-explorer": "Where should the club explore next? Share a place or a plan, and like or dislike the others.",
       "science-innovation": "Got a plan for something new? Share it, let others improve it, and vote in the polls." },
     introAny: "Share ideas for the club and the school, support the ones you like, and vote in polls.",
     empty: "No ideas yet. Yours could be the first.",
@@ -60,15 +60,14 @@ export const BOARDS = {
       { name: "anonymous", type: "check", label: "Hide my name", hint: "Students can't see your name." }],
   },
   library: {
-    tab: "library", title: "Library", heart: "Like", heartIcon: "heart", button: "Share something", photo: true,
+    tab: "library", title: "Library", heart: "Like", heartIcon: "heart", button: "Share something",
     introAny: "Books worth reading, texts and quotes we love, and our own writing in English.",
     empty: "The shelf is empty. Which book would you tell a friend to read?",
     fields: () => [
       { name: "x_type", label: "I'm sharing", type: "select", options: LIB_TYPES, half: true },
       { name: "x_author", label: "Written by", max: 80, half: true, placeholder: "Leave empty if it's yours" },
       { name: "title", label: "Title", max: 120, required: true, minLength: 2 },
-      { name: "body", label: "Text", type: "textarea", rows: 7, max: 4000, required: true, minLength: 5, hint: "For a book, say what it's about and why you liked it. From someone else's text, copy only a few lines and name the writer." },
-      { name: "photo", label: "Cover or picture (optional)", type: "photo" }],
+      { name: "body", label: "Text", type: "textarea", rows: 7, max: 4000, required: true, minLength: 5, hint: "For a book, say what it's about and why you liked it. From someone else's text, copy only a few lines and name the writer." }],
   },
 };
 export const boardByTab = (tab) => Object.entries(BOARDS).find(([, b]) => b.tab === tab)?.[0];
@@ -89,6 +88,23 @@ export const heartBtn = (p, b, canHeart) => {
   return canHeart ? `<button type="button" class="k-heart ${p.hearted ? "on" : ""}" data-heart="${p.id}" aria-pressed="${!!p.hearted}">${label}</button>`
     : `<span class="k-heart still">${label}</span>`;
 };
+// Exploration ideas: like or dislike, one choice each. Only the counts show.
+export const reactHTML = (p, on) => [["like", "thumbUp", "Like", p.hearted, p.hearts], ["dislike", "thumbDown", "Dislike", p.disliked, p.dislikes]].map(([k, ic, label, mine, n]) => (on
+  ? `<button type="button" class="k-heart ${mine ? "on" : ""}" data-react="${p.id}:${k}" aria-pressed="${!!mine}">${icon(ic, 16)} ${label} <b>${n}</b></button>` : `<span class="k-heart still">${icon(ic, 16)} ${label} <b>${n}</b></span>`)).join("");
+export async function addDislikes(club, posts) {
+  const { data } = await sb.rpc("dislikes_list", { cid: club.id }), by = new Map((data ?? []).map((d) => [d.post_id, d]));
+  for (const p of posts) { p.hearts = Number(p.hearts); p.dislikes = Number(by.get(p.id)?.dislikes ?? 0); p.disliked = !!by.get(p.id)?.mine; p.react = true; }
+}
+async function react(btn, posts) {
+  const [id, k] = btn.dataset.react.split(":"), p = posts.find((x) => x.id === Number(id)); if (!p || p.busy) return;
+  p.busy = true;
+  const old = { hearted: p.hearted, hearts: p.hearts, disliked: p.disliked, dislikes: p.dislikes }, to = (k === "like" ? p.hearted : p.disliked) ? null : k;
+  const paint = () => $$(`[data-react="${p.id}:like"]`).forEach((b) => { b.nextElementSibling.remove(); b.outerHTML = reactHTML(p, true); });
+  p.hearts += (to === "like") - !!p.hearted; p.dislikes += (to === "dislike") - !!p.disliked; p.hearted = to === "like"; p.disliked = to === "dislike"; paint();
+  const { error } = await sb.rpc("post_react", { pid: p.id, p_choice: to });
+  p.busy = false;
+  if (error) { Object.assign(p, old); paint(); fail(error); }
+}
 // Flip a heart on the screen first, undo if it fails.
 export async function toggleHeart(btn, posts, b, profile) {
   const p = posts.find((x) => x.id === Number(btn.dataset.heart));
@@ -110,7 +126,7 @@ const more = (text, id, n = 260) => (text.length > n ? `${nl(text.slice(0, n).re
 
 export function cardHTML(p, kind, { canHeart = false, full = false } = {}) {
   const b = BOARDS[kind];
-  const foot = `<div class="k-foot">${heartBtn(p, b, canHeart)}
+  const foot = `<div class="k-foot">${p.react ? reactHTML(p, canHeart) : heartBtn(p, b, canHeart)}
     ${b.comments && !full ? `<button type="button" class="k-heart" data-read="${p.id}">${icon("chat", 16)} ${Number(p.comments) ? plural(p.comments, "comment") : "Comment"}</button>` : ""}
     ${p.mine ? `<button type="button" class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete your post">${icon("trash", 16)}</button>` : ""}</div>`;
   const body = full ? nl(p.body) : more(p.body, p.id);
@@ -122,8 +138,7 @@ export function cardHTML(p, kind, { canHeart = false, full = false } = {}) {
     </article>`;
   if (kind === "library") return `
     <article class="panel k-card k-lib ${p.extra.type}">
-      <div class="k-lib-top">${p.photo_thumb_path ? `<button type="button" class="k-cover" data-photo="${esc(p.photo_path)}" aria-label="Open the picture"><img src="${esc(publicUrl(p.photo_thumb_path))}" alt="" loading="lazy" decoding="async"></button>` : ""}
-        <div><span class="chip">${esc(labelOf(LIB_TYPES, p.extra.type))}</span><h3>${esc(p.title)}</h3>${p.extra.author ? `<p class="muted small" style="margin:0">by ${esc(p.extra.author)}</p>` : ""}</div></div>
+      <div class="k-lib-top"><div><span class="chip">${esc(labelOf(LIB_TYPES, p.extra.type))}</span><h3>${esc(p.title)}</h3>${p.extra.author ? `<p class="muted small" style="margin:0">by ${esc(p.extra.author)}</p>` : ""}</div></div>
       <${p.extra.type === "quote" ? "blockquote" : "p"} class="k-body k-read">${body}</${p.extra.type === "quote" ? "blockquote" : "p"}>${byLine(p)}${foot}
     </article>`;
   return `
@@ -164,15 +179,17 @@ export async function deletePost(id, btn, then) {
 // ------------------------------------------------------------------
 const sortBy = {}, filterBy = {};
 export async function showBoard(body, ctx, kind) {
-  const { club, profile } = ctx, b = BOARDS[kind], student = isStudent(profile);
+  const { club, profile } = ctx, explorer = kind === "idea" && isExplorer(club), student = isStudent(profile);
+  const b = explorer ? { ...BOARDS.idea, title: "Exploration ideas" } : BOARDS[kind];
   body.innerHTML = `<p class="loading">Loading…</p>`;
   const [fRes, mRes, pRes] = await Promise.all([
     sb.rpc("posts_feed", { cid: club.id, p_kind: kind }),
     student ? sb.rpc("my_posts", { cid: club.id, p_kind: kind }) : { data: [] },
-    kind === "idea" ? sb.rpc("polls_feed", { cid: club.id }) : { data: [] },
+    kind === "idea" && !explorer ? sb.rpc("polls_feed", { cid: club.id }) : { data: [] },
   ]);
   if (fRes.error) { body.innerHTML = panelEmpty("Could not load this page."); return showError(fRes.error, "Could not load this page."); }
   const posts = fRes.data ?? [], mine = mRes.data ?? [], polls = pRes.data ?? [];
+  if (explorer) await addDislikes(club, posts);
   const reload = () => showBoard(body, ctx, kind);
   const typeKey = { library: "type", discovery: "type", ethics: "value" }[kind], typeList = { library: LIB_TYPES, discovery: FINDS, ethics: VALUES }[kind];
   sortBy[kind] ??= kind === "idea" ? "top" : "new";
@@ -181,9 +198,9 @@ export async function showBoard(body, ctx, kind) {
     const used = typeKey ? typeList.filter(([k]) => posts.some((p) => p.extra[typeKey] === k)) : [];
     const f = used.some(([k]) => k === filterBy[kind]) ? filterBy[kind] : "all";
     let shown = f === "all" ? posts : posts.filter((p) => p.extra[typeKey] === f);
-    if (sortBy[kind] === "top") shown = [...shown].sort((x, y) => y.featured - x.featured || y.hearts - x.hearts || new Date(y.created_at) - new Date(x.created_at));
+    if (sortBy[kind] === "top") shown = [...shown].sort((x, y) => y.featured - x.featured || y.hearts - x.hearts || (x.dislikes ?? 0) - (y.dislikes ?? 0) || new Date(y.created_at) - new Date(x.created_at));
     return `${posts.length > 1 ? `<div class="k-bar">
-        ${pillsHTML("sort", [["top", kind === "idea" ? "Most supported" : "Most liked"], ["new", "Newest"]], sortBy[kind], "Sort")}
+        ${pillsHTML("sort", [["top", kind === "idea" && !explorer ? "Most supported" : "Most liked"], ["new", "Newest"]], sortBy[kind], "Sort")}
         ${used.length > 1 ? pillsHTML("ftype", [["all", "All"], ...used], f, "Type") : ""}</div>` : ""}
       ${shown.length ? `<div class="k-grid ${kind}">${shown.map((p) => cardHTML(p, kind, { canHeart: student })).join("")}</div>` : panelEmpty(b.empty)}`;
   };
@@ -212,6 +229,7 @@ export async function showBoard(body, ctx, kind) {
     if (t("[data-sort]")) { sortBy[kind] = t("[data-sort]").dataset.sort; $("[data-list]", body).innerHTML = listHTML(); return; }
     if (t("[data-ftype]")) { filterBy[kind] = t("[data-ftype]").dataset.ftype; $("[data-list]", body).innerHTML = listHTML(); return; }
     if (t("[data-heart]")) return student ? toggleHeart(t("[data-heart]"), posts, b, profile) : undefined;
+    if (t("[data-react]")) return react(t("[data-react]"), posts);
     if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
     if (t("[data-read]")) return openPost(Number(t("[data-read]").dataset.read));
     if (t("[data-del-post]")) return deletePost(Number(t("[data-del-post]").dataset.delPost), t("[data-del-post]"), reload);
@@ -244,7 +262,7 @@ function pollHTML(p, canVote) {
 // One post, full, with its comments
 // ------------------------------------------------------------------
 async function postDialog(p, kind, { club, profile }, posts, reload) {
-  const b = BOARDS[kind], student = isStudent(profile);
+  const b = p.react ? { ...BOARDS.idea, title: "Exploration ideas" } : BOARDS[kind], student = isStudent(profile);
   const dlg = document.createElement("dialog");
   dlg.className = "dialog k-post-dialog";
   const canWrite = b.comments && student;
@@ -267,6 +285,7 @@ async function postDialog(p, kind, { club, profile }, posts, reload) {
     const t = (s) => e.target.closest(s);
     if (e.target === dlg || t("[data-close]")) return dlg.close();
     if (t("[data-heart]")) return student && toggleHeart(t("[data-heart]"), posts, b, profile);
+    if (t("[data-react]")) return react(t("[data-react]"), posts);
     if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
     if (t("[data-del-post]")) return deletePost(p.id, t("[data-del-post]"), () => { changed = true; dlg.close(); });
     if (t("[data-rep]")) return report("comment", Number(t("[data-rep]").dataset.rep), t("[data-rep]"));

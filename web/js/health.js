@@ -1,5 +1,5 @@
 // Health & Campus Club, student side: Fix-it board, Clean areas,
-// Campaigns, Ask the health club, Tip of the week, and the Collection's
+// Campaigns, Tip of the week, and the Collection's
 // gold banners for the cleanest class of each month.
 import { sb, $, $$, esc, icon, toast, busy, showError, openDialog, emptyHTML, timeAgo } from "./core.js";
 import { PLACE_NAMES } from "./campus-places.js";
@@ -291,79 +291,6 @@ export async function showCampaigns(body, { club, profile }) {
       toast(sign ? "You're signed up. See you there!" : "Sign-up cancelled");
       showCampaigns(body, { club, profile });
     });
-  };
-}
-
-// =====================================================================
-// 4. Ask the health club
-// =====================================================================
-export const ASK_SAFETY = `
-  <div class="ask-safety" role="note">
-    ${icon("heart", 20)}
-    <div><b>This is for general questions</b> about hygiene, food, sleep and staying healthy. Answers come from students in the health club and are general information, not medical advice.
-      For anything personal, or if you feel unwell, see the <b>school nurse</b> or a doctor.
-      If you feel unsafe or something serious is happening, talk to the school nurse or a teacher you trust <b>today</b>.</div>
-  </div>`;
-
-export async function showAsk(body, { club, profile }) {
-  body.innerHTML = `<p class="loading">Loading…</p>`;
-  const [fRes, mRes] = await Promise.all([sb.rpc("ask_faq", { cid: club.id }), canAct(profile) ? sb.rpc("my_questions", { cid: club.id }) : { data: [] }]);
-  if (fRes.error) return showError(fRes.error, "Could not load the questions.");
-  const faq = fRes.data ?? [], mine = mRes.data ?? [];
-  body.innerHTML = `
-    <div class="health-head"><div><h2>Ask the health club</h2>
-      <p class="muted">Ask anything about hygiene, food or sleep. Nobody, not even the club admin, can see who asked.</p></div></div>
-    ${ASK_SAFETY}
-    <div class="quiz-layout" style="margin-top:1rem">
-      <div class="stack">
-        <section class="panel">
-          <h3 style="margin-top:0">Questions and answers</h3>
-          ${faq.length ? `<div class="faq">${faq.map((q) => `
-            <details class="faq-item"><summary>${esc(q.question)}</summary><div class="faq-answer">${esc(q.answer).replace(/\n/g, "<br>")}<small>Answered ${timeAgo(q.answered_at)}</small></div></details>`).join("")}</div>`
-            : emptyHTML("No answers yet. Be the first to ask!")}
-        </section>
-      </div>
-      ${canAct(profile) ? `
-      <div class="stack">
-        <form class="panel ask-form" novalidate>
-          <h3 style="margin-top:0">Ask a question</h3>
-          <div class="field"><label for="ask-q" class="sr-only">Your question</label>
-            <textarea id="ask-q" name="q" maxlength="500" style="min-height:96px" placeholder="How much water should I drink in a day?"></textarea></div>
-          <div class="form-error hidden" role="alert"></div>
-          <button class="btn primary" type="submit" style="margin-top:.7rem">${icon("chat", 17)} Ask anonymously</button>
-          <p class="hint">Up to 3 questions a day. Unanswered questions are cleared after 30 days.</p>
-        </form>
-        ${mine.length ? `<section class="panel"><h3 style="margin-top:0">Your questions</h3><div class="list">${mine.map((q) => `
-          <div class="my-q">
-            <p><b>${esc(q.question)}</b></p>
-            ${q.private_reply ? `<div class="private-reply"><small>Reply just for you</small>${esc(q.private_reply).replace(/\n/g, "<br>")}</div>` : ""}
-            ${q.answer && q.is_public ? `<div class="private-reply public"><small>Answered in the list</small>${esc(q.answer).replace(/\n/g, "<br>")}</div>` : ""}
-            <div class="my-q-foot"><small class="muted">Asked ${timeAgo(q.created_at)}${q.answer || q.private_reply ? "" : " · waiting for an answer"}</small>
-              <button type="button" class="btn-text" data-del-q="${q.id}">Delete</button></div>
-          </div>`).join("")}</div></section>` : ""}
-      </div>` : ""}
-    </div>`;
-
-  const form = $(".ask-form", body);
-  form?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = form.q.value.trim(), err = $(".form-error", form);
-    const fail = (m) => { err.textContent = m; err.classList.toggle("hidden", !m); };
-    if (q.length < 5) return fail("Write your question in a few words.");
-    await busy(e.submitter, async () => {
-      const { error } = await sb.from("health_questions").insert({ club_id: club.id, question: q });
-      if (error) return fail(/Daily limit/.test(error.message) ? "You can ask 3 questions a day. Try again tomorrow." : "Could not send your question. Please try again.");
-      toast("Question sent. You'll get a notification when it's answered.");
-      showAsk(body, { club, profile });
-    });
-  });
-  form?.addEventListener("input", () => $(".form-error", form).classList.add("hidden"));
-  body.onclick = async (e) => {
-    const d = e.target.closest("[data-del-q]"); if (!d) return;
-    if (!confirm("Delete your question?")) return;
-    const { error } = await sb.rpc("ask_delete", { qid: Number(d.dataset.delQ) });
-    if (error) return showError(error);
-    showAsk(body, { club, profile });
   };
 }
 

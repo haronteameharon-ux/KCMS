@@ -49,12 +49,11 @@ update public.clubs set features = array['showcase', 'contests', 'news'] where s
 -- Charity & ዓድኻ ፍለጥ: donations, heritage stories and the quiz.
 update public.clubs set features = array['donations', 'heritage', 'quiz'] where slug = 'charity-adikha-flet';
 
--- Health & Campus: Trace it, Fix-it board, clean areas, campaigns, Ask, tip of the week.
-update public.clubs set features = array['trace', 'fixit', 'clean', 'campaigns', 'ask', 'tips'] where slug = 'health-campus';
+-- Health & Campus: Trace it, Fix-it board, clean areas, campaigns, tip of the week.
+update public.clubs set features = array['trace', 'fixit', 'clean', 'campaigns', 'tips'] where slug = 'health-campus';
 
--- Girls Club: role models, scholarships, safety & support (with starting help contacts).
-update public.clubs set features = array['rolemodels', 'scholarships', 'support'] where slug = 'girls';
-select public.seed_support_contacts(id) from public.clubs where slug = 'girls';
+-- Girls Club: role models, scholarships.
+update public.clubs set features = array['rolemodels', 'scholarships'] where slug = 'girls';
 
 -- Sport Club: football (teams, players, competitions, matches) and field & equipment requests.
 update public.clubs set features = array['football', 'facilities'] where slug = 'sport';

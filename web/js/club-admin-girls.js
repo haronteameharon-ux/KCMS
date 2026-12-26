@@ -1,11 +1,10 @@
-// Girls Club admin tools: Role models, Scholarships, Safety & support.
+// Girls Club admin tools: Role models and Scholarships.
 // Each panel only shows for a login that runs that feature. Role model
-// photos and scholarship posters count toward the weekly photo limit;
-// Safety & support has no photos at all.
+// photos and scholarship posters count toward the weekly photo limit.
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML, openDialog, canRun, randomId, timeAgo } from "./core.js";
 import { preparePhoto, upload, remove, publicUrl, formatBytes } from "./media.js";
 import { refreshMeters } from "./club-admin-features.js";
-import { RM_KINDS, RM_QUESTIONS, rmKind, deadlineChip, daysLeft, SUPPORT_TOPICS, topicLabel, STORY_KINDS, OPP_KINDS } from "./girls.js";
+import { RM_KINDS, RM_QUESTIONS, rmKind, deadlineChip, daysLeft, OPP_KINDS } from "./girls.js";
 
 let club, profile;
 let quota = { used: 0, weekly_limit: 10 };
@@ -15,14 +14,14 @@ const nl = (t) => esc(t).replace(/\n/g, "<br>");
 
 export async function initGirlsAdmin(theClub, theProfile, mount) {
   club = theClub; profile = theProfile;
-  const panels = [["rolemodels", "rolemodels-admin"], ["scholarships", "scholarships-admin"], ["opportunities", "opportunities-admin"], ["support", "support-admin"]].filter(([k]) => runs(k));
+  const panels = [["rolemodels", "rolemodels-admin"], ["scholarships", "scholarships-admin"], ["opportunities", "opportunities-admin"]].filter(([k]) => runs(k));
   if (!panels.length) return;
   mount.innerHTML = panels.map(([, id]) => `<section class="panel" id="${id}"><p class="loading">Loading…</p></section>`).join("");
   if (runs("rolemodels") || runs("scholarships") || runs("opportunities")) {
     const m = await refreshMeters();
     if (m?.quota) quota = m.quota;
   }
-  const loaders = { rolemodels: loadRoleModels, scholarships: () => loadScholarships("scholarship"), opportunities: () => loadScholarships("opportunity"), support: loadSupport };
+  const loaders = { rolemodels: loadRoleModels, scholarships: () => loadScholarships("scholarship"), opportunities: () => loadScholarships("opportunity") };
   await Promise.all(panels.map(([k]) => loaders[k]()));
   const target = location.hash && $(location.hash);
   if (target && mount.contains(target)) target.scrollIntoView();
@@ -347,182 +346,3 @@ function scholarshipDialog(s = null, mode = "scholarship") {
   });
 }
 
-// =====================================================================
-// Safety & support (text only)
-// =====================================================================
-let inbox = [], supPosts = [], contacts = [];
-async function loadSupport() {
-  const [iRes, pRes, cRes] = await Promise.all([
-    sb.rpc("support_inbox", { cid: club.id }),
-    sb.from("support_posts").select("*").eq("club_id", club.id).order("pinned", { ascending: false }).order("created_at", { ascending: false }),
-    sb.from("support_contacts").select("*").eq("club_id", club.id).order("position").order("id"),
-  ]);
-  if (iRes.error) return showError(iRes.error, "Could not load the inbox.");
-  inbox = iRes.data ?? []; supPosts = pRes.data ?? []; contacts = cRes.data ?? [];
-  const waiting = inbox.filter((s) => !s.shared_at && !s.private_reply);
-  const kindLabel = (k) => STORY_KINDS.find((x) => x.key === k)?.short ?? k;
-  const el = $("#support-admin");
-  el.innerHTML = `
-    <div class="panel-head"><h2>Safety & support</h2><span class="chip">${waiting.length} waiting</span></div>
-    <div class="ask-safety" role="note">${icon("shield", 18)}<p>Messages are anonymous: you never see who wrote them. Before sharing a story, take out names, classes, places and anything else that could show who it is or who it's about.
-      If a message sounds like a girl is being hurt or is in danger, reply privately today, ask her to come and see you or another trusted adult, and tell the school director as your school's rules say.</p></div>
-    <h3 style="margin:1.1rem 0 .5rem">Inbox</h3>
-    <div class="list">${inbox.length ? inbox.map((s) => `
-      <div class="row-item sup-admin-row ${s.kind === "talk" && !s.private_reply ? "needs-reply" : ""}">
-        <span class="avatar admin">${icon(s.kind === "talk" ? "chat" : "heart", 16)}</span>
-        <div class="who-col"><strong>${esc(s.body.length > 110 ? s.body.slice(0, 110) + "…" : s.body)}</strong>
-          <span>${esc(kindLabel(s.kind))} · ${timeAgo(s.created_at)}${s.shared_at ? " · shared" : ""}${s.private_reply ? " · replied" : ""}${!s.shared_at && !s.private_reply ? " · waiting" : ""}</span></div>
-        <div class="actions">
-          <button class="btn small ${!s.shared_at && !s.private_reply ? "primary" : ""}" data-review="${s.id}">${s.shared_at || s.private_reply ? "Open" : s.kind === "talk" ? "Reply" : "Review"}</button>
-          <button class="icon-btn danger" data-del-story="${s.id}" title="Delete" aria-label="Delete message">${icon("trash", 17)}</button>
-        </div>
-      </div>`).join("") : emptyHTML("No messages yet. Messages nobody acts on are cleared after 60 days.")}</div>
-
-    <div class="panel-head" style="margin-top:1.4rem"><h3 style="margin:0">Good to know</h3>
-      <div class="tools"><button class="btn small" data-new-post>${icon("plus", 15)} New info</button></div></div>
-    <p class="muted small">Short, clear information: rights at school, periods and health, staying safe on the way home, stress and sleep. Text only.</p>
-    <div class="list">${supPosts.length ? supPosts.map((p) => `
-      <div class="row-item">
-        <span class="sup-topic t-${p.topic}">${esc(topicLabel(p.topic))}</span>
-        <div class="who-col"><strong>${p.pinned ? "★ " : ""}${esc(p.title)}</strong><span>${timeAgo(p.created_at)}</span></div>
-        <div class="actions">
-          <button class="icon-btn" data-edit-post="${p.id}" title="Edit" aria-label="Edit ${esc(p.title)}">${icon("edit", 17)}</button>
-          <button class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete ${esc(p.title)}">${icon("trash", 17)}</button>
-        </div>
-      </div>`).join("") : emptyHTML("Nothing yet. A good first one: who girls can talk to at school, and when.")}</div>
-
-    <div class="panel-head" style="margin-top:1.4rem"><h3 style="margin:0">Who to talk to</h3>
-      <div class="tools"><button class="btn small" data-new-contact>${icon("plus", 15)} Add contact</button></div></div>
-    <p class="muted small">Everyone at school sees this list, members or not. Put real names in (with their permission) and check the phone numbers still work each term.</p>
-    <div class="list">${contacts.length ? contacts.map((c) => `
-      <div class="row-item">
-        <span class="avatar admin" style="${c.urgent ? "background:var(--danger);color:#fff" : ""}">${icon(c.urgent ? "phone" : "shield", 16)}</span>
-        <div class="who-col"><strong>${esc(c.name)}</strong><span>${esc([c.detail, c.note].filter(Boolean).join(" · "))}</span></div>
-        <div class="actions">
-          <button class="icon-btn" data-edit-contact="${c.id}" title="Edit" aria-label="Edit ${esc(c.name)}">${icon("edit", 17)}</button>
-          <button class="icon-btn danger" data-del-contact="${c.id}" title="Delete" aria-label="Delete ${esc(c.name)}">${icon("trash", 17)}</button>
-        </div>
-      </div>`).join("") : emptyHTML("No contacts. Add at least one trusted adult at school.")}</div>`;
-
-  el.onclick = async (e) => {
-    const r = e.target.closest("[data-review]");
-    if (r) return reviewDialog(inbox.find((s) => s.id === Number(r.dataset.review)));
-    const ds = e.target.closest("[data-del-story]");
-    if (ds) {
-      if (!confirm("Delete this message? If it was shared, it disappears from Stories too.")) return;
-      const { error } = await sb.rpc("support_delete", { sid: Number(ds.dataset.delStory) });
-      if (error) return showError(error);
-      return loadSupport();
-    }
-    if (e.target.closest("[data-new-post]")) return postDialog();
-    const ep = e.target.closest("[data-edit-post]");
-    if (ep) return postDialog(supPosts.find((p) => p.id === Number(ep.dataset.editPost)));
-    const dp = e.target.closest("[data-del-post]");
-    if (dp) {
-      if (!confirm("Delete this information?")) return;
-      const { error } = await sb.from("support_posts").delete().eq("id", Number(dp.dataset.delPost));
-      if (error) return showError(error);
-      return loadSupport();
-    }
-    if (e.target.closest("[data-new-contact]")) return contactDialog();
-    const ec = e.target.closest("[data-edit-contact]");
-    if (ec) return contactDialog(contacts.find((c) => c.id === Number(ec.dataset.editContact)));
-    const dc = e.target.closest("[data-del-contact]");
-    if (dc) {
-      if (!confirm("Remove this contact?")) return;
-      const { error } = await sb.from("support_contacts").delete().eq("id", Number(dc.dataset.delContact));
-      if (error) return showError(error);
-      return loadSupport();
-    }
-  };
-}
-
-function reviewDialog(s) {
-  const isTalk = s.kind === "talk";
-  const kind = STORY_KINDS.find((x) => x.key === s.kind);
-  const form = openDialog({
-    title: isTalk ? "Private message" : "Review story",
-    submitLabel: "Save",
-    body: `
-      <p class="muted small" style="margin-top:0">${esc(kind?.label ?? "")} · sent ${timeAgo(s.created_at)}. You can't see who wrote it.</p>
-      <blockquote class="review-original">${nl(s.body)}</blockquote>
-      ${isTalk ? `<p class="hint">Private messages are never shared. Reply below: only the writer sees it.</p>` : `
-      <label class="check" style="margin-top:.9rem"><input type="checkbox" name="share" ${s.shared_at ? "checked" : ""}> Share in Stories from girls</label>
-      <div class="field share-field" style="margin-top:.6rem" ${s.shared_at ? "" : "hidden"}><label for="rv-shared">As it will be shared</label>
-        <textarea id="rv-shared" name="shared" maxlength="2000" style="min-height:110px">${esc(s.shared_body ?? s.body)}</textarea>
-        <small class="hint">Take out names, classes, places and details that could show who it is. Keep her words otherwise.</small></div>`}
-      <div class="field" style="margin-top:.95rem"><label for="rv-reply">Private reply (optional)</label>
-        <textarea id="rv-reply" name="reply" maxlength="1500" style="min-height:90px" placeholder="${isTalk ? "Thank you for telling me. Can you come to the library at lunch on Tuesday? You can bring a friend." : "Thank you for sharing. If you'd like to talk, I'm in the Girls Club room on Fridays."}">${esc(s.private_reply ?? "")}</textarea>
-        <small class="hint">The writer gets a notification that says only "The Girls Club replied to you".</small></div>`,
-  });
-  const share = form.share;
-  share?.addEventListener("change", () => { $(".share-field", form).hidden = !share.checked; });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const shareIt = !!share?.checked, shared = form.shared?.value.trim() ?? "", reply = form.reply.value.trim();
-    if (shareIt && shared.length < 10) return form.showError("Write the story as it should be shared.");
-    await busy(e.submitter, async () => {
-      const { error } = await sb.rpc("support_review", { sid: s.id, p_shared_body: shareIt ? shared : null, p_share: shareIt, p_private_reply: reply || null });
-      if (error) return form.showError("Could not save. Please try again.");
-      form.close();
-      toast(reply && reply !== (s.private_reply ?? "") ? "Reply sent" : shareIt && !s.shared_at ? "Shared with members" : "Saved");
-      loadSupport();
-    });
-  });
-}
-
-function postDialog(p = null) {
-  const v = p ?? { topic: "rights", title: "", body: "", pinned: false };
-  const form = openDialog({
-    title: p ? "Edit information" : "New information",
-    submitLabel: p ? "Save" : "Post",
-    body: `
-      <div class="field"><label>Topic</label>
-        <div class="tabs-pill sup-topic-pick" role="radiogroup">${SUPPORT_TOPICS.map((t) => `<label class="pill-radio"><input type="radio" name="topic" value="${t.key}" ${t.key === v.topic ? "checked" : ""}><span>${t.label}</span></label>`).join("")}</div></div>
-      <div class="field" style="margin-top:.95rem"><label for="sp-title">Title</label>
-        <input id="sp-title" name="title" maxlength="100" value="${esc(v.title)}" placeholder="Your right to learn without harassment" required></div>
-      <div class="field" style="margin-top:.95rem"><label for="sp-body">Text</label>
-        <textarea id="sp-body" name="body" maxlength="3000" style="min-height:160px" placeholder="Short sentences. Say what to do and who can help.">${esc(v.body)}</textarea></div>
-      <label class="check" style="margin-top:.9rem"><input type="checkbox" name="pinned" ${v.pinned ? "checked" : ""}> Pin to the top (shown open)</label>`,
-  });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const values = { topic: form.topic.value, title: form.title.value.trim(), body: form.body.value.trim(), pinned: form.pinned.checked };
-    if (values.title.length < 3) return form.showError("Give it a title.");
-    if (values.body.length < 10) return form.showError("Write a little more.");
-    await busy(e.submitter, async () => {
-      const { error } = p ? await sb.from("support_posts").update(values).eq("id", p.id) : await sb.from("support_posts").insert({ ...values, club_id: club.id });
-      if (error) return form.showError("Could not save. Please try again.");
-      form.close();
-      toast(p ? "Saved" : "Posted. Members get a notification.");
-      loadSupport();
-    });
-  });
-}
-
-function contactDialog(c = null) {
-  const v = c ?? { name: "", detail: "", note: "", urgent: false, position: (contacts.at(-1)?.position ?? 0) + 1 };
-  const form = openDialog({
-    title: c ? "Edit contact" : "Add contact",
-    body: `
-      <div class="field"><label for="ct-name">Who</label><input id="ct-name" name="name" maxlength="80" value="${esc(v.name)}" placeholder="Ms. Tirhas, biology teacher" required></div>
-      <div class="row two" style="margin-top:.95rem">
-        <div class="field"><label for="ct-detail">Phone number or where to find her</label><input id="ct-detail" name="detail" maxlength="80" value="${esc(v.detail)}" placeholder="Room 12, or 0914 000 000"></div>
-        <div class="field"><label for="ct-pos">Order in the list</label><input id="ct-pos" name="position" type="number" min="0" max="99" value="${v.position}"></div>
-      </div>
-      <div class="field" style="margin-top:.95rem"><label for="ct-note">Note (optional)</label><input id="ct-note" name="note" maxlength="150" value="${esc(v.note)}" placeholder="Fridays after lunch. You can bring a friend."></div>
-      <label class="check" style="margin-top:.9rem"><input type="checkbox" name="urgent" ${v.urgent ? "checked" : ""}> For emergencies (shown in the red "In danger right now?" box)</label>`,
-  });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const values = { name: form.name.value.trim(), detail: form.detail.value.trim(), note: form.note.value.trim(), urgent: form.urgent.checked, position: Number(form.position.value) || 0 };
-    if (values.name.length < 2) return form.showError("Say who it is.");
-    await busy(e.submitter, async () => {
-      const { error } = c ? await sb.from("support_contacts").update(values).eq("id", c.id) : await sb.from("support_contacts").insert({ ...values, club_id: club.id });
-      if (error) return form.showError("Could not save. Please try again.");
-      form.close();
-      toast("Saved");
-      loadSupport();
-    });
-  });
-}

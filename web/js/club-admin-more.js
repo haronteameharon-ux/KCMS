@@ -59,7 +59,7 @@ async function loadProjectsAdmin(el) {
     `${p.status === "pending" ? `<button type="button" class="btn small primary" data-ok="${p.id}">${icon("check", 15)} Approve</button><button type="button" class="btn small" data-no="${p.id}">Don't approve</button>` : p.status === "rejected" ? `<span class="chip off">Not approved</span>` : ""}
      <button type="button" class="btn small" data-open-p="${p.id}">Open</button>${delBtn(p.id)}`,
     p.photo_thumb_path ? `<span class="story-thumb"><img src="${esc(publicUrl(p.photo_thumb_path))}" alt="" loading="lazy"></span>` : "");
-  el.innerHTML = `${head("Projects", "Members register projects here. After you approve one, its team ticks off steps and writes progress notes.", addBtn("New project"))}
+  el.innerHTML = `${head("Projects", "Members register projects here. After you approve one, its owner and teammates tick off steps and write progress notes. They can't change the title, text or photo any more; only you can.", addBtn("New project"))}
     ${waiting.length ? `<h3 class="k-sub">To check (${waiting.length})</h3>${listOf(waiting.map(line), "")}<h3 class="k-sub">All projects</h3>` : ""}${listOf(rest.map(line), "No projects yet.")}`;
   el.onclick = (e) => {
     const t = (s) => e.target.closest(s), find = (id) => all.find((p) => p.id === Number(id)), ctx = { club, profile };
@@ -159,7 +159,7 @@ async function loadDebates(el) {
       <div class="k-foot">${d.phase === "done" ? `<button type="button" class="btn small" data-best="${d.id}">${d.best_speaker ? "Change best speaker" : "Name the best speaker"}</button>` : ""}${editBtn(d.id)}${delBtn(d.id)}</div></article>`).join("") : emptyHTML("No debates yet.")}`;
   const form = (d) => formDialog({
     title: d ? "Edit debate" : "New debate", submitLabel: d ? "Save" : "Announce", fields: [
-      { name: "motion", label: "Motion", max: 200, required: true, minLength: 8, value: d?.motion, placeholder: "Phones should be allowed at school", hint: "One clear sentence people can be for or against." },
+      { name: "motion", label: "Motion", max: 200, required: true, minLength: 8, value: d?.motion, placeholder: "Phones should be allowed at school", hint: "One clear sentence people can agree or disagree with." },
       { name: "background", label: "Background", type: "textarea", rows: 3, max: 1500, value: d?.background },
       { name: "starts_at", label: "When", type: "datetime", required: true, value: d?.starts_at ?? inDays(7, 16), half: true }, { name: "place", label: "Where", max: 80, value: d?.place, half: true, placeholder: "Main hall" },
       { name: "seats", label: "Speakers on each side", type: "number", min: 1, max: 10, value: d?.seats ?? 3 }],
@@ -183,17 +183,27 @@ async function loadDebates(el) {
 // ---------------------------------------------------------------- Elections
 async function loadElections(el) {
   const list = (await must(sb.rpc("elections_feed", { cid: club.id }))).map((e) => ({ ...e, positions: e.positions ?? [] })), reload = () => loadElections(el);
-  el.innerHTML = `${head("Elections", "Ballots are secret. You see how many voted, but no counts until voting closes, and never who chose whom. Positions and candidates lock when voting opens.", addBtn("New election"))}
-    ${list.length ? list.map((e) => { const st = electionState(e), toCheck = e.positions.flatMap((p) => p.candidates).filter((c) => c.status === "pending").length;
-      return `<article class="db-admin"><div class="k-chips"><span class="chip ${st === "open" ? "ok" : st === "soon" ? "gold" : ""}">${st === "open" ? "Voting is open" : st === "soon" ? `Opens ${whenLong(e.opens_at)}` : "Finished"}</span><span class="chip">${st === "over" ? "Closed" : "Closes"} ${whenLong(e.closes_at)}</span><span class="chip">${esc(whoCanVote(e))}</span><span class="chip">${plural(e.turnout, "student")} voted</span>${st === "soon" && toCheck ? `<span class="chip pending">${plural(toCheck, "candidate")} to check</span>` : ""}</div>
-        <h3>${esc(e.title)}</h3>${st === "over" ? electionResultsHTML(e) : e.positions.map((p) => `<section class="el-pos"><h4>${esc(p.title)}${p.seats > 1 ? ` <small>${p.seats} seats</small>` : ""}</h4>${p.candidates.length ? `<ul class="el-cands">${p.candidates.map((c) => `<li><b>${esc(c.name)}</b> <small class="muted">${esc(c.grade)}</small> <span class="chip ${c.status === "approved" ? "ok" : c.status === "pending" ? "pending" : "off"}">${c.status === "approved" ? "On the ballot" : c.status === "pending" ? "Waiting" : "Not approved"}</span>${c.manifesto ? `<p>${nl(c.manifesto)}</p>` : ""}
-          ${st === "soon" ? `<span class="db-btns">${c.status !== "approved" ? `<button type="button" class="btn small primary" data-cand="${c.id}:approved">Approve</button>` : ""}${c.status !== "rejected" ? `<button type="button" class="btn small" data-cand="${c.id}:rejected">Don't approve</button>` : ""}</span>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">No candidates yet. Students stand from the club page.</p>`}</section>`).join("")}
+  el.innerHTML = `${head("Elections", "You choose the candidates and write about them; students read and vote. Ballots are secret: no counts until voting closes, and never who chose whom. Positions and candidates lock when voting opens.", addBtn("New election"))}
+    ${list.length ? list.map((e) => { const st = electionState(e);
+      return `<article class="db-admin"><div class="k-chips"><span class="chip ${st === "open" ? "ok" : st === "soon" ? "gold" : ""}">${st === "open" ? "Voting is open" : st === "soon" ? `Opens ${whenLong(e.opens_at)}` : "Finished"}</span><span class="chip">${st === "over" ? "Closed" : "Closes"} ${whenLong(e.closes_at)}</span><span class="chip">${esc(whoCanVote(e))}</span><span class="chip">${plural(e.turnout, "student")} voted</span></div>
+        <h3>${esc(e.title)}</h3>${st === "over" ? electionResultsHTML(e) : e.positions.map((p) => `<section class="el-pos"><h4>${esc(p.title)}${p.seats > 1 ? ` <small>${p.seats} seats</small>` : ""}</h4>${p.candidates.length ? `<ul class="el-cands">${p.candidates.map((c) => `<li><b>${esc(c.name)}</b> <small class="muted">${esc(c.grade)}</small>${c.manifesto ? `<p>${nl(c.manifesto)}</p>` : ""}
+          ${st === "soon" ? `<span class="db-btns"><button type="button" class="btn small" data-cand="${e.id}:${p.id}:${c.id}">Edit</button><button type="button" class="btn small ghost" data-rm-cand="${c.id}">Remove</button></span>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">No candidates yet.</p>`}
+          ${st === "soon" ? `<button type="button" class="btn small" data-cand="${e.id}:${p.id}:">${icon("plus", 15)} Add a candidate</button>` : ""}</section>`).join("")}
         <div class="k-foot">${st !== "over" ? editBtn(e.id) : ""}${delBtn(e.id)}</div></article>`; }).join("") : emptyHTML("No elections yet.")}`;
+  const candForm = (e, posId, c) => formDialog({
+    title: c ? "Edit candidate" : "Add a candidate", submitLabel: c ? "Save" : "Add", intro: "Words only, no photo. Students see the name, the grade and the text.", fields: [
+      ...(e.positions.length > 1 ? [{ name: "pos", label: "Position", type: "select", options: e.positions.map((p) => [p.id, p.title]), value: posId }] : []),
+      { name: "name", label: "Full name", max: 80, required: true, minLength: 2, value: c?.name, half: true }, { name: "grade", label: "Grade", max: 10, value: c?.grade, half: true, placeholder: "11A" },
+      { name: "text", label: "What will they do if they are elected?", type: "textarea", rows: 6, max: 1200, required: true, minLength: 10, value: c?.manifesto },
+      { name: "username", label: c ? "Username (only to change it)" : "Username", max: 40, placeholder: "sara.h", hint: "The student gets a notification that they are a candidate." }],
+    onSubmit: async (v) => { await must(sb.rpc("candidate_save", { pos_id: Number(v.pos ?? posId), cand_id: c?.id ?? null, p_name: v.name, p_grade: v.grade, p_text: v.text, p_username: v.username })); toast(c ? "Saved" : "Candidate added"); reload(); },
+  });
   el.onclick = (ev) => {
     const t = (s) => ev.target.closest(s);
     if (t("[data-new]")) return electionForm(null, reload);
     if (t("[data-edit]")) return electionForm(list.find((e) => e.id === Number(t("[data-edit]").dataset.edit)), reload);
-    if (t("[data-cand]")) { const [id, status] = t("[data-cand]").dataset.cand.split(":"); return act(t("[data-cand]"), async () => { await must(sb.rpc("candidate_decide", { cand_id: Number(id), p_status: status })); await reload(); }, "Saved"); }
+    if (t("[data-cand]")) { const [eid, pid, cid] = t("[data-cand]").dataset.cand.split(":"), e = list.find((x) => x.id === Number(eid)); return candForm(e, Number(pid), cid ? e.positions.flatMap((p) => p.candidates).find((c) => c.id === Number(cid)) : null); }
+    if (t("[data-rm-cand]") && confirm("Remove this candidate?")) return act(t("[data-rm-cand]"), async () => { await must(sb.rpc("candidate_delete", { cand_id: Number(t("[data-rm-cand]").dataset.rmCand) })); await reload(); }, "Removed");
     if (t("[data-del]")) { const e = list.find((x) => x.id === Number(t("[data-del]").dataset.del));
       if (!confirm(`Delete "${e.title}"${Number(e.turnout) ? ` and its ${plural(e.turnout, "ballot")}` : ""}? This can't be undone.`)) return;
       return act(t("[data-del]"), async () => { await must(sb.rpc("election_delete", { eid: e.id })); await reload(); }, "Deleted"); }
@@ -203,7 +213,7 @@ function electionForm(e, done) {
   const started = e && electionState(e) === "open";
   const posRow = (p) => `<div class="ch-optrow el-prow"><input data-pt maxlength="80" value="${esc(p?.title ?? "")}" placeholder="President" aria-label="Position" data-id="${p?.id ?? ""}"><input data-ps type="number" min="1" max="10" value="${p?.seats ?? 1}" aria-label="Seats" title="Seats"><button type="button" class="icon-btn danger" data-rmp aria-label="Remove position">${icon("x", 16)}</button></div>`;
   formDialog({
-    title: e ? "Edit election" : "New election", submitLabel: e ? "Save" : "Announce", intro: started ? "Voting has started, so you can only change the text or give more time." : "Leave a few days before voting opens, so students can stand as candidates.",
+    title: e ? "Edit election" : "New election", submitLabel: e ? "Save" : "Announce", intro: started ? "Voting has started, so you can only change the text or give more time." : "After you announce it, add the candidates. Leave a few days so students can read about them.",
     fields: [
       ...(started ? [] : [{ name: "title", label: "Name", max: 120, required: true, minLength: 4, value: e?.title, placeholder: "Student council 2027" }]),
       { name: "description", label: "What is it for?", type: "textarea", rows: 3, max: 1500, value: e?.description },
@@ -218,7 +228,7 @@ function electionForm(e, done) {
       if (!started && !positions.length) throw new Error("Add at least one position.");
       await must(sb.rpc("election_save", { cid: club.id, eid: e?.id ?? null, p_title: v.title ?? e.title, p_description: v.description, p_audience: v.audience ?? e.audience,
         p_grades: started ? e.grades : v.grades.split(",").map((g) => g.trim()).filter(Boolean), p_opens: v.opens ?? e.opens_at, p_closes: v.closes, p_positions: positions }));
-      toast(e ? "Saved" : "Announced. Students get a notification."); done();
+      toast(e ? "Saved" : "Announced. Now add the candidates."); done();
     },
   });
 }
@@ -259,7 +269,7 @@ async function loadExplore(el) {
       { name: "points", label: "Points (1 to 10)", type: "number", min: 1, max: 10, value: c?.points ?? 2, half: true }, { name: "closes_at", label: "Closes", type: "datetime", required: true, value: c?.closes_at ?? inDays(7), half: true },
       { name: "needs_photo", type: "check", label: "A photo is needed as proof", value: c?.needs_photo ?? true }],
     onSubmit: async (v) => { if (!c) future(v.closes_at); await must(c ? sb.from("explore_challenges").update(v).eq("id", c.id) : sb.from("explore_challenges").insert({ ...v, club_id: club.id })); toast(c ? "Saved" : "Started. Members get a notification."); reload(); },
-  }), "explore_challenges", reload, "Delete this challenge with all its proofs and points?");
+  }), "explore_challenges", reload, "Delete this challenge with all its proofs, photos and points?");
 }
 
 // ---------------------------------------------------------------- Words

@@ -147,8 +147,8 @@ export function tieResult(matches, comp, round, slot) {
   const first = legs[0], second = legs.find((m) => m.leg === 2);
   if (!first) return null;
   if (!second) return { legs, home: first.home_team_id, away: first.away_team_id, done: isPlayed(first), winner: isPlayed(first) ? matchWinner(first) : null, aggH: first.home_score, aggA: first.away_score };
-  const aggH = (isPlayed(first) || first.status === "live" ? first.home_score : 0) + (isPlayed(second) || second.status === "live" ? second.away_score : 0);
-  const aggA = (isPlayed(first) || first.status === "live" ? first.away_score : 0) + (isPlayed(second) || second.status === "live" ? second.home_score : 0);
+  const aggH = (isPlayed(first) ? first.home_score : 0) + (isPlayed(second) ? second.away_score : 0);
+  const aggA = (isPlayed(first) ? first.away_score : 0) + (isPlayed(second) ? second.home_score : 0);
   let winner = null;
   if (isPlayed(first) && isPlayed(second)) {
     winner = second.winner_team_id ?? (aggH > aggA ? first.home_team_id : aggA > aggH ? first.away_team_id
@@ -461,7 +461,7 @@ export async function makePoster(data, comp, awards = []) {
           const res = tieResult(data.matches, comp, r, m.slot);
           const cy = koTop + 40 + slotH * i + (slotH - bh) / 2;
           g.fillStyle = "rgba(255,255,255,.09)"; roundRect(g, x, cy, bw, bh, 16); g.fill();
-          const show = res && (res.done || res.legs.some((l) => l.status === "live" || l.status === "finished"));
+          const show = res && (res.done || res.legs.some((l) => isPlayed(l)));
           const last = res?.legs.at(-1);
           const pens = !res?.twoLegs ? [m.home_pens, m.away_pens] : [last?.away_pens, last?.home_pens];
           [[res?.home, res?.aggH, m.home_label, pens[0]], [res?.away, res?.aggA, m.away_label, pens[1]]].forEach(([tid, sc, label, pen], k) => {

@@ -1,6 +1,6 @@
 import {
   sb, $, $$, esc, requireUser, renderShell, showError, toast, busy, emptyHTML, formatDate,
-  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, cacheGet, cacheSet, openDialog, canRun,
+  announcementHTML, clubStyle, inkFor, icon, HOME_FOR, hasFeature, featureName, cacheGet, cacheSet, openDialog, canRun,
 } from "./core.js";
 import {
   postCardHTML, openViewer, contestHTML, awardCardHTML, likeButtonHTML,
@@ -65,6 +65,7 @@ let contests = [];
 let myVotes = new Map();
 let articles = [];
 let traceView = null;
+let managesTeam = false;       // the sport admin made me the manager of a team
 let paperSection = "All";
 let paperChannel = "news";
 let needs = [];
@@ -85,8 +86,21 @@ if (!club) {
   document.title = `${club.name} · KCMS`;
   // Tidy finished contests before showing anything (fast, safe to repeat).
   if (hasFeature(club, "contests")) await sb.rpc("finalize_contests");
-  await renderHero();
-  setupTabs();
+  const { data: banned } = isStudent ? await sb.rpc("is_banned", { cid: club.id }) : {};
+  if (banned === true) bannedPage();
+  else {
+    if (isStudent && hasFeature(club, "football")) { const { data: mine } = await sb.rpc("my_teams", { cid: club.id }); managesTeam = !!mine?.length; }
+    await renderHero();
+    setupTabs();
+  }
+}
+// A student this club banned: every other club still works.
+function bannedPage() {
+  $("#club-hero").classList.remove("club");
+  $("#club-hero").innerHTML = `<div class="ban-page">${icon("ban", 30)}<h1>You are banned from ${esc(club.name)}</h1>
+    <p>You can't open this club, post, comment or vote here. You can still use every other club.</p>
+    <p>Go to this club's admin in person. They can let you back in.</p><a class="btn primary" href="home.html">See the other clubs</a></div>`;
+  $("#club-tabs").classList.add("hidden");
 }
 
 // ------------------------------------------------------------------
@@ -198,18 +212,16 @@ function tabList() {
   if (hasFeature(club, "fixit")) tabs.push({ key: "fixit", label: "Fix-it board", icon: "wrench" });
   if (hasFeature(club, "clean")) tabs.push({ key: "clean", label: "Clean areas", icon: "broom" });
   if (hasFeature(club, "campaigns")) tabs.push({ key: "campaigns", label: "Campaigns", icon: "sprout" });
-  if (hasFeature(club, "ask")) tabs.push({ key: "ask", label: "Ask", icon: "chat" });
   if (hasFeature(club, "tips")) tabs.push({ key: "tips", label: "Tips", icon: "bulb" });
   if (hasFeature(club, "rolemodels")) tabs.push({ key: "rolemodels", label: "Role models", icon: "star" });
   if (hasFeature(club, "scholarships")) tabs.push({ key: "scholarships", label: "Scholarships", icon: "cap" });
-  if (hasFeature(club, "support")) tabs.push({ key: "support", label: "Safety & support", icon: "shield" });
   if (hasFeature(club, "sports")) tabs.push({ key: "sports", label: "Sports" });
   if (hasFeature(club, "football")) {
     tabs.push({ key: "matches", label: "Matches", icon: "ball" }, { key: "tables", label: "Tables", icon: "table" },
-      { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" }, { key: "predict", label: "Predict", icon: "star" });
+      ...(managesTeam ? [{ key: "myteam", label: "My team", icon: "shirt" }] : []), { key: "teams", label: "Teams", icon: "shirt" }, { key: "stats", label: "Stats", icon: "chart" }, { key: "predict", label: "Predict", icon: "star" });
   }
   if (hasFeature(club, "facilities")) tabs.push({ key: "requests", label: "Field & equipment", icon: "map" });
-  for (const [key, label] of MORE_TABS) if (hasFeature(club, key)) tabs.push({ key, label });
+  for (const [key, label] of MORE_TABS) if (hasFeature(club, key)) tabs.push({ key, label: key === "ideas" ? featureName(key, club) : label });
   if (hasFeature(club, "contests")) tabs.push({ key: "contests", label: "Contests", icon: "trophy" });
   if (hasFeature(club, "contests") || hasFeature(club, "clean")) tabs.push({ key: "collection", label: "Collection", icon: "trophy" });
   // Events sit right after the first thing the club does.
@@ -270,10 +282,10 @@ async function showTab(key) {
   if (key === "donations") return showDonations(body);
   if (key === "quiz") return showQuiz(body);
   if (key === "trace") return showTrace(own());
-  if (["fixit", "clean", "campaigns", "ask", "tips"].includes(key)) {
+  if (["fixit", "clean", "campaigns", "tips"].includes(key)) {
     const box = own(), h = await import("./health.js");
     if (currentTab !== key) return;
-    const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, ask: h.showAsk, tips: h.showTips }[key];
+    const fn = { fixit: h.showFixit, clean: h.showClean, campaigns: h.showCampaigns, tips: h.showTips }[key];
     return fn(box, { club, profile });
   }
   if (["matches", "tables", "teams", "stats", "predict", "requests"].includes(key)) {
@@ -282,11 +294,16 @@ async function showTab(key) {
     const fn = { matches: sp.showMatches, tables: sp.showTables, teams: sp.showTeams, stats: sp.showStats, predict: sp.showPredict, requests: sp.showRequests }[key];
     return fn(box, { club, profile });
   }
-  if (["rolemodels", "scholarships", "support"].includes(key)) {
+  if (["rolemodels", "scholarships"].includes(key)) {
     const box = own(), g = await import("./girls.js");
     if (currentTab !== key) return;
-    const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships, support: g.showSupport }[key];
+    const fn = { rolemodels: g.showRoleModels, scholarships: g.showScholarships }[key];
     return fn(box, { club, profile, isMember: status === "approved" });
+  }
+  if (key === "myteam") {
+    const box = own(), mod = await import("./sport-manager.js");
+    if (currentTab !== key) return;
+    return mod.showMyTeam(box, { club, profile });
   }
   const extra = key === "sports" ? ["sports", "Sports", "events", "showSports"] : MORE_TABS.find(([k]) => k === key);
   if (extra) {

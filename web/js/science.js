@@ -17,9 +17,10 @@ const lab = (list, k) => list.find(([x]) => x === k)?.[1] ?? k;
 // =====================================================================
 export const projectPct = (p) => { const n = p.steps.length; return p.stage === "done" ? 100 : n ? Math.round((p.steps.filter((s) => s.done).length / n) * 100) : 0; };
 export async function loadProjects(clubId) {
-  const rows = await must(sb.from("projects").select("*, steps:project_steps(id, title, done, position), updates:project_updates(id, body, created_at)")
-    .eq("club_id", clubId).order("created_at", { ascending: false }));
+  const [rows, mates] = await Promise.all([must(sb.from("projects").select("*, steps:project_steps(id, title, done, position), updates:project_updates(id, body, created_at)")
+    .eq("club_id", clubId).order("created_at", { ascending: false })), sb.rpc("project_teams", { cid: clubId })]);
   for (const p of rows) {
+    p.mates = (mates.data ?? []).filter((m) => m.project_id === p.id);
     p.steps.sort((a, b) => a.position - b.position || a.id - b.id);
     p.updates.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
@@ -39,7 +40,7 @@ export async function showProjects(body, ctx) {
   let all;
   try { all = await loadProjects(club.id); } catch (err) { body.innerHTML = panelEmpty("Could not load the projects."); return showError(err, "Could not load the projects."); }
   const reload = () => showProjects(body, ctx);
-  const mine = (p) => p.owner_id === profile.id && isStudent(profile);
+  const mine = (p) => p.owner_id === profile.id && isStudent(profile), inTeam = (p) => mine(p) || p.mates.some((m) => m.me);
   const publicOnes = all.filter((p) => p.status === "approved"), waiting = all.filter((p) => p.status !== "approved" && mine(p));
   const count = (s) => publicOnes.filter((p) => p.stage === s).length;
   const shown = publicOnes.filter((p) => pStage === "all" || p.stage === pStage);
@@ -51,7 +52,7 @@ export async function showProjects(body, ctx) {
       <p class="k-body">${esc(p.description.length > 150 ? `${p.description.slice(0, 150)}…` : p.description)}</p>
       <p class="k-by">${icon("users", 14)} ${esc(p.team)}</p>
       ${p.steps.length ? `<div class="pj-bar" role="img" aria-label="${projectPct(p)}% of the steps done"><i style="--w:${projectPct(p)}%"></i></div><p class="muted small" style="margin:.3rem 0 0">${p.steps.filter((s) => s.done).length} of ${plural(p.steps.length, "step")} done</p>` : ""}
-      <div class="k-foot"><button type="button" class="btn small ${mine(p) && p.stage !== "done" ? "primary" : ""}" data-project="${p.id}">${mine(p) ? "Update" : "Open"}</button></div>
+      <div class="k-foot"><button type="button" class="btn small ${inTeam(p) && p.stage !== "done" ? "primary" : ""}" data-project="${p.id}">${inTeam(p) ? "Update" : "Open"}</button></div>
     </article>`;
   body.innerHTML = `
     ${headHTML("Projects", "What the club is building: from the first idea, step by step, to the finished thing.",
@@ -70,13 +71,13 @@ export async function showProjects(body, ctx) {
     if (t("[data-pstage]")) { pStage = t("[data-pstage]").dataset.pstage; return reload(); }
     if (t("[data-edit]")) return projectForm(ctx, byId(t("[data-edit]").dataset.edit), reload);
     if (t("[data-del]")) return deleteProject(byId(t("[data-del]").dataset.del), t("[data-del]"), reload);
-    if (t("[data-project]")) return projectDialog(byId(t("[data-project]").dataset.project), ctx, mine(byId(t("[data-project]").dataset.project)), reload);
+    if (t("[data-project]")) return projectDialog(byId(t("[data-project]").dataset.project), ctx, inTeam(byId(t("[data-project]").dataset.project)), reload);
   };
 }
 export function projectForm({ club, profile }, p, done) {
   formDialog({
     title: p ? "Edit project" : "Register a project", submitLabel: p ? "Save" : "Send", club, profile, photoPrefix: "project", fields: projectFields(p),
-    intro: p || !isStudent(profile) ? "" : "The club admin checks it, then it goes on the projects page and you can add steps.",
+    intro: p || !isStudent(profile) ? "" : "The club admin checks it, then it goes on the projects page and you can add steps and teammates. After that the name, text and photo can't be changed, so check them well.",
     onSubmit: async (v) => {
       if (p) {
         await must(sb.from("projects").update(v).eq("id", p.id));
@@ -103,13 +104,17 @@ export function projectDialog(p, ctx, canEdit, reload) {
   document.body.appendChild(dlg);
   let changed = false;
   dlg.addEventListener("close", () => { dlg.remove(); if (changed) reload(); });
+  const admin = !isStudent(ctx.profile), owner = !admin && p.owner_id === ctx.profile.id;      // a teammate can add steps and notes, nothing else
+  const matesHTML = () => (p.mates.length || owner ? `<h3 style="margin-top:1.2rem">Teammates</h3>
+      ${p.mates.length ? `<ul class="pj-mates">${p.mates.map((m) => `<li>${icon("user", 14)} ${esc(m.full_name)}${m.grade ? ` <small class="muted">${esc(m.grade)}</small>` : ""}${(owner || admin || m.me) && m.user_id ? `<button type="button" class="icon-btn danger" data-rm-mate="${esc(m.user_id)}" aria-label="${m.me ? "Leave the team" : `Remove ${esc(m.full_name)}`}">${icon("x", 14)}</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">Nobody yet. Teammates can tick steps and write notes from their own account.</p>`}
+      ${owner ? `<form class="pj-add" data-add-mate novalidate><input name="v" maxlength="40" placeholder="Teammate's username" aria-label="Teammate's username" autocapitalize="none" autocomplete="off"><button class="btn small">Add</button></form>` : ""}` : "");
   const draw = () => {
     dlg.innerHTML = `
       <div class="dialog-head"><h2>${esc(p.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
       ${p.photo_path ? `<button type="button" class="k-photo-big" data-photo="${esc(p.photo_path)}" aria-label="Open the photo"><img src="${esc(publicUrl(p.photo_path))}" alt="${esc(p.title)}"></button>` : ""}
       <p class="k-by">${esc(lab(PROJECT_KINDS, p.category))} · ${esc(p.team)}</p>
       <p>${nl(p.description)}</p>
-      ${canEdit ? `<div class="pj-stage"><span class="small muted">Where is it now?</span>${pillsHTML("setstage", PROJECT_STAGES, p.stage, "Stage")}</div>`
+      ${admin && canEdit || owner ? `<div class="pj-stage"><span class="small muted">Where is it now?</span>${pillsHTML("setstage", PROJECT_STAGES, p.stage, "Stage")}</div>`
         : `<p><span class="chip ${p.stage === "done" ? "ok" : "gold"}">${lab(PROJECT_STAGES, p.stage)}</span></p>`}
       <h3>Steps</h3>
       ${p.steps.length ? `<div class="pj-bar"><i style="--w:${projectPct(p)}%"></i></div><ul class="pj-steps">${p.steps.map((s) => `<li class="${s.done ? "done" : ""}">
@@ -119,7 +124,9 @@ export function projectDialog(p, ctx, canEdit, reload) {
       <h3 style="margin-top:1.2rem">Progress notes</h3>
       ${canEdit ? `<form class="pj-add" data-add-note novalidate><input name="v" maxlength="600" placeholder="What did you do today?" aria-label="New note"><button class="btn small">Post</button></form>` : ""}
       ${p.updates.length ? `<ol class="pj-notes">${p.updates.map((u) => `<li><small class="muted">${timeAgo(u.created_at)}</small><p>${nl(u.body)}</p>${canEdit ? `<button type="button" class="icon-btn danger" data-del-note="${u.id}" aria-label="Delete note">${icon("trash", 14)}</button>` : ""}</li>`).join("")}</ol>` : `<p class="muted small">Nothing written yet.</p>`}
-      ${canEdit ? `<div class="form-actions"><button type="button" class="btn small" data-edit-p>${icon("edit", 15)} Edit details</button><button type="button" class="btn small ghost" data-del-p>Delete project</button></div>` : ""}`;
+      ${matesHTML()}
+      ${owner ? `<p class="hint">${icon("lock", 13)} The name, text and photo can't be changed after approval. If there is a mistake, tell the science admin.</p>` : ""}
+      ${admin && canEdit || owner ? `<div class="form-actions">${admin ? `<button type="button" class="btn small" data-edit-p>${icon("edit", 15)} Edit details</button>` : ""}<button type="button" class="btn small ghost" data-del-p>Delete project</button></div>` : ""}`;
   };
   const refresh = async () => { changed = true; const f = (await loadProjects(ctx.club.id)).find((x) => x.id === p.id); if (!f) return dlg.close(); p = f; draw(); };
   draw();
@@ -131,6 +138,7 @@ export function projectDialog(p, ctx, canEdit, reload) {
     if (t("[data-setstage]") && t("[data-setstage]").dataset.setstage !== p.stage) return act(t("[data-setstage]"), async () => { await must(sb.from("projects").update({ stage: t("[data-setstage]").dataset.setstage }).eq("id", p.id)); await refresh(); }, "Saved");
     if (t("[data-del-step]")) return act(t("[data-del-step]"), async () => { await must(sb.from("project_steps").delete().eq("id", t("[data-del-step]").dataset.delStep)); await refresh(); });
     if (t("[data-del-note]")) return act(t("[data-del-note]"), async () => { await must(sb.from("project_updates").delete().eq("id", t("[data-del-note]").dataset.delNote)); await refresh(); });
+    if (t("[data-rm-mate]")) { const m = p.mates.find((x) => x.user_id === t("[data-rm-mate]").dataset.rmMate); if (!confirm(m.me ? "Leave this team?" : `Remove ${m.full_name} from the team?`)) return; return act(t("[data-rm-mate]"), async () => { await must(sb.rpc("project_mate_remove", { pid: p.id, uid: m.user_id })); if (m.me) { changed = true; return dlg.close(); } await refresh(); }, m.me ? "You left the team" : "Removed"); }
     if (t("[data-edit-p]")) { dlg.close(); return projectForm(ctx, p, reload); }
     if (t("[data-del-p]")) return deleteProject(p, t("[data-del-p]"), () => { changed = true; dlg.close(); });
   });
@@ -142,6 +150,7 @@ export function projectDialog(p, ctx, canEdit, reload) {
     e.preventDefault();
     const v = e.target.elements.v?.value.trim();
     if (!v) return;
+    if (e.target.matches("[data-add-mate]")) return act(e.submitter, async () => { const name = await must(sb.rpc("project_mate_add", { pid: p.id, p_username: v })); await refresh(); toast(`${name} is in the team`); });
     const step = e.target.matches("[data-add-step]");
     act(e.submitter, async () => {
       await must(step ? sb.from("project_steps").insert({ project_id: p.id, title: v, position: (p.steps.at(-1)?.position ?? 0) + 1 }) : sb.from("project_updates").insert({ project_id: p.id, body: v }));

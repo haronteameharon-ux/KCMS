@@ -103,7 +103,7 @@ export async function showSports(box, ctx) {
 export function sportCard(k, student) {
   const fact = (ic, text) => (text ? `<li>${icon(ic, 15)} ${esc(text)}</li>` : "");
   return `<article class="sp-card ${k.mine ? "mine" : ""}">
-    <div class="sp-photo">${photoHTML(k.photo, { sizes: "(min-width: 1100px) 380px, (min-width: 640px) 46vw, 92vw", max: 960 })}${artHTML(sportArt(k), { cls: "float" })}<div><h3>${esc(k.name)}</h3><span class="chip light">${icon("users", 13)} ${num(k.players)} ${Number(k.players) === 1 ? "player" : "players"}</span></div></div>
+    <div class="sp-photo ${k.photo_path || k.photo ? "" : "plain"}">${k.photo_path ? `<img src="${esc(publicUrl(k.photo_path))}" alt="" loading="lazy">` : k.photo ? photoHTML(k.photo, { sizes: "(min-width: 1100px) 380px, (min-width: 640px) 46vw, 92vw", max: 960 }) : ""}${artHTML(sportArt(k), { cls: "float" })}<div><h3>${esc(k.name)}</h3><span class="chip light">${icon("users", 13)} ${num(k.players)} ${Number(k.players) === 1 ? "player" : "players"}</span></div></div>
     <div class="sp-in">
       ${k.tagline ? `<p class="sp-line">${esc(k.tagline)}</p>` : ""}
       ${k.description ? `<p class="k-body">${nl(k.description)}</p>` : ""}

@@ -2,8 +2,9 @@
 // Young Explorer Club (exploration challenges), student side.
 import { sb, $, esc, icon, toast, showError, timeAgo, emptyHTML } from "./core.js";
 import {
-  nl, isStudent, plural, isOpen, headHTML, panelEmpty, formDialog, must, act, report, timeChip, pointsHTML, dayLabel, shortDay, todayISO,
+  nl, isStudent, plural, isOpen, headHTML, panelEmpty, formDialog, must, act, report, timeChip, pointsHTML, dayLabel, shortDay, todayISO, photoDialog,
 } from "./kit.js";
+import { publicUrl } from "./media.js";
 import { sendPost, heartBtn, toggleHeart, mineHTML, deletePost } from "./boards.js";
 
 const loadFail = (body, error, what) => { body.innerHTML = panelEmpty(`Could not load ${what}.`); showError(error, `Could not load ${what}.`); };
@@ -162,15 +163,17 @@ export async function showGuessing(body, ctx) {
 // 4. Exploration challenges (Young Explorer Club)
 // =====================================================================
 export const RANKS = [[1, "Scout"], [3, "Tracker"], [6, "Pathfinder"], [10, "Master explorer"]];
+// What others found: shown as soon as the admin approves it, until the challenge closes.
+const findsHTML = (list) => (list.length ? `<div class="ex-finds">${list.map((p) => `<figure>${p.photo_thumb_path ? `<button type="button" data-photo="${esc(p.photo_path)}" aria-label="Open the photo"><img src="${esc(publicUrl(p.photo_thumb_path))}" alt="" loading="lazy" decoding="async"></button>` : ""}<figcaption><b>${esc(p.author ?? "A student")}</b> ${esc(p.body)}</figcaption></figure>`).join("")}</div>` : "");
 export async function showExplore(body, ctx) {
   const { club, profile } = ctx, student = isStudent(profile);
   body.innerHTML = `<p class="loading">Loading challenges…</p>`;
-  const [cRes, nRes, mRes, lRes] = await Promise.all([
+  const [cRes, nRes, mRes, lRes, pRes] = await Promise.all([
     sb.from("explore_challenges").select("*").eq("club_id", club.id).order("closes_at", { ascending: false }).limit(40),
     sb.rpc("explore_counts", { cid: club.id }), student ? sb.rpc("my_posts", { cid: club.id, p_kind: "proof" }) : { data: [] },
-    sb.rpc("explore_leaderboard", { cid: club.id })]);
+    sb.rpc("explore_leaderboard", { cid: club.id }), sb.rpc("posts_feed", { cid: club.id, p_kind: "proof" })]);
   if (cRes.error) return loadFail(body, cRes.error, "the challenges");
-  const list = cRes.data ?? [], found = new Map((nRes.data ?? []).map((r) => [r.challenge_id, Number(r.found)])), mine = mRes.data ?? [], reload = () => showExplore(body, ctx);
+  const list = cRes.data ?? [], found = new Map((nRes.data ?? []).map((r) => [r.challenge_id, Number(r.found)])), mine = mRes.data ?? [], finds = pRes.data ?? [], reload = () => showExplore(body, ctx);
   const open = list.filter((c) => isOpen(c.closes_at)).reverse();
   const myFinds = mine.filter((p) => p.status === "approved").length, rank = [...RANKS].reverse().find(([n]) => myFinds >= n), next = RANKS.find(([n]) => myFinds < n);
   const card = (c) => {
@@ -179,17 +182,19 @@ export async function showExplore(body, ctx) {
       <div class="k-chips"><span class="chip gold">${plural(c.points, "point")}</span>${timeChip(c.closes_at)}</div>
       <h3>${esc(c.title)}</h3><p class="k-body">${nl(c.clue)}</p>
       ${my ? `<p class="ch-note ${my.status === "approved" ? "good-note" : my.status === "rejected" ? "bad-note" : ""}">${my.status === "approved" ? `${icon("check", 16)} Found: ${plural(c.points, "point")}` : my.status === "pending" ? `${icon("clock", 15)} Sent. The admin is checking it.` : `Not quite${my.admin_note ? `: ${esc(my.admin_note)}` : "."} ${on ? "You can try again." : ""}`}</p>` : ""}
+      ${findsHTML(finds.filter((p) => p.ref_id === c.id))}
       <div class="k-foot"><span class="muted small">${plural(found.get(c.id) ?? 0, "explorer")} found it</span>${on && student && (!my || my.status === "rejected") ? `<button type="button" class="btn primary small" data-found="${c.id}">I found it</button>` : ""}</div>
     </article>`;
   };
   body.innerHTML = `
-    ${headHTML("Exploration challenges", "Read the clue, find it on campus, and send a photo as proof.")}
+    ${headHTML("Exploration challenges", "Read the clue, find it on campus, and send a photo as proof. When the admin approves it, everyone sees it here until the challenge closes.")}
     <div class="quiz-layout"><div class="stack">
       ${student ? `<div class="ex-rank"><span class="round-btn">${icon("compass", 22)}</span><div><b>${rank ? rank[1] : "New explorer"}</b><span>${plural(myFinds, "find")}${next ? `. ${plural(next[0] - myFinds, "more find")} to become ${next[1]}.` : ". The top rank!"}</span></div></div>` : ""}
       ${open.length ? open.map(card).join("") : panelEmpty("No challenge is open right now. Members get a notification when a new one starts.")}</div>
       ${pointsHTML(lRes.data ?? [], { title: "Top explorers", verb: "found" })}</div>`;
   body.onclick = (e) => {
     const t = (q) => e.target.closest(q);
+    if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
     if (t("[data-found]")) {
       const c = list.find((x) => x.id === Number(t("[data-found]").dataset.found));
       formDialog({

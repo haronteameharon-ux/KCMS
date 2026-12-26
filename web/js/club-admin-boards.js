@@ -1,10 +1,10 @@
 // Admin tools for everything students send to be checked (ideas,
 // discoveries, ethical experiences, mistakes, library posts, sentences,
 // exploration proofs), plus polls. One inbox, whatever the club.
-import { sb, $, esc, icon, toast, showError, emptyHTML, timeAgo, canRun } from "./core.js";
+import { sb, $, esc, icon, toast, showError, emptyHTML, timeAgo, canRun, isExplorer } from "./core.js";
 import { publicUrl, remove } from "./media.js";
 import { nl, plural, isOpen, pillsHTML, formDialog, must, act, photoDialog, timeChip, inDays, nameOf } from "./kit.js";
-import { BOARDS, STAGES, VALUES, FINDS, LIB_TYPES, labelOf, sendPost, commentsHTML } from "./boards.js";
+import { addDislikes, BOARDS, STAGES, VALUES, FINDS, LIB_TYPES, labelOf, sendPost, commentsHTML } from "./boards.js";
 import { refreshMeters } from "./club-admin-features.js";
 import { banBtn } from "./safety.js";
 
@@ -17,7 +17,7 @@ let club, profile, posts = [], view = "pending";
 export async function initBoardsAdmin(theClub, theProfile, mount) {
   club = theClub; profile = theProfile;
   const kinds = Object.keys(KINDS).filter((k) => canRun(profile, club, KINDS[k][0]));
-  const polls = canRun(profile, club, "ideas");
+  const polls = canRun(profile, club, "ideas") && !isExplorer(club);
   if (!kinds.length) return;
   mount.innerHTML = `<section class="panel" id="posts-admin"><p class="loading">Loading…</p></section>${polls ? `<section class="panel" id="polls-admin"><p class="loading">Loading…</p></section>` : ""}`;
   await Promise.all([loadPosts(kinds), polls ? loadPolls() : null]);
@@ -31,6 +31,7 @@ async function loadPosts(kinds) {
   const { data, error } = await sb.rpc("posts_admin", { cid: club.id });
   if (error) { el.innerHTML = emptyHTML("Could not load what students sent."); return showError(error, "Could not load what students sent."); }
   posts = data ?? [];
+  if (kinds.includes("idea") && isExplorer(club)) await addDislikes(club, posts.filter((p) => p.kind === "idea"));
   const waiting = posts.filter((p) => p.status === "pending"), reported = posts.filter((p) => Number(p.reported));
   const views = [["pending", `To check (${waiting.length})`], ...(reported.length ? [["reported", `Reported (${reported.length})`]] : []), ...kinds.map((k) => [k, KINDS[k][1]])];
   if (!views.some(([k]) => k === view)) view = "pending";
@@ -45,7 +46,7 @@ async function loadPosts(kinds) {
       <div class="row-item ab-row">
         ${p.photo_thumb_path ? `<button type="button" class="story-thumb" data-photo="${esc(p.photo_path)}" aria-label="Open the photo"><img src="${esc(publicUrl(p.photo_thumb_path))}" alt="" loading="lazy"></button>` : ""}
         <div class="who-col"><strong>${headline(p)}</strong>
-          <span>${KINDS[p.kind][2]}${p.kind === "sentence" && p.about ? ` · ${esc(p.about)}` : ""} · ${nameOf(p)} · ${timeAgo(p.created_at)}${p.status === "approved" && p.kind !== "proof" ? ` · ${plural(p.hearts, "heart")}` : ""}${Number(p.comments) ? ` · ${plural(p.comments, "comment")}` : ""}</span>
+          <span>${KINDS[p.kind][2]}${p.kind === "sentence" && p.about ? ` · ${esc(p.about)}` : ""} · ${nameOf(p)} · ${timeAgo(p.created_at)}${p.status === "approved" && p.kind !== "proof" ? p.react ? ` · ${plural(p.hearts, "like")}, ${plural(p.dislikes, "dislike")}` : ` · ${plural(p.hearts, "heart")}` : ""}${Number(p.comments) ? ` · ${plural(p.comments, "comment")}` : ""}</span>
           ${p.kind === "sentence" ? "" : p.kind === "mistake" ? `<p class="ab-text">Meant: “${esc(p.extra.meant)}”</p>` : p.body ? `<p class="ab-text">${esc(p.body.length > 180 ? `${p.body.slice(0, 180)}…` : p.body)}</p>` : ""}</div>
         <div class="actions">${p.status !== "pending" && p.kind === "idea" && p.stage ? `<span class="chip gold">${STAGES[p.stage]}</span>` : ""}${p.status === "rejected" ? `<span class="chip off">Not approved</span>` : ""}
           ${p.status === "pending" ? `<button type="button" class="btn small primary" data-ok="${p.id}">${icon("check", 15)} Approve</button>` : ""}

@@ -1,5 +1,5 @@
 // Health & Campus Club admin tools: Fix-it board, Clean areas,
-// Campaigns, Ask inbox, Tip of the week. Each panel only shows for a
+// Campaigns, Tip of the week. Each panel only shows for a
 // login that runs that feature.
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML, openDialog, canRun, randomId, timeAgo } from "./core.js";
 import { preparePhoto, upload, remove } from "./media.js";
@@ -14,11 +14,11 @@ const runs = (k) => canRun(profile, club, k);
 export async function initHealthAdmin(theClub, theProfile, mountEl) {
   club = theClub; profile = theProfile; mount = mountEl;
   const panels = [
-    ["fixit", "fixit-admin"], ["clean", "clean-admin"], ["campaigns", "campaigns-admin"], ["ask", "ask-admin"], ["tips", "tips-admin"],
+    ["fixit", "fixit-admin"], ["clean", "clean-admin"], ["campaigns", "campaigns-admin"], ["tips", "tips-admin"],
   ].filter(([k]) => runs(k));
   if (!panels.length) return;
   mount.innerHTML = panels.map(([, id]) => `<section class="panel" id="${id}"><p class="loading">Loading…</p></section>`).join("");
-  const loaders = { fixit: loadFixit, clean: loadClean, campaigns: loadCampaigns, ask: loadAsk, tips: loadTips };
+  const loaders = { fixit: loadFixit, clean: loadClean, campaigns: loadCampaigns, tips: loadTips };
   await Promise.all(panels.map(([k]) => loaders[k]()));
   const target = location.hash && $(location.hash);
   if (target && mount.contains(target)) target.scrollIntoView();
@@ -372,68 +372,6 @@ async function signupsDialog(c) {
     list = list.filter((s) => s.user_id !== rm.dataset.rm); draw();
   });
   form.addEventListener("submit", (e) => { e.preventDefault(); form.close(); loadCampaigns(); });
-}
-
-// =====================================================================
-// Ask the health club: inbox
-// =====================================================================
-let inbox = [];
-async function loadAsk() {
-  const { data, error } = await sb.rpc("ask_inbox", { cid: club.id });
-  if (error) return showError(error, "Could not load the questions.");
-  inbox = data ?? [];
-  const waiting = inbox.filter((q) => !q.answer && !q.private_reply).length;
-  const el = $("#ask-admin");
-  el.innerHTML = `
-    <div class="panel-head"><h2>Ask the health club</h2><span class="chip ${waiting ? "" : "ok"}">${waiting} waiting</span></div>
-    <p class="muted small">Questions are anonymous: you never see who asked. Answer with general information only. For anything personal, reply privately and point them to the school nurse.
-      If a question sounds like someone is in danger, send a private reply asking them to talk to the school nurse or a trusted teacher today, and tell a teacher yourself.</p>
-    <div class="list">${inbox.length ? inbox.map((q) => `
-      <div class="row-item ask-row" data-q="${q.id}">
-        <div class="who-col"><strong>${esc(q.question)}</strong>
-          <span>${q.is_public ? `<span class="chip ok">In the FAQ</span> ` : ""}${q.private_reply ? `<span class="chip">Private reply sent</span> ` : ""}${!q.answer && !q.private_reply ? `<span class="chip">Waiting</span> ` : ""}<span class="muted small">asked ${timeAgo(q.created_at)}</span></span></div>
-        <div class="actions">
-          <button class="btn small ${q.answer || q.private_reply ? "" : "primary"}" type="button" data-answer>${icon("chat", 15)} ${q.answer || q.private_reply ? "Edit answer" : "Answer"}</button>
-          <button class="icon-btn danger" type="button" data-del-q aria-label="Delete question" title="Delete">${icon("trash", 16)}</button>
-        </div>
-      </div>`).join("") : emptyHTML("No questions yet.")}</div>`;
-  el.onclick = async (e) => {
-    const row = e.target.closest("[data-q]"); if (!row) return;
-    const q = inbox.find((x) => String(x.id) === row.dataset.q);
-    if (e.target.closest("[data-answer]")) return answerDialog(q);
-    if (e.target.closest("[data-del-q]")) {
-      if (!confirm("Delete this question?")) return;
-      const { error: err } = await sb.rpc("ask_delete", { qid: q.id });
-      if (err) return showError(err);
-      loadAsk();
-    }
-  };
-}
-function answerDialog(q) {
-  const form = openDialog({
-    title: "Answer a question",
-    submitLabel: "Save",
-    body: `
-      <blockquote class="ask-quote">${esc(q.question)}</blockquote>
-      <div class="field"><label for="aq-q">Question as shown in the FAQ</label>
-        <input id="aq-q" name="pq" maxlength="500" value="${esc(q.public_question ?? q.question)}">
-        <p class="hint">Remove anything personal before it goes public.</p></div>
-      <div class="field" style="margin-top:.8rem"><label for="aq-a">Answer</label>
-        <textarea id="aq-a" name="answer" maxlength="2000" style="min-height:110px" placeholder="General information only.">${esc(q.answer ?? "")}</textarea></div>
-      <label class="check" style="margin-top:.6rem"><input type="checkbox" name="pub" ${q.is_public ? "checked" : ""}> Show in the public questions and answers</label>
-      <div class="field" style="margin-top:1rem"><label for="aq-p">Private reply (only the person who asked sees it)</label>
-        <textarea id="aq-p" name="priv" maxlength="1000" style="min-height:80px" placeholder="This sounds personal. Please talk to the school nurse this week.">${esc(q.private_reply ?? "")}</textarea></div>`,
-  });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (form.pub.checked && form.answer.value.trim().length < 3) return form.showError("Write an answer before showing it in the FAQ.");
-    if (!form.answer.value.trim() && !form.priv.value.trim()) return form.showError("Write an answer or a private reply.");
-    await busy(e.submitter, async () => {
-      const { error } = await sb.rpc("ask_reply", { qid: q.id, p_public_question: form.pq.value.trim(), p_answer: form.answer.value.trim(), p_public: form.pub.checked, p_private_reply: form.priv.value.trim() });
-      if (error) return form.showError("Could not save. Please try again.");
-      form.close(); toast("Saved. The person who asked was told."); loadAsk();
-    });
-  });
 }
 
 // =====================================================================

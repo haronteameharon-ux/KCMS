@@ -11,12 +11,12 @@ import { formDialog, must, act, plural } from "./kit.js";
 import { FAQ_TOPICS } from "./help.js";
 
 // The admin pages of each club: a username and what it runs (nothing listed =
-// everything in one page). Three clubs share the work between two logins.
+// everything in one page). Two clubs share the work between two logins.
 // Every login can also approve members, post announcements and add events.
 const LOGINS = {
   "mini-media-art": [["media-admin", ["news"]], ["art-admin", ["showcase", "contests"]]],
   "charity-adikha-flet": [["charity-admin", ["donations"]], ["adikha-admin", ["heritage", "quiz"]]],
-  "health-campus": [["campus-admin", ["trace", "fixit", "clean", "campaigns"]], ["health-admin", ["ask", "tips"]]],
+  "health-campus": [["campus-admin", []]],
   girls: [["girls-admin", []]], sport: [["sport-admin", []]],
   "science-innovation": [["science-admin", []]], "civics-ethics": [["civics-admin", []]],
   "young-explorer": [["explorer-admin", []]], "english-learning": [["english-admin", []]],
@@ -38,7 +38,7 @@ const PALETTE = ["#b3142a", "#5a3022", "#d4ad62", "#f3d3d6", "#7a1220", "#8f5f3f
 const PEOPLE_LIMIT = 1000;
 
 let peopleReady = false;
-let bans = new Map();                  // student -> the club that turned the account off
+let bans = new Map();                  // student -> the clubs that banned them
 let clubs = [];
 let counts = new Map();
 let storageUse = new Map();
@@ -78,7 +78,7 @@ async function loadPeople() {
     .order("full_name").limit(PEOPLE_LIMIT);
   if (error) showError(error, "Could not load people.");
   people = data ?? []; peopleReady = true;
-  const { data: off } = await sb.rpc("bans_list"); bans = new Map((off ?? []).map((b) => [b.user_id, b.club]));
+  const { data: off } = await sb.rpc("bans_list"); bans = Map.groupBy ? Map.groupBy(off ?? [], (b) => b.user_id) : (off ?? []).reduce((m, b) => m.set(b.user_id, [...(m.get(b.user_id) ?? []), b]), new Map());
   renderPeople();
   if (clubs.length) renderClubs();      // the clubs list shows each club's admin pages
 }
@@ -176,17 +176,15 @@ function missingText([user, runs, who]) {
   return !who ? `+ ${user}: ${runsText(runs)}` : who.is_disabled ? `Turn ${user} back on` : `Let ${user} run: ${runsText(runs)}`;
 }
 // What a login runs: everything (one page for the whole club), or only the ticked parts.
-// The Girls Club inbox is private, so the form says who should get a login that opens it.
 function runsHTML(club, on = []) {
   const features = (club?.features ?? []).filter((f) => f !== "events"); if (!features.length) return "";
   const box = (attr, title, checked) => `<label class="feature-toggle"><input type="checkbox" ${attr} ${checked ? "checked" : ""}><span><b>${esc(title)}</b></span></label>`;
   return `<div class="field runs"><label>This login runs</label>
-    <div class="feature-list">${box("data-all", "Everything, in one page", !on.length)}${features.map((f) => box(`name="manages" value="${esc(f)}"`, featureLabel(f), on.includes(f))).join("")}</div>
-    ${features.includes("support") ? `<p class="trust-note">${icon("shield", 18)}<span>This login can read the private <b>Safety &amp; support</b> messages. Give it only to a female teacher the girls trust.</span></p>` : ""}</div>`;
+    <div class="feature-list">${box("data-all", "Everything, in one page", !on.length)}${features.map((f) => box(`name="manages" value="${esc(f)}"`, featureLabel(f), on.includes(f))).join("")}</div></div>`;
 }
 function wireRuns(form) {
-  const all = form.querySelector("[data-all]"), parts = [...form.querySelectorAll('input[name="manages"]')], note = form.querySelector(".trust-note"); if (!all) return () => {};
-  const show = () => { all.checked = !parts.some((x) => x.checked); note?.classList.toggle("hidden", !all.checked && !parts.find((x) => x.value === "support")?.checked); };
+  const all = form.querySelector("[data-all]"), parts = [...form.querySelectorAll('input[name="manages"]')]; if (!all) return () => {};
+  const show = () => { all.checked = !parts.some((x) => x.checked); };
   form.addEventListener("change", (e) => { if (e.target === all && all.checked) parts.forEach((x) => { x.checked = false; }); show(); }); show();
   return (runs) => { parts.forEach((x) => { x.checked = runs.includes(x.value); }); show(); };
 }
@@ -244,7 +242,7 @@ function renderPeople() {
             <span class="avatar">${esc(initials(displayName(p)))}</span>
             <div class="who-col"><strong>${esc(displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
             <div class="actions">
-              ${p.is_disabled ? `<span class="chip off">${bans.has(p.id) ? `Off, by ${esc(bans.get(p.id))}` : "Off"}</span>` : ""}
+              ${p.is_disabled ? `<span class="chip off">Off</span>` : ""}${(bans.get(p.id) ?? []).map((b) => `<button type="button" class="chip off" data-lift="${b.club_id}" title="Let the student back into ${esc(b.club)}">Banned from ${esc(b.club)} ${icon("x", 12)}</button>`).join("")}
               ${p.kind === "club_admin" ? `<button class="icon-btn" data-action="manages" title="What this login runs" aria-label="What this login runs">${icon("settings", 17)}</button>` : ""}
               <button class="icon-btn" data-action="password" title="Reset password" aria-label="Reset password">${icon("key", 17)}</button>
               ${self ? "" : `
@@ -646,6 +644,12 @@ $("#add-student").addEventListener("click", addStudentDialog);
 $("#import-students").addEventListener("click", importDialog);
 
 $("#people-list").addEventListener("click", async (e) => {
+  const lift = e.target.closest("[data-lift]");
+  if (lift) {
+    const { user, name } = lift.closest(".row-item").dataset, b = bans.get(user).find((x) => String(x.club_id) === lift.dataset.lift);
+    if (!confirm(`Let ${name} back into ${b.club}?`)) return;
+    return act(lift, async () => { await must(sb.rpc("student_unban", { cid: b.club_id, uid: user })); await loadPeople(); }, `${name} can use ${b.club} again`);
+  }
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
   const row = btn.closest(".row-item");
