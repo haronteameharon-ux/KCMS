@@ -49,7 +49,7 @@ you saw.
 - [ ] **Trace it** in the menu opens the 3D map. Tap a place (or type its name): a pin drops there.
       Press **Report a problem here**, describe the place, choose **No recycle bin**, Send.
 - [ ] The Campus admin gets a notification with the place and the text, and sees who sent it;
-      another student sees the report but not the name, and can press **Me too**.
+      another student can't see it yet. After **Approve** they see it without the name, and can press **Me too**.
 - [ ] The Campus admin presses **Fixed**: the student is told, and the pin leaves everyone's map.
 - [ ] Fix-it: a report moves Seen → Fixing → Fixed with before/after photos. The student
       is told at each step.

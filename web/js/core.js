@@ -18,7 +18,7 @@ export const FEATURES = [
   { key: "donations", label: "Donations", hint: "Donation drives, an item board and the organizations the club helps. Donor names stay private" },
   { key: "heritage", label: "Know your country", hint: "Stories about local history and culture (ዓድኻ ፍለጥ)" },
   { key: "quiz", label: "Guess the place", hint: "A photo and 4 choices; answer revealed when it closes; monthly leaderboard" },
-  { key: "trace", label: "Trace it", hint: "Anyone can report a problem (trash, no recycle bin, no soap…): find the place on the 3D map, describe it, choose what is wrong. Reports clear after 7 days" },
+  { key: "trace", label: "Trace it", hint: "Anyone can report a problem (trash, no recycle bin, no soap…): find the place on the 3D map, describe it, choose or type what is wrong. The admin approves each report before others see it. Reports clear after 7 days" },
   { key: "fixit", label: "Fix-it board", hint: "Students report a problem spot; the admin moves it Seen → Fixing → Fixed with before/after photos" },
   { key: "clean", label: "Clean areas", hint: "Each class's cleaning area is scored 1-10 every week; the month's best class gets a gold banner" },
   { key: "campaigns", label: "Campaigns", hint: "Cleanup days and tree planting with sign-up, attendance and top helpers" },

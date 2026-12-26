@@ -11,6 +11,7 @@ renderShell(profile, { active: "map", crumbs: ["Trace it"], club: myClub });
 
 const box = $("#campus"), club = await findTraceClub();
 if (!club) box.innerHTML = emptyHTML("Trace it isn't switched on yet. The school admin can switch it on for the Health & Campus Club.");
+else if (profile.kind === "student" && (await sb.rpc("is_banned", { cid: club.id })).data === true) box.innerHTML = `<div class="panel">${emptyHTML(`You are banned from ${club.name}, so you can't use Trace it. Go to that club's admin in person.`)}</div>`;
 else {
   const isAdmin = myClub?.id === club.id && (!profile.manages?.length || profile.manages.includes("trace"));
   await mountTrace(box, { club, profile, isAdmin, mapHeight: "calc(100dvh - 250px)" });

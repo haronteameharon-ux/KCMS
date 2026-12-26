@@ -45,7 +45,7 @@ fillAboutForm();
 initLiveAdmin(club, profile, $("#live-panels")).then(jump.draw)
   .then(() => initClubFeatures(club, profile, $("#feature-panels")))
   .then(() => initCharityAdmin(club, profile, $("#charity-panels")))
-  .then(() => initTraceAdmin(club, profile, $("#trace-panels")))
+  .then(() => initTraceAdmin(club, profile, $("#trace-panels"), pulse))
   .then(() => initHealthAdmin(club, profile, $("#health-panels")))
   .then(() => initGirlsAdmin(club, profile, $("#girls-panels")))
   .then(() => initSportAdmin(club, profile, $("#sport-panels"))).then(jump.draw)

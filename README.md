@@ -50,7 +50,7 @@ any feature; nothing is built for one club only.
 | **Donations** | Starts donation drives (money or things, with a goal, deadline and cover photo), puts small needs on the item board, lists the organizations the club helps, and marks promises as received | Promise to give ("I'll give"), see progress bars (solid = received, striped = promised), cancel their own promise before it's handed in |
 | **ዓድኻ ፍለጥ stories** | Writes local history and culture stories in its own paper (same editor as the News) | Read the stories, filter by section |
 | **Guess the place** | Posts a photo of a place with 4 choices, the right answer, a short story and a closing time; sees live results | One guess per quiz; the answer, everyone's percentages and the story appear when it closes. Monthly leaderboard of the top 10 |
-| **Trace it** | Sees every report with who sent it, on the map and in a list; marks it **Fixed** (the student is told) or deletes it | Anyone in the school finds the place on the 3D map, describes it in words, and chooses the problem (🗑️ trash, ♻️ no recycle bin, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe, ✏️ something else). Others press **Me too**. Reports clear after 7 days |
+| **Trace it** | Gets every new report first and presses **Approve** or **Don't approve** (with a reason). Sees who sent it, on the map and in a list; marks it **Fixed** (the student is told) or deletes it | Anyone in the school finds the place on the 3D map, describes it in words, and chooses the problem or types it (🗑️ trash, ♻️ no recycle bin, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe). Others press **Me too**. Reports clear after 7 days |
 | **Fix-it board** | Moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
 | **Clean areas** | Lists each class with its cleaning area, scores every area 1–10 each week | Ranking table for the month; the month's best average gets a gold banner in the **Collection**, kept forever (ties: all top classes) |
 | **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
@@ -152,9 +152,9 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
 - **What students write** (ideas, discoveries, stories, library posts, proofs) is public only after the club admin
   approves it. Comments, chain-story sentences and guessing games show at once; 3 reports hide one until the admin looks.
   A hidden name is hidden from students. The admin who checks that board can press **Show name** when a post breaks a
-  rule (the Help page says so). A club admin can turn off a student's account; the student comes in person to get it back. Later edits to an approved project are not checked again.
+  rule (the Help page says so). The name, text and photo of an approved project are locked for the student.
 - **Student photos** go only into the student's own folder, 6 a day at most, and count toward the same 10 a week.
-- **Trace it privacy:** other students and the school admin never see who sent a report;
+- **Trace it privacy:** a report is public only after the Health club's Trace it admin approves it, and other students and the school admin never see who sent a report;
   only the Health club's Trace it admin does. Fixed reports disappear from everyone's map
   except the admin's and the poster's.
 - Each club has a storage limit (default 200 MB, about 600 photos), set by the school admin.
@@ -279,6 +279,7 @@ supabase/sql/
   17_trace_report.sql           Trace it: "No recycle bin", clearer messages, one more help answer
   18_safety_and_limits.sql      hidden names for the admin, turning accounts off, 10 sport requests a day, challenge times
   19_adjustments.sql           club bans, sport pictures (10 sports), team managers, publishing results, locked projects, candidates by the admin, likes
+  20_trace_approval.sql        Trace it: the admin approves each report first, and the problem can be typed
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -317,7 +318,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `19_adjustments.sql` if you already ran `18`), and not `99`. File `16` switches Events on for every club
+   (for example only `20_trace_approval.sql` if you already ran `19`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
