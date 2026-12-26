@@ -8,7 +8,7 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v28";
+const VERSION = "kcms-v29";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;

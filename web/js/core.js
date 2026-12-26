@@ -632,8 +632,9 @@ export function setActiveNav(key) {
   place(on);
   if (!pill.dataset.ready) {
     pill.dataset.ready = "1";
-    addEventListener("resize", () => { const now = $(".bottom-nav .active"); if (now) place(now); });
-    document.fonts?.ready.then(() => { const now = $(".bottom-nav .active"); if (now) place(now); });
+    const again = () => { const now = $(".bottom-nav .active"); if (now) place(now); };
+    addEventListener("resize", again); document.fonts?.ready.then(again);
+    if ("ResizeObserver" in window) new ResizeObserver(again).observe($(".bottom-nav"));   // also when a scroll bar appears
   }
 }
 
