@@ -1,5 +1,5 @@
 // Girls Club, student side: Role models and Scholarships, open to everyone.
-import { sb, $, $$, esc, icon, toast, busy, showError, openDialog, emptyHTML, timeAgo } from "./core.js";
+import { sb, $, $$, esc, icon, toast, busy, showError, openDialog, emptyHTML, timeAgo, clubStyle } from "./core.js";
 import { publicUrl } from "./media.js";
 
 const canAct = (profile) => ["student", "club_admin"].includes(profile.kind);
@@ -175,22 +175,29 @@ export function deadlineChip(deadline) {
 // The same page serves two tabs: Scholarships, and Classes & competitions.
 const SCH_TEXT = {
   scholarship: { title: "Scholarships", one: "scholarship", many: "scholarships", intro: "Opportunities for girls, checked and posted by the Girls Club. Save one and you'll get a reminder 7 days and 1 day before it closes." },
+  page: { title: "Scholarships", one: "scholarship", many: "scholarships", intro: "Scholarships posted by the clubs and the school. Save one and you'll get a reminder 7 days and 1 day before it closes." },
   opportunity: { title: "Classes & competitions", one: "class or competition", many: "classes or competitions", intro: "Online classes, olympiads and contests, checked by the club. Save one and you'll get a reminder 7 days and 1 day before it closes." },
 };
 export const OPP_KINDS = [["competition", "Competition"], ["class", "Online class"]];
 export const showOpportunities = (body, ctx) => showScholarships(body, ctx, "opportunity");
 
-let schView = "open";
-export async function showScholarships(body, { club, profile }, mode = "scholarship") {
-  const T = SCH_TEXT[mode];
+let schView = "open", schClub = "all";
+// mode "page" is the school's Scholarships page: posts of every club, each with
+// its club's name. post = { may(s), create(), edit(s), remove(s), counts } for admins.
+export async function showScholarships(body, ctx, mode = "scholarship") {
+  const { club, profile, post = null, mine = new Set() } = ctx, page = mode === "page", T = SCH_TEXT[mode];
   body.innerHTML = `<p class="loading">Loading…</p>`;
   if (canAct(profile)) sb.rpc("scholarship_reminders").then(() => {}, () => {});
   const [sRes, vRes] = await Promise.all([
-    sb.from("scholarships").select("*").eq("club_id", club.id),
+    page ? sb.from("scholarships").select("*, club:clubs(id, slug, name, color)").in("place", ["page", "both"]) : sb.from("scholarships").select("*").eq("club_id", club.id),
     canAct(profile) ? sb.from("scholarship_saves").select("scholarship_id").eq("user_id", profile.id) : { data: [] },
   ]);
   if (sRes.error) return showError(sRes.error, "Could not load this page.");
-  const all = (sRes.data ?? []).filter((s) => ((s.kind ?? "scholarship") === "scholarship") === (mode === "scholarship"));
+  const every = (sRes.data ?? []).filter((s) => page || (s.place !== "page" && ((s.kind ?? "scholarship") === "scholarship") === (mode === "scholarship")));
+  // Show one club, or only my clubs.
+  const labels = page ? [...new Map(every.map((s) => [s.club?.id ?? 0, s.club?.name ?? "Whole school"]))].sort((a, b) => (b[0] === 0) - (a[0] === 0) || a[1].localeCompare(b[1])) : [];
+  if (schClub !== "all" && schClub !== "mine" && !labels.some(([id]) => String(id) === schClub)) schClub = "all";
+  const all = !page || schClub === "all" ? every : every.filter((s) => (schClub === "mine" ? mine.has(s.club_id) : String(s.club?.id ?? 0) === schClub));
   const saved = new Set((vRes.data ?? []).map((v) => v.scholarship_id));
   const isOpen = (s) => s.deadline === null || daysLeft(s.deadline) >= 0;
   const byDeadline = (a, b) => (a.deadline ?? "9999") < (b.deadline ?? "9999") ? -1 : (a.deadline ?? "9999") > (b.deadline ?? "9999") ? 1 : new Date(b.created_at) - new Date(a.created_at);
@@ -207,7 +214,7 @@ export async function showScholarships(body, { club, profile }, mode = "scholars
       <button type="button" class="sch-poster" data-sch="${s.id}" aria-label="Open ${esc(s.title)}">
         <img src="${esc(publicUrl(s.photo_thumb_path))}" alt="" loading="lazy" decoding="async"></button>
       <div class="sch-body">
-        ${mode === "opportunity" ? `<span class="chip feature">${OPP_KINDS.find(([k]) => k === s.kind)?.[1] ?? ""}</span> ` : ""}${deadlineChip(s.deadline)}
+        ${page ? `<span class="sch-tags"><span class="chip sch-club" style="${s.club ? clubStyle(s.club) : ""}">${esc(s.club?.name ?? "Whole school")}</span>${s.audience === "members" ? `<span class="chip">${icon("lock", 12)} Members only</span>` : ""}</span> ` : ""}${mode === "opportunity" ? `<span class="chip feature">${OPP_KINDS.find(([k]) => k === s.kind)?.[1] ?? ""}</span> ` : ""}${deadlineChip(s.deadline)}
         <h3><button type="button" class="link-btn" data-sch="${s.id}">${esc(s.title)}</button></h3>
         ${s.provider ? `<p class="muted small sch-by">${esc(s.provider)}</p>` : ""}
         ${s.benefit ? `<p class="sch-benefit">${esc(s.benefit)}</p>` : ""}
@@ -216,20 +223,22 @@ export async function showScholarships(body, { club, profile }, mode = "scholars
           ${s.link && isOpen(s) ? applyBtn(s, "small") : ""}
           <button type="button" class="btn small" data-sch="${s.id}">Details</button>
           ${canAct(profile) && isOpen(s) ? saveBtn(s.id, saved.has(s.id)) : ""}
+          ${post?.may(s) ? `<span class="sch-mine"><small class="muted">${post.counts.get(s.id) ?? 0} saved</small><button type="button" class="icon-btn" data-edit-post="${s.id}" title="Edit" aria-label="Edit ${esc(s.title)}">${icon("edit", 17)}</button><button type="button" class="icon-btn danger" data-del-post="${s.id}" title="Delete" aria-label="Delete ${esc(s.title)}">${icon("trash", 17)}</button></span>` : ""}
         </div>
       </div>
     </article>`;
 
   body.innerHTML = `
     <div class="health-head"><div><h2>${T.title}</h2>
-      <p class="muted">${T.intro}</p></div></div>
+      <p class="muted">${T.intro}</p></div>${post ? `<button type="button" class="btn primary" data-new-post>${icon("plus", 17)} New scholarship</button>` : ""}</div>
+    ${labels.length > 1 ? `<label class="sp-select sch-pick"><span class="sr-only">Show</span><select data-sch-club><option value="all">All clubs</option>${mine.size ? `<option value="mine" ${schClub === "mine" ? "selected" : ""}>My clubs</option>` : ""}${labels.map(([id, name]) => `<option value="${id}" ${String(id) === schClub ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>` : ""}
     <div class="tabs-pill" role="tablist" aria-label="Show" style="margin-bottom:1rem">
       <button type="button" data-schv="open" class="${schView === "open" ? "active" : ""}">Open (${lists.open.length})</button>
       ${canAct(profile) ? `<button type="button" data-schv="saved" class="${schView === "saved" ? "active" : ""}">Saved (${lists.saved.length})</button>` : ""}
       <button type="button" data-schv="past" class="${schView === "past" ? "active" : ""}">Closed (${lists.past.length})</button>
     </div>
     ${list.length ? `<div class="sch-list">${list.map(card).join("")}</div>`
-      : `<div class="panel">${emptyHTML(schView === "saved" ? "Nothing saved yet. Tap Save on one to get deadline reminders." : schView === "past" ? "Nothing closed yet." : `No open ${T.many} right now. Members get a notification when one is posted.`)}</div>`}`;
+      : `<div class="panel">${emptyHTML(schView === "saved" ? "Nothing saved yet. Tap Save on one to get deadline reminders." : schView === "past" ? "Nothing closed yet." : `No open ${T.many} right now. ${page ? "You get" : "Members get"} a notification when one is posted.`)}</div>`}`;
 
   const toggleSave = async (btn) => {
     if (btn.disabled) return;
@@ -241,22 +250,30 @@ export async function showScholarships(body, { club, profile }, mode = "scholars
     if (error) { btn.disabled = false; return showError(error); }
     on ? saved.delete(id) : saved.add(id);
     toast(on ? "Removed from saved" : "Saved. We'll remind you before the deadline.");
-    if (schView === "saved") return showScholarships(body, { club, profile }, mode);
+    if (schView === "saved") return showScholarships(body, ctx, mode);
     $$(`[data-save="${id}"]`).forEach((b) => { b.outerHTML = saveBtn(id, !on); });
   };
 
   body.onclick = (e) => {
     const v = e.target.closest("[data-schv]");
-    if (v) { schView = v.dataset.schv; return showScholarships(body, { club, profile }, mode); }
+    if (v) { schView = v.dataset.schv; return showScholarships(body, ctx, mode); }
+    if (e.target.closest("[data-new-post]")) return post.create();
+    const mod = e.target.closest("[data-edit-post], [data-del-post]");
+    if (mod) { const s = all.find((x) => x.id === Number(mod.dataset.editPost ?? mod.dataset.delPost)); return mod.dataset.editPost ? post.edit(s) : post.remove(s); }
     const sv = e.target.closest("[data-save]");
     if (sv) return toggleSave(sv);
     const o = e.target.closest("[data-sch]");
-    if (o) {
-      const s = all.find((x) => x.id === Number(o.dataset.sch));
-      const dlg = openScholarship(s, saved.has(s.id), canAct(profile) && isOpen(s), isOpen(s));
-      dlg.addEventListener("click", (ev) => { const b = ev.target.closest("[data-save]"); if (b) toggleSave(b); });
-    }
+    if (o) open(all.find((x) => x.id === Number(o.dataset.sch)));
   };
+  body.onchange = (e) => { if (e.target.matches("[data-sch-club]")) { schClub = e.target.value; showScholarships(body, ctx, mode); } };
+  function open(s) {
+    const dlg = openScholarship(s, saved.has(s.id), canAct(profile) && isOpen(s), isOpen(s));
+    dlg.addEventListener("click", (ev) => { const b = ev.target.closest("[data-save]"); if (b) toggleSave(b); });
+  }
+  // A notification or a search result opens its post.
+  const asked = page && every.find((s) => String(s.id) === new URLSearchParams(location.search).get("s"));
+  if (page && location.search) history.replaceState(null, "", location.pathname);
+  if (asked) open(asked);
 }
 
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return "the application page"; } };
@@ -280,6 +297,7 @@ function openScholarship(s, isSaved, canSave, open) {
         <div class="sch-facts">
           ${deadlineChip(s.deadline)}
           <dl>
+            ${s.club ? `<dt>Posted for</dt><dd>${esc(s.club.name)}${s.audience === "members" ? ", members only" : ""}</dd>` : ""}
             ${s.provider ? `<dt>From</dt><dd>${esc(s.provider)}</dd>` : ""}
             ${s.benefit ? `<dt>What you get</dt><dd>${esc(s.benefit)}</dd>` : ""}
             ${s.who_for ? `<dt>Who can apply</dt><dd>${nl(s.who_for)}</dd>` : ""}
@@ -293,7 +311,7 @@ function openScholarship(s, isSaved, canSave, open) {
             ${s.link && open ? applyBtn(s) : ""}
             ${canSave ? saveBtn(s.id, isSaved) : ""}
           </div>
-          ${s.link && open ? `<p class="hint">Apply opens ${esc(hostOf(s.link))}. ${s.kind === "scholarship" || !s.kind ? "Never pay anyone to apply for a scholarship. Ask the Girls Club if something looks wrong." : "Ask the club before you pay for anything."}</p>` : ""}
+          ${s.link && open ? `<p class="hint">Apply opens ${esc(hostOf(s.link))}. ${s.kind === "scholarship" || !s.kind ? "Never pay anyone to apply for a scholarship. Ask the club that posted it if something looks wrong." : "Ask the club before you pay for anything."}</p>` : ""}
         </div>
       </div>
     </form>`;

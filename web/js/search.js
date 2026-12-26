@@ -9,10 +9,10 @@ const TAB = { football: "matches", facilities: "requests" };
 function pages(profile) {
   const student = profile.kind === "student";
   return [
-    ...(student ? [["Home", "home.html"], ["All clubs", "home.html#all-clubs"], ["My progress and badges", "me.html"], ["School calendar", "home.html#week"]] : []),
+    ...(student ? [["Home", "home.html"], ["All clubs", "home.html#all-clubs"], ["Other clubs", "other-clubs.html"], ["My progress and badges", "me.html"], ["School calendar", "home.html#week"]] : []),
     ...(profile.kind === "club_admin" ? [["Club dashboard", "club-admin.html"], ["Join requests", "club-admin.html#requests-panel"], ["Welcome page and club photo", "club-admin.html#about-panel"]] : []),
     ...(profile.kind === "school_admin" ? [["School dashboard", "admin.html"], ["Clubs", "admin.html#clubs"], ["People and passwords", "admin.html#people"], ["School announcement", "admin.html#news"], ["Edit help and questions", "admin.html#faq"]] : []),
-    ["Trace it: report trash, no recycle bin, no soap…", "campus.html"], ["Help and questions", "help.html"],
+    ["Scholarships", "scholarships.html"], ["Trace it: report trash, no recycle bin, no soap…", "campus.html"], ["Help and questions", "help.html"],
   ].map(([title, link]) => ({ kind: "Page", title, detail: "", link }));
 }
 

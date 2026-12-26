@@ -14,7 +14,7 @@ const TODO = {
   requests: ["person wants to join", "people want to join", "#requests-panel", "users"], posts: ["post to check", "posts to check", "#posts-admin", "chat"],
   projects: ["project to check", "projects to check", "#projects-admin", "wrench"], lab: ["lab request", "lab requests", "#lab-admin", "inbox"],
   fields: ["field or equipment request", "field and equipment requests", "#facilities-admin", "map"],
-  fixit: ["new Fix-it report", "new Fix-it reports", "#fixit-admin", "wrench"], results: ["match needs its result", "matches need their result", "#football-admin", "ball"],
+  fixit: ["Fix-it report to approve", "Fix-it reports to approve", "#fixit-admin", "wrench"], results: ["match needs its result", "matches need their result", "#football-admin", "ball"],
   tracecheck: ["Trace it report to approve", "Trace it reports to approve", "#trace-admin", "pin"], traces: ["reported problem to fix", "reported problems to fix", "#trace-admin", "wrench"],
 };
 

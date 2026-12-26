@@ -17,6 +17,16 @@ admin pages.
 | **Club admin** (1 or 2 logins per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
 | **School admin** | Add, edit, hide and delete clubs; create club admin logins; add or import students; reset passwords; turn accounts off; post school news; preview every club page | Change a club admin's work (announcements, members, welcome text), or see who joined which club (only counts) |
 
+### Two pages for the whole school
+
+- **Scholarships** (in everyone's menu). Every club admin posts for their own club, and the school admin for any club or the
+  whole school. A post shows at once, and the admin chooses who sees it: everyone, or only that club's members. Students see
+  Open / Saved / Closed with a countdown, **Apply** and **Save**, and get reminders 7 days and 1 day before the last day.
+  The school admin can edit or delete any post.
+- **Other clubs** (in the students' menu). The school's smaller clubs. They work like the nine main clubs: join requests,
+  members, announcements, events, bans and their own admin login. The school admin adds them under **Clubs → Other clubs → Add**
+  and can switch on more pages for each one later. A club stays on the page it was made for.
+
 These rules are enforced by the database itself (`supabase/sql`),
 not only by hiding buttons.
 
@@ -51,12 +61,12 @@ any feature; nothing is built for one club only.
 | **ዓድኻ ፍለጥ stories** | Writes local history and culture stories in its own paper (same editor as the News) | Read the stories, filter by section |
 | **Guess the place** | Posts a photo of a place with 4 choices, the right answer, a short story and a closing time; sees live results | One guess per quiz; the answer, everyone's percentages and the story appear when it closes. Monthly leaderboard of the top 10 |
 | **Trace it** | Gets every new report first and presses **Approve** or **Don't approve** (with a reason). Sees who sent it, on the map and in a list; marks it **Fixed** (the student is told) or deletes it | Anyone in the school finds the place on the 3D map, describes it in words, and chooses the problem or types it (🗑️ trash, ♻️ no recycle bin, 🧼 no soap, 🚰 broken tap, 🚽 dirty toilet, 💧 leak, 💡 light, 🪑 desk, 🦟 insects, ⚠️ unsafe). Others press **Me too**. Reports clear after 7 days |
-| **Fix-it board** | Moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
+| **Fix-it board** | Gets every new report first and presses **Approve** or **Don't approve** (with a reason). Then moves each report **Seen → Fixing → Fixed** and adds before/after photos (they count toward the weekly photos); sees who reported it | Report a problem spot (pick the place, write a line), tap **Me too**; the worst problems rise to the top. The reporter (and everyone who said Me too) is told at each step. Fixed reports stay 30 days |
 | **Clean areas** | Lists each class with its cleaning area, scores every area 1–10 each week | Ranking table for the month; the month's best average gets a gold banner in the **Collection**, kept forever (ties: all top classes) |
 | **Campaigns** | Creates cleanup days or tree planting (date, place, spots), sees sign-ups, ticks who came | Sign up while there's room, cancel before it starts. **Top helpers** board (this month and all time) |
 | **Tip of the week** | Posts short tips on styled text cards (no photos) | The newest tip, big, plus earlier tips |
 | **Role models** | Posts an interview: one photo, who she is, and her answers (1 to 8 questions; suggested questions are one tap away). Sees students' suggestions of who to interview | Read the interviews, filter by teacher / student / alumna / professional, tap **Inspired me**, suggest someone |
-| **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
+| **Scholarships** | Posts a scholarship: the poster plus deadline, who can apply, documents, how to apply and a link. Chooses for each one if it shows on the Girls Club page, on the school's Scholarships page, or on both. Sees how many saved each one | Open / Saved / Closed lists with a countdown; **Save** one to get reminders 7 days and 1 day before the deadline |
 | **Football** | Adds teams (kit colours), players and one **manager** for each team (any student, by username). Creates competitions (league, knockout, or groups then knockout) with its own points and tie-break rule; the system makes the fixtures or the bracket. After kick-off the admin adds goals, assists, cards, substitutions, ratings and man of the match, and presses **Publish result**. The admin sees which line-ups were sent but can't edit them | Before kick-off: teams, day, time and place. From kick-off: "The match is currently being played" with both line-ups on one pitch, no score. After 2 hours: "Match ended, waiting for the result". When the result is published: score, timeline, ratings, man of the match. **Tables** and knockout **brackets**, **Teams** with squads and player pages, **Stats** leaders. Girls and boys filters everywhere |
 | **Team managers** | | The manager gets a **My team** tab: chooses the formation, who starts and who is on the bench, until kick-off. Then it locks and everyone sees it. Marks players injured or fit (an injured player can still be picked; the line-up shows it). A reminder comes a day before if nothing was sent. Never sent: the match page says "Line-up not available" |
 | **Tournaments** | **New tournament** wizard: girls/boys/mixed → knockout, league or groups + knockout (once or home and away, two-leg knockouts, third-place match, points) → number of teams (pick, pick at random, or add new ones) → a random **draw** with optional pots that keep strong teams apart → dates. After each result the system re-ranks; when the groups end it makes the knockout itself (group winners meet runners-up of another group); when the last match ends it crowns the champion and gives the awards | Watch the **draw** replayed team by team. **Predict** scores before kick-off (exact 3 points, right result 1) with a leaderboard. Vote for the **fans' man of the match**. **Highlights** (underdog wins, 3-in-a-row streaks, big wins, hat-tricks), **team of the round**, award races, fair-play table, and when it ends: champions, runners-up, third place, Golden Boot, Golden Glove, Best Player, Playmaker, Fair Play, Top Predictor, Fans' Favourite and the Team of the Tournament. A **poster** (1080 × 1350) to share on Telegram |
@@ -81,7 +91,7 @@ any feature; nothing is built for one club only.
 
 ### Admin pages: 12 in all
 
-One page for the school admin, and 11 for the clubs. Each login opens its own dashboard with only the parts it runs:
+One page for the school admin, and 11 for the nine main clubs. Every club on the **Other clubs** page gets one more, `<club>-admin`. Each login opens its own dashboard with only the parts it runs:
 
 | Club | Admin pages | Login and what it runs |
 |---|---|---|
@@ -253,6 +263,8 @@ they pop up like an app's (Android, and iPhone when KCMS is added to the home sc
 web/                        the website (HTML, CSS, JavaScript) - this is what gets hosted
   index.html                login
   home.html                 student home: today, calendar, my clubs, news; and all clubs (home.html#all-clubs)
+  other-clubs.html          the smaller clubs; each opens in club.html like the main ones
+  scholarships.html         scholarships of every club and the school, with the posting form for admins
   me.html                   my progress: points, badges, plans, password
   help.html                 questions and answers, photo credits
   club.html?c=<name>        club page: welcome + Join for visitors, news for members
@@ -280,6 +292,7 @@ supabase/sql/
   18_safety_and_limits.sql      hidden names for the admin, turning accounts off, 10 sport requests a day, challenge times
   19_adjustments.sql           club bans, sport pictures (10 sports), team managers, publishing results, locked projects, candidates by the admin, likes
   20_trace_approval.sql        Trace it: the admin approves each report first, and the problem can be typed
+  21_other_clubs_scholarships.sql  Other clubs, the Scholarships page, and Fix-it reports approved first
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -318,7 +331,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `20_trace_approval.sql` if you already ran `19`), and not `99`. File `16` switches Events on for every club
+   (for example only `21_other_clubs_scholarships.sql` if you already ran `20`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)

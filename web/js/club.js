@@ -24,14 +24,14 @@ const { data: club, error } = await sb.from("clubs").select("*").eq("slug", slug
 
 const isOwnClubAdmin = profile.kind === "club_admin" && club && profile.club_id === club.id;
 renderShell(profile, {
-  active: isOwnClubAdmin ? "view" : "clubs",
-  crumbs: ["Clubs", club?.name ?? "Not found"],
+  active: isOwnClubAdmin ? "view" : club?.is_other && isStudent ? "others" : "clubs",
+  crumbs: [club?.is_other ? "Other clubs" : "Clubs", club?.name ?? "Not found"],
   club: isOwnClubAdmin ? club : null,
 });
 
-const backHref = profile.kind === "school_admin" ? "admin.html#clubs" : HOME_FOR[profile.kind];
+const backHref = profile.kind === "school_admin" ? "admin.html#clubs" : club?.is_other && isStudent ? "other-clubs.html" : HOME_FOR[profile.kind];
 $("#back-link").href = backHref;
-$("#back-link").innerHTML = `${icon("back", 16)} ${isStudent ? "All clubs" : "Back to dashboard"}`;
+$("#back-link").innerHTML = `${icon("back", 16)} ${!isStudent ? "Back to dashboard" : club?.is_other ? "Other clubs" : "All clubs"}`;
 
 // Newer features: tab, label, the file it lives in and its function.
 const MORE_TABS = [
@@ -99,7 +99,7 @@ function bannedPage() {
   $("#club-hero").classList.remove("club");
   $("#club-hero").innerHTML = `<div class="ban-page">${icon("ban", 30)}<h1>You are banned from ${esc(club.name)}</h1>
     <p>You can't open this club, post, comment or vote here. You can still use every other club.</p>
-    <p>Go to this club's admin in person. They can let you back in.</p><a class="btn primary" href="home.html">See the other clubs</a></div>`;
+    <p>Go to this club's admin in person. They can let you back in.</p><a class="btn primary" href="home.html#all-clubs">See all clubs</a></div>`;
   $("#club-tabs").classList.add("hidden");
 }
 

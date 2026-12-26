@@ -56,16 +56,18 @@ export async function showFixit(body, { club, profile }) {
   const { data, error } = await sb.rpc("list_fixit", { cid: club.id });
   if (error) return showError(error, "Could not load the Fix-it board.");
   const reports = data ?? [];
-  const open = reports.filter((r) => r.status !== "fixed")
+  const own = reports.filter((r) => ["pending", "rejected"].includes(r.status));       // only the sender sees these
+  const open = reports.filter((r) => r.status !== "fixed" && !own.includes(r))
     .sort((a, b) => b.me_too - a.me_too || new Date(b.created_at) - new Date(a.created_at));
   const fixed = reports.filter((r) => r.status === "fixed").sort((a, b) => new Date(b.fixed_at) - new Date(a.fixed_at));
   const list = fixFilter === "open" ? open : fixed;
   body.innerHTML = `
     <div class="health-head">
       <div><h2>Fix-it board</h2>
-        <p class="muted">Something broken or dirty? Report it. Tap <b>Me too</b> on problems you've seen, so the worst ones rise to the top.</p></div>
+        <p class="muted">Something broken or dirty? Report it, and it shows here when the campus admin approves it. Tap <b>Me too</b> on problems you've seen, so the worst ones rise to the top.</p></div>
       ${canAct(profile) ? `<button class="btn primary" type="button" data-fix-new>${icon("wrench", 18)} Report a problem</button>` : ""}
     </div>
+    ${own.length ? `<section class="fix-own"><h3>${own.some((r) => r.status === "pending") ? "Waiting for the admin" : "Not approved"}</h3><p class="muted small">Only you see these.</p><div class="fix-list">${own.map((r, i) => fixCardHTML(r, i, profile)).join("")}</div></section>` : ""}
     <div class="tabs-pill" role="tablist" style="margin-bottom:1rem">
       <button type="button" data-fix-filter="open" class="${fixFilter === "open" ? "active" : ""}">Open (${open.length})</button>
       <button type="button" data-fix-filter="fixed" class="${fixFilter === "fixed" ? "active" : ""}">Fixed (${fixed.length})</button>
@@ -105,13 +107,13 @@ function fixCardHTML(r, i, profile) {
       <div class="fix-main">
         <div class="fix-place">${icon("pin", 16)} <b>${esc(r.place)}</b>${r.mine ? `<span class="chip">Yours</span>` : ""}</div>
         <p>${esc(r.description)}</p>
-        ${stepsHTML(r.status)}
+        ${["pending", "rejected"].includes(r.status) ? `<p class="fix-wait"><span class="chip ${r.status === "pending" ? "pending" : "off"}">${r.status === "pending" ? "Waiting" : "Not approved"}</span> ${esc(r.admin_note ?? "")}</p>` : stepsHTML(r.status)}
         ${fixPhotosHTML(r.photos)}
-        <small class="muted">Reported ${timeAgo(r.created_at)}${r.status === "fixed" ? `, fixed ${timeAgo(r.fixed_at)}` : r.status !== "new" ? `, updated ${timeAgo(r.updated_at)}` : ""}${r.me_too ? ` · ${r.me_too} ${r.me_too === 1 ? "other student" : "others"} too` : ""}</small>
+        <small class="muted">Reported ${timeAgo(r.created_at)}${r.status === "fixed" ? `, fixed ${timeAgo(r.fixed_at)}` : ["seen", "fixing"].includes(r.status) ? `, updated ${timeAgo(r.updated_at)}` : ""}${r.me_too ? ` · ${r.me_too} ${r.me_too === 1 ? "other student" : "others"} too` : ""}</small>
       </div>
       <div class="fix-actions">
-        ${!r.mine && r.status !== "fixed" && canAct(profile) ? `<button class="btn small ${r.i_me_too ? "primary" : ""}" type="button" data-fix-metoo="${r.id}" aria-pressed="${r.i_me_too}">Me too</button>` : ""}
-        ${r.mine && r.status === "new" ? `<button class="btn small" type="button" data-fix-withdraw="${r.id}">Withdraw</button>` : ""}
+        ${!r.mine && ["new", "seen", "fixing"].includes(r.status) && canAct(profile) ? `<button class="btn small ${r.i_me_too ? "primary" : ""}" type="button" data-fix-metoo="${r.id}" aria-pressed="${r.i_me_too}">Me too</button>` : ""}
+        ${r.mine && ["pending", "new", "rejected"].includes(r.status) ? `<button class="btn small" type="button" data-fix-withdraw="${r.id}">${r.status === "rejected" ? "Delete" : "Withdraw"}</button>` : ""}
       </div>
     </article>`;
 }
@@ -145,7 +147,7 @@ function reportDialog(club, done) {
       const { error } = await sb.from("fixit_reports").insert({ club_id: club.id, place, description });
       if (error) return form.showError(/Daily limit/.test(error.message) ? "You can send 5 reports a day. Try again tomorrow." : "Could not send the report. Please try again.");
       form.close();
-      toast("Report sent. Thank you!");
+      toast("Sent. The campus admin checks it, then everyone can see it.");
       fixFilter = "open";
       done();
     });

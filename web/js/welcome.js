@@ -4,10 +4,11 @@ import { artHTML } from "./art.js";
 import { calm } from "./live.js";
 
 const PAGES = (name) => [
-  ["mark", `Welcome, ${name}`, "KCMS is where the nine clubs of Kallamino live. Here is a quick look, it takes less than a minute."],
+  ["mark", `Welcome, ${name}`, "KCMS is where the clubs of Kallamino live. Here is a quick look, it takes less than a minute."],
   ["calendar", "Start with Today", "Your home page shows what is open right now: a vote, a challenge, an event. The ring fills up as you do them."],
   ["sport", "Join clubs", "Open a club, look around, and press Join this club. Then you can take part in everything it does."],
   ["map", "Trace it", "Trash, no recycle bin, no soap? Tap the place on the 3D map, describe it, and the Health & Campus Club gets it."],
+  ["girls", "Scholarships", "Clubs and the school post them on one page. Save one and you get a reminder before it closes."],
   ["lock", "Your privacy", "Votes are secret, and you can hide your name on posts. Points and badges are only for you to see."],
 ];
 export function maybeWelcome(profile, { force = false } = {}) {

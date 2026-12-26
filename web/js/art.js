@@ -6,7 +6,9 @@ export const artCss = (name, big = false) => (name ? `url("${at(name, big)}")` :
 export const artHTML = (name, { big = false, cls = "", eager = false } = {}) => (name ? `<img class="art ${cls}" src="img/3d/${name}${big ? "-l" : ""}.webp" alt="" width="${big ? 520 : 256}" height="${big ? 520 : 256}" ${eager ? "" : 'loading="lazy"'} decoding="async" draggable="false">` : "");
 
 const CLUB = { "mini-media-art": "art", "charity-adikha-flet": "charity", "health-campus": "health", girls: "girls", sport: "sport", "science-innovation": "science", "civics-ethics": "civics", "young-explorer": "explorer", "english-learning": "english" };
-export const clubArt = (slug) => CLUB[slug] ?? "mark";
+// Other clubs have no object of their own: one that fits the name, or the KCMS mark.
+const LIKE = [[/chess/, "chess"], [/math|physic|chem|bio|stem/, "science"], [/philo|think|idea/, "bulb"], [/music|sing|drama|debate|radio/, "mic"], [/photo|film|video/, "camera"], [/code|robot|tech|\bict\b/, "gear"], [/read|book|language/, "english"], [/dance|draw|paint/, "art"], [/volley/, "volleyball"], [/basket/, "basketball"]];
+export const clubArt = (slug) => CLUB[slug] ?? LIKE.find(([re]) => re.test(slug ?? ""))?.[1] ?? "mark";
 // The object beside the heading of each part of a club.
 export const TAB_ART = {
   events: "calendar", sports: "basketball", matches: "sport", tables: "list", teams: "sport", stats: "trophy", predict: "bulb", requests: "clock",

@@ -24,7 +24,7 @@ export const FEATURES = [
   { key: "campaigns", label: "Campaigns", hint: "Cleanup days and tree planting with sign-up, attendance and top helpers" },
   { key: "tips", label: "Tip of the week", hint: "Short health tips on styled text cards (no photos)" },
   { key: "rolemodels", label: "Role models", hint: "Interviews with women and girls students can look up to: one photo and their answers" },
-  { key: "scholarships", label: "Scholarships", hint: "Scholarship posters with deadlines; students save them and get reminders" },
+  { key: "scholarships", label: "Scholarships", hint: "The club's own page of scholarships, like the Girls Club has. Every club can post on the school's Scholarships page without this" },
   { key: "football", label: "Football", hint: "Teams, players, competitions (league, knockout, groups), fixtures, line-ups sent by each team's manager, results with goals, cards and ratings, tables and stats" },
   { key: "facilities", label: "Field & equipment", hint: "Students ask to use the field or borrow equipment; the admin approves. No double bookings" },
   { key: "ideas", label: "Ideas & polls", hint: "Students share ideas and suggestions, support each other's and comment; the admin runs polls and shows what was done" },
@@ -401,6 +401,7 @@ const ICON_PATHS = {
   table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9 9.5v10"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   shirt: '<path d="M8 3.5 3.5 6.5 5.5 10l2-1v11.5h9V9l2 1 2-3.5L16 3.5c-.5 1.5-2 2.5-4 2.5S8.5 5 8 3.5z"/>',
+  gridPlus: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/>',
   cap: '<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.5 3.4 2.2 5.5 2.2s4-.7 5.5-2.2v-5M21.5 9v5"/>',
   shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   bookmark: '<path d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>',
@@ -542,13 +543,16 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
     student: [
       { key: "home", href: "home.html", icon: "home", label: "Home" },
       { key: "clubs", href: "home.html#all-clubs", icon: "grid", label: "Clubs" },
+      { key: "others", href: "other-clubs.html", icon: "gridPlus", label: "Other clubs" },
       { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
+      { key: "scholarships", href: "scholarships.html", icon: "cap", label: "Scholarships" },
       { key: "me", href: "me.html", icon: "user", label: "Me" },
     ],
     club_admin: [
       { key: "dashboard", href: "club-admin.html", icon: "home", label: "Dashboard" },
       { key: "view", href: club ? `club.html?c=${encodeURIComponent(club.slug)}` : "club.html", icon: "eye", label: "Club page" },
       { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
+      { key: "scholarships", href: "scholarships.html", icon: "cap", label: "Scholarships" },
     ],
     school_admin: [
       { key: "dashboard", href: "admin.html", icon: "home", label: "Dashboard" },
@@ -556,6 +560,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
       { key: "people", href: "admin.html#people", icon: "users", label: "People" },
       { key: "news", href: "admin.html#news", icon: "megaphone", label: "News" },
       { key: "map", href: "campus.html", icon: "pin", label: "Trace it" },
+      { key: "scholarships", href: "scholarships.html", icon: "cap", label: "Scholarships" },
     ],
   }[profile.kind] ?? [];
 
@@ -592,7 +597,7 @@ export function renderShell(profile, { active = "", crumbs = [], club = null } =
       </header>
       <main class="content" id="content"></main>
     </div>
-    <nav class="bottom-nav"><i class="nav-pill" aria-hidden="true"></i>${navLinks}</nav>`;
+    <nav class="bottom-nav ${items.length > 5 ? "six" : ""}"><i class="nav-pill" aria-hidden="true"></i>${navLinks}</nav>`;
 
   // Move the page's own markup into the content area.
   const page = $("#page");

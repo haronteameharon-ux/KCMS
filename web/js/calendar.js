@@ -15,7 +15,7 @@ export async function loadCalendar(from, to) {
   const rows = await must(sb.rpc("school_calendar", { p_from: from, p_to: to }));
   return (rows ?? []).map((r) => ({ ...r, day: dayOf(r.at) }));
 }
-export const calLink = (r) => `club.html?c=${encodeURIComponent(r.club_slug)}#${r.tab}`;
+export const calLink = (r) => r.tab === "page" ? `scholarships.html?s=${r.ref}` : `club.html?c=${encodeURIComponent(r.club_slug)}#${r.tab}`;
 
 export function calRowHTML(r, i = 0) {
   return `<li class="cal-row" style="${clubStyle({ color: r.color })};--i:${i}">

@@ -51,7 +51,8 @@ you saw.
 - [ ] The Campus admin gets a notification with the place and the text, and sees who sent it;
       another student can't see it yet. After **Approve** they see it without the name, and can press **Me too**.
 - [ ] The Campus admin presses **Fixed**: the student is told, and the pin leaves everyone's map.
-- [ ] Fix-it: a report moves Seen → Fixing → Fixed with before/after photos. The student
+- [ ] Fix-it: a student reports a problem; another student can't see it until the Campus admin presses **Approve**.
+- [ ] Fix-it: an approved report moves Seen → Fixing → Fixed with before/after photos. The student
       is told at each step.
 - [ ] Clean areas: scores saved for this week show in the ranking.
 - [ ] Campaigns: a student signs up, the admin ticks who came, the top helpers update.
@@ -63,6 +64,15 @@ you saw.
 - [ ] A student suggests someone; the admin sees the name but not who suggested it.
 - [ ] Scholarships: post one with a deadline 5 days away. A student taps **Save** and gets
       "5 days left to apply" (if pg_cron is on, the next morning; otherwise when she opens the tab).
+
+## 5b2. Scholarships and Other clubs
+
+- [ ] As a club admin, open **Scholarships → New scholarship**: your club is filled in. Choose **Only members of the club**, post.
+      A member sees it, another student doesn't.
+- [ ] As the school admin, post one for the **Whole school**: every student sees it and gets a notification.
+- [ ] As the Girls admin, post one with **Both pages**: it shows on the Girls Club page and on Scholarships.
+- [ ] As the school admin, **Clubs → Other clubs → Add** a club, then press its **+** to make the admin login.
+      Students find it under **Other clubs**, not under Clubs, and can ask to join.
 
 ## 5c. Sport Club
 

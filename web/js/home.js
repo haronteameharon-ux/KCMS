@@ -2,14 +2,15 @@
 // "Clubs" in the menu shows the second view of this same page (#all-clubs).
 import {
   sb, $, $$, esc, requireUser, renderShell, setActiveNav, displayName, showError, emptyHTML,
-  announcementHTML, clubStyle, icon, FEATURES, featureName, cacheGet, cacheSet,
+  announcementHTML, clubStyle, icon, cacheGet, cacheSet,
 } from "./core.js";
 import { leadStoryHTML, storyHTML, orderStories, NEWS_NAME } from "./news.js";
 import { photoHTML, coverOf } from "./photos.js";
+import { clubCard, clubHit } from "./club-card.js";
 import { countUp, ringHTML, num, weather, rememberCard, liveChip, slideIn, calm } from "./live.js";
 import { mountCalendar } from "./calendar.js";
 import { timeLeft, plural } from "./kit.js";
-import { artHTML, clubArt, DO_ART } from "./art.js";
+import { artHTML, DO_ART } from "./art.js";
 import { maybeWelcome } from "./welcome.js";
 
 const SCHOOL_AT = [13.49, 39.47];                       // Mekelle, for the weather
@@ -55,7 +56,7 @@ addEventListener("popstate", () => showView());
 // ---------------------------------------------------------------- Loading
 async function load() {
   const [clubsRes, mineRes, countsRes, newsRes, storiesRes, todoRes] = await Promise.all([
-    sb.from("clubs").select("id, slug, name, tagline, description, color, features, cover").order("sort_order").order("name"),
+    sb.from("clubs").select("id, slug, name, tagline, description, color, features, cover, is_other").order("sort_order").order("name"),
     sb.from("memberships").select("club_id, status").eq("user_id", profile.id),
     sb.rpc("club_counts"),
     // The database only returns school news + news of clubs I belong to.
@@ -147,26 +148,12 @@ async function later() {
 }
 
 // ---------------------------------------------------------------- Clubs
-const WORDS = (c) => (c.features ?? []).filter((f) => f !== "events" && FEATURES.some((x) => x.key === f)).map((f) => featureName(f, c));
-function clubCard(club, { row = false } = {}) {
-  const status = mine.get(club.id), n = counts.get(club.id) ?? 0;
-  return `
-    <a class="club-card" data-grow="${esc(club.slug)}" href="club.html?c=${encodeURIComponent(club.slug)}" style="${clubStyle(club)}">
-      ${photoHTML(coverOf(club.slug, club.cover), { sizes: row ? "260px" : "(min-width: 1100px) 340px, (min-width: 640px) 45vw, 92vw", max: 960, alt: "" })}${artHTML(clubArt(club.slug))}
-      <div class="club-in">
-        <h3>${esc(club.name)}</h3>
-        <p>${esc(club.tagline || WORDS(club).slice(0, 3).join(", ") || club.description)}</p>
-        <div class="bottom">
-          <span class="chip light">${icon("users", 13)} ${plural(n, "member")}</span>
-          ${status === "approved" ? `<span class="chip dark">${icon("check", 13)} Member</span>` : status === "pending" ? `<span class="chip pending">Waiting for approval</span>` : ""}
-        </div>
-      </div>
-    </a>`;
-}
+const cardOf = (c, o = {}) => clubCard(c, { ...o, status: mine.get(c.id), members: counts.get(c.id) ?? 0 });
+const mainClubs = () => clubs.filter((c) => !c.is_other);          // the others have a page of their own
 function renderClubs() {
   const q = $("#club-search").value.trim().toLowerCase();
-  const list = clubs.filter((c) => (filter === "all" || (filter === "mine") === mine.has(c.id)) && (!q || `${c.name} ${c.tagline} ${c.description} ${WORDS(c).join(" ")}`.toLowerCase().includes(q)));
-  $("#club-grid").innerHTML = list.length ? list.map((c) => clubCard(c)).join("")
+  const list = mainClubs().filter((c) => (filter === "all" || (filter === "mine") === mine.has(c.id)) && clubHit(c, q));
+  $("#club-grid").innerHTML = list.length ? list.map((c) => cardOf(c)).join("")
     : emptyHTML(q ? "No club matches your search." : filter === "mine" ? "You haven't joined a club yet. Press All and look around." : filter === "new" ? "You're in every club!" : "No clubs yet.", q ? "search" : "mark");
 }
 $("#club-search").addEventListener("input", renderClubs);
@@ -197,15 +184,15 @@ function renderStories() {
 function render() {
   if (todo) drawToday(todo);
   renderStories();
-  const myClubs = clubs.filter((c) => mine.get(c.id) === "approved"), others = clubs.filter((c) => !mine.has(c.id));
+  const myClubs = clubs.filter((c) => mine.get(c.id) === "approved"), others = mainClubs().filter((c) => !mine.has(c.id));
   $("#my-clubs-section").classList.toggle("hidden", !myClubs.length);
-  $("#my-clubs").innerHTML = myClubs.map((c) => clubCard(c, { row: true })).join("");
+  $("#my-clubs").innerHTML = myClubs.map((c) => cardOf(c, { row: true })).join("");
   $("#more-clubs-section").classList.toggle("hidden", !others.length);
   $("#more-title").textContent = myClubs.length ? "Clubs you could join" : "Pick a club";
   $("#more-clubs").innerHTML = others.slice(0, 5).map((c) => `
     <a data-grow="${esc(c.slug)}" href="club.html?c=${encodeURIComponent(c.slug)}" style="${clubStyle(c)}"><span class="mini-ph">${photoHTML(coverOf(c.slug, c.cover), { sizes: "72px", max: 360, alt: "" })}</span>
       <span class="who-col"><strong>${esc(c.name)}</strong><span>${plural(counts.get(c.id) ?? 0, "member")}</span></span>${icon("next", 18)}</a>`).join("");
-  $("#clubs-line").textContent = `${plural(clubs.length, "club")} at Kallamino. You're in ${myClubs.length || "none yet"}.`;
+  $("#clubs-line").textContent = `${plural(mainClubs().length, "club")} at Kallamino. You're in ${myClubs.filter((c) => !c.is_other).length || "none yet"}.`;
   renderClubs();
 
   $("#news-count").textContent = news.length ? `${news.length} latest` : "";

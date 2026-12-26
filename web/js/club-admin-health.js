@@ -4,6 +4,7 @@
 import { sb, $, $$, esc, icon, toast, busy, showError, emptyHTML, openDialog, canRun, randomId, timeAgo } from "./core.js";
 import { preparePhoto, upload, remove } from "./media.js";
 import { PLACE_NAMES } from "./campus-places.js";
+import { act, must, formDialog } from "./kit.js";
 import { TEXT_BACKGROUNDS, TEXT_FONTS, textCardHTML } from "./showcase.js";
 import { refreshMeters } from "./club-admin-features.js";
 import { stepsHTML, fixPhotosHTML, openPhoto, mondayISO, weekLabel, rankClasses, todayISO, campaignKind } from "./health.js";
@@ -51,27 +52,28 @@ async function loadFixit() {
   }
   const { data, error } = await sb.rpc("list_fixit", { cid: club.id });
   if (error) return showError(error, "Could not load the Fix-it board.");
-  reports = (data ?? []).sort((a, b) => (a.status === "fixed") - (b.status === "fixed") || b.me_too - a.me_too || new Date(b.created_at) - new Date(a.created_at));
+  reports = (data ?? []).sort((a, b) => (b.status === "pending") - (a.status === "pending") || (["fixed", "rejected"].includes(a.status)) - (["fixed", "rejected"].includes(b.status)) || b.me_too - a.me_too || new Date(b.created_at) - new Date(a.created_at));
   const el = $("#fixit-admin");
-  const open = reports.filter((r) => r.status !== "fixed").length;
+  const open = reports.filter((r) => ["new", "seen", "fixing"].includes(r.status)).length, waiting = reports.filter((r) => r.status === "pending").length, asked = (r) => ["pending", "rejected"].includes(r.status);
   el.innerHTML = `
-    <div class="panel-head"><h2>Fix-it board</h2><span class="chip">${open} open</span></div>
-    <p class="muted small">Move each report along as you work on it. Students who reported it (and said Me too) get a notification. Before and after photos count toward your weekly photos.</p>
+    <div class="panel-head"><h2>Fix-it board</h2><div class="tools">${waiting ? `<span class="chip pending">${waiting} to check</span>` : ""}<span class="chip">${open} open</span></div></div>
+    <p class="muted small">Students see a report only after you approve it. Then move it along as you work on it. Students who reported it (and said Me too) get a notification. Before and after photos count toward your weekly photos.</p>
     <div class="list">${reports.length ? reports.map((r) => `
       <div class="row-item fix-admin-row ${r.status}" data-fix="${r.id}">
         <div class="who-col">
           <strong>${icon("pin", 14)} ${esc(r.place)}${r.me_too ? ` <span class="chip">${r.me_too + 1} people</span>` : ""}</strong>
           <span>${esc(r.description)}</span>
           <span class="muted small">by ${esc(r.reporter ?? "a student")}${r.reporter_grade ? ` (${esc(r.reporter_grade)})` : ""}, ${timeAgo(r.created_at)}</span>
-          ${stepsHTML(r.status)}
+          ${asked(r) ? `<span class="fix-wait"><span class="chip ${r.status === "pending" ? "pending" : "off"}">${r.status === "pending" ? "Waiting" : "Not approved"}</span> ${esc(r.admin_note ?? "")}</span>` : stepsHTML(r.status)}
           ${fixPhotosHTML(r.photos)}
         </div>
-        <div class="actions fix-admin-actions">
+        <div class="actions fix-admin-actions">${asked(r) ? `
+          <button class="btn small primary" type="button" data-fix-ok>${icon("check", 15)} Approve</button>${r.status === "pending" ? `<button class="btn small" type="button" data-fix-no>Don't approve</button>` : ""}` : `
           <div class="tabs-pill small" role="group" aria-label="Status">
             ${["seen", "fixing", "fixed"].map((s) => `<button type="button" data-status="${s}" class="${r.status === s ? "active" : ""}" aria-pressed="${r.status === s}">${s === "seen" ? "Seen" : s === "fixing" ? "Fixing" : "Fixed"}</button>`).join("")}
           </div>
           <label class="btn small">${icon("image", 14)} Before<input type="file" accept="image/*" data-photo-kind="before" hidden></label>
-          <label class="btn small">${icon("image", 14)} After<input type="file" accept="image/*" data-photo-kind="after" hidden></label>
+          <label class="btn small">${icon("image", 14)} After<input type="file" accept="image/*" data-photo-kind="after" hidden></label>`}
           <button class="icon-btn danger" type="button" data-del-fix aria-label="Delete report" title="Delete">${icon("trash", 17)}</button>
         </div>
       </div>`).join("") : emptyHTML("No reports yet.")}</div>`;
@@ -80,6 +82,9 @@ async function loadFixit() {
     if (e.target.closest("[data-photo]")) return openPhoto(e.target.closest("[data-photo]").dataset.photo);
     const row = e.target.closest("[data-fix]"); if (!row) return;
     const r = reports.find((x) => String(x.id) === row.dataset.fix);
+    if (e.target.closest("[data-fix-ok]")) return act(e.target.closest("[data-fix-ok]"), async () => { await must(sb.from("fixit_reports").update({ status: "new" }).eq("id", r.id)); await loadFixit(); }, "Approved. Everyone can see it now.");
+    if (e.target.closest("[data-fix-no]")) return formDialog({ title: "Don't approve this report?", submitLabel: "Don't approve", intro: "Nobody else will see it. The student who sent it is told.", fields: [{ name: "note", label: "Why?", max: 200, placeholder: "It is already fixed" }],
+      onSubmit: async (v) => { await must(sb.from("fixit_reports").update({ status: "rejected", admin_note: v.note }).eq("id", r.id)); toast("Not approved. The student was told."); await loadFixit(); } });
     const st = e.target.closest("[data-status]");
     if (st) {
       const status = st.dataset.status === r.status ? (r.status === "fixed" ? "fixing" : r.status === "fixing" ? "seen" : "new") : st.dataset.status;

@@ -27,6 +27,15 @@ export async function initGirlsAdmin(theClub, theProfile, mount) {
   if (target && mount.contains(target)) target.scrollIntoView();
 }
 
+// Photos left this week. On the dashboard this also draws the meters again.
+async function loadQuota() {
+  if (document.getElementById("meters")) { const m = await refreshMeters(); if (m?.quota) quota = m.quota; return; }
+  const { data } = await sb.rpc("my_image_quota");
+  if (data?.[0]) quota = { used: Number(data[0].used), weekly_limit: Number(data[0].weekly_limit) };
+}
+// The Scholarships page uses the same form. The school admin has no club.
+export async function initScholarshipPost(theClub, theProfile) { club = theClub; profile = theProfile; await loadQuota(); }
+
 // ------------------------------------------------------------------
 // One-photo picker (required) and upload
 // ------------------------------------------------------------------
@@ -60,7 +69,7 @@ function photoPicker(form, { current = null, label = "Photo", hint = "" } = {}) 
 }
 
 async function uploadPrepared(p, prefix) {
-  const folder = `club/${club.id}/${prefix}-${randomId()}`;
+  const folder = `${club ? `club/${club.id}` : "school"}/${prefix}-${randomId()}`;
   const ext = p.full.type === "image/webp" ? "webp" : "jpg";
   const full = await upload(`${folder}/full.${ext}`, p.full.blob);
   try {
@@ -88,10 +97,10 @@ async function saveWithPhoto({ table, row, values, photo, prefix }) {
     }
     const { error } = row
       ? await sb.from(table).update(values).eq("id", row.id)
-      : await sb.from(table).insert({ ...values, club_id: club.id });
+      : await sb.from(table).insert({ club_id: club?.id ?? null, ...values });
     if (error) throw error;
     if (row && up) await remove([row.photo_path, row.photo_thumb_path]).catch(() => {});
-    if (up) { const m = await refreshMeters(); if (m?.quota) quota = m.quota; }
+    if (up) await loadQuota();
   } catch (err) {
     if (up) await remove([up.full, up.thumb]).catch(() => {});
     throw err;
@@ -236,7 +245,7 @@ async function loadScholarships(mode) {
     sb.rpc("scholarship_save_counts", { cid: club.id }),
   ]);
   if (sRes.error) return showError(sRes.error, "Could not load scholarships.");
-  const scholarships = (sRes.data ?? []).filter((s) => ((s.kind ?? "scholarship") !== "scholarship") === opp);
+  const scholarships = (sRes.data ?? []).filter((s) => s.place !== "page" && ((s.kind ?? "scholarship") !== "scholarship") === opp);
   const saveCounts = new Map((cRes.data ?? []).map((c) => [c.scholarship_id, Number(c.saves)]));
   const el = $(opp ? "#opportunities-admin" : "#scholarships-admin");
   const open = scholarships.filter((s) => s.deadline === null || daysLeft(s.deadline) >= 0);
@@ -245,7 +254,7 @@ async function loadScholarships(mode) {
     <div class="row-item">
       <span class="story-thumb"><img src="${esc(publicUrl(s.photo_thumb_path))}" alt="" loading="lazy"></span>
       <div class="who-col"><strong>${esc(s.title)}</strong>
-        <span>${deadlineChip(s.deadline)} ${s.provider ? esc(s.provider) + " · " : ""}${saveCounts.get(s.id) ?? 0} saved</span></div>
+        <span>${deadlineChip(s.deadline)} ${s.provider ? esc(s.provider) + " · " : ""}${saveCounts.get(s.id) ?? 0} saved${s.place === "both" ? " · Also on the Scholarships page" : ""}</span></div>
       <div class="actions">
         <button class="icon-btn" data-edit-sch="${s.id}" title="Edit" aria-label="Edit ${esc(s.title)}">${icon("edit", 17)}</button>
         <button class="icon-btn danger" data-del-sch="${s.id}" title="Delete" aria-label="Delete ${esc(s.title)}">${icon("trash", 17)}</button>
@@ -254,7 +263,7 @@ async function loadScholarships(mode) {
   el.innerHTML = `
     <div class="panel-head"><h2>${opp ? "Classes & competitions" : "Scholarships"}</h2>
       <div class="tools"><button class="btn small primary" data-new-sch>${icon("plus", 15)} ${opp ? "New post" : "New scholarship"}</button></div></div>
-    <p class="muted small">${opp ? "Online classes, olympiads and contests: the poster, the details and the link. Students who save one get reminders 7 days and 1 day before the deadline." : "Post the poster and the details. Check every scholarship is real before posting: a real one never asks students to pay to apply. Students who save one get reminders 7 days and 1 day before the deadline."}</p>
+    <p class="muted small">${opp ? "Online classes, olympiads and contests: the poster, the details and the link. Students who save one get reminders 7 days and 1 day before the deadline." : "Post the poster and the details. Check every scholarship is real before posting: a real one never asks students to pay to apply. Students who save one get reminders 7 days and 1 day before the deadline. For each one you choose if it also shows on the school's Scholarships page."}</p>
     <div class="list">${open.length ? open.map(row).join("") : emptyHTML("Nothing open. Members get a notification when you post one.")}</div>
     ${closed.length ? `<details style="margin-top:1rem"><summary class="muted" style="cursor:pointer;font-weight:650">Closed (${closed.length})</summary>
       <p class="hint">Delete closed ones to free storage.</p><div class="list">${closed.map(row).join("")}</div></details>` : ""}`;
@@ -275,21 +284,31 @@ async function loadScholarships(mode) {
   };
 }
 
-function scholarshipDialog(s = null, mode = "scholarship") {
-  const opp = mode === "opportunity";
+// page = { clubs, done } when it is opened from the Scholarships page.
+export function scholarshipDialog(s = null, mode = "scholarship", page = null) {
+  const opp = mode === "opportunity", school = !club, own = !school && canRun(profile, club, "scholarships");
+  const girls = !page;                                    // the club's own page speaks to girls
+  const place = s?.place ?? (page ? "page" : "club"), who = s?.audience ?? "all";
+  const pick = (id, name, label, options, value, hint = "") => `<div class="field" style="margin-top:.95rem"><label for="${id}">${label}</label><select id="${id}" name="${name}">${options.map(([k, l]) => `<option value="${k}" ${String(k) === String(value) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${hint ? `<p class="hint">${hint}</p>` : ""}</div>`;
+  const labelHTML = opp ? "" : `
+      ${school ? pick("sc-club", "club_id", "Which club is it for?", [["", "Whole school"], ...page.clubs.map((c) => [c.id, c.name])], s?.club_id ?? "") : page ? `<p class="sch-for">${icon("users", 16)} <span>For <b>${esc(club.name)}</b>. Students see this name on the post.</span></p>` : ""}
+      ${own ? pick("sc-place", "place", "Where does it show?", [["club", `${club.name} page only`], ["both", "Both pages"], ["page", "Scholarships page only"]], place) : ""}
+      <div data-who>${pick("sc-aud", "audience", "Who can see it?", [["all", "Everyone"], ["members", "Only members of the club"]], who)}</div>`;
   if (!s && photosLeft() < 1) return toast("This needs a poster, and you've used this week's photos. They reset on Monday.", "error");
   const v = s ?? { title: "", provider: "", benefit: "", who_for: "", grades: "", deadline: "", how_to_apply: "", documents: "", link: "", contact: "" };
   const form = openDialog({
     title: opp ? (s ? "Edit" : "New class or competition") : s ? "Edit scholarship" : "New scholarship",
     submitLabel: s ? "Save" : opp ? "Post" : "Post scholarship",
     body: `
-      <div class="field photo-pick"></div>
+      ${page ? labelHTML : ""}
+      <div class="field photo-pick" ${page ? 'style="margin-top:.95rem"' : ""}></div>
+      ${page ? "" : labelHTML}
       ${opp ? `<div class="field" style="margin-top:.95rem"><label for="sc-kind">Kind</label><select id="sc-kind" name="kind">${OPP_KINDS.map(([k, l]) => `<option value="${k}" ${s?.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
       <div class="field" style="margin-top:.95rem"><label for="sc-title">Name</label>
-        <input id="sc-title" name="title" maxlength="120" value="${esc(v.title)}" placeholder="${opp ? "National AI Olympiad" : "Girls in Science Award"}" required></div>
+        <input id="sc-title" name="title" maxlength="120" value="${esc(v.title)}" placeholder="${opp ? "National AI Olympiad" : girls ? "Girls in Science Award" : "Mastercard Foundation Scholars"}" required></div>
       <div class="row two" style="margin-top:.95rem">
         <div class="field"><label for="sc-provider">From (optional)</label><input id="sc-provider" name="provider" maxlength="120" value="${esc(v.provider)}" placeholder="Mekelle University"></div>
-        <div class="field"><label for="sc-benefit">${opp ? "What you get (optional)" : "What she gets (optional)"}</label><input id="sc-benefit" name="benefit" maxlength="150" value="${esc(v.benefit)}" placeholder="${opp ? "Certificate, and a place on the national team" : "Full tuition and a laptop"}"></div>
+        <div class="field"><label for="sc-benefit">${opp || !girls ? "What you get (optional)" : "What she gets (optional)"}</label><input id="sc-benefit" name="benefit" maxlength="150" value="${esc(v.benefit)}" placeholder="${opp ? "Certificate, and a place on the national team" : "Full tuition and a laptop"}"></div>
       </div>
       <div class="row two" style="margin-top:.95rem">
         <div class="field"><label for="sc-grades">Grades (optional)</label><input id="sc-grades" name="grades" maxlength="40" value="${esc(v.grades)}" placeholder="Grade 11 and 12"></div>
@@ -297,13 +316,13 @@ function scholarshipDialog(s = null, mode = "scholarship") {
           <small class="hint" style="margin:.2rem 0 0">Leave empty if there's no deadline.</small></div>
       </div>
       <div class="field" style="margin-top:.95rem"><label for="sc-who">Who can apply (optional)</label>
-        <textarea id="sc-who" name="who_for" maxlength="400" style="min-height:70px" placeholder="${opp ? "Grade 9 to 12 students who know some Python" : "Girls with a grade 10 average of 80% or more who want to study science"}">${esc(v.who_for)}</textarea></div>
+        <textarea id="sc-who" name="who_for" maxlength="400" style="min-height:70px" placeholder="${opp ? "Grade 9 to 12 students who know some Python" : girls ? "Girls with a grade 10 average of 80% or more who want to study science" : "Grade 12 students with an average of 85% or more"}">${esc(v.who_for)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-docs">Documents needed, one per line (optional)</label>
         <textarea id="sc-docs" name="documents" maxlength="1000" style="min-height:80px" placeholder="Grade 10 report card&#10;Letter from the school director&#10;Passport photo">${esc(v.documents)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-how">How to apply (optional)</label>
         <textarea id="sc-how" name="how_to_apply" maxlength="2000" style="min-height:80px" placeholder="Fill in the form online, or bring the documents to the club room">${esc(v.how_to_apply)}</textarea></div>
       <div class="field" style="margin-top:.95rem"><label for="sc-contact">Questions to (optional)</label>
-        <input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="${opp ? "Mr. Dawit, ICT lab" : "Ms. Tirhas, Girls Club room"}"></div>
+        <input id="sc-contact" name="contact" maxlength="150" value="${esc(v.contact)}" placeholder="${opp ? "Mr. Dawit, ICT lab" : girls ? "Ms. Tirhas, Girls Club room" : "Mr. Dawit, library"}"></div>
       <section class="sch-link-box">
         <h3>${icon("link", 16)} Link</h3>
         <div class="field"><label for="sc-link" class="sr-only">Link</label>
@@ -315,6 +334,9 @@ function scholarshipDialog(s = null, mode = "scholarship") {
   });
   const photo = photoPicker(form, { current: s?.photo_thumb_path, label: "Poster", hint: "A photo of the poster or flyer." });
   form.addEventListener("input", () => form.showError(""));
+  // "Only members" needs a club, and a post that is not only on the club's own page.
+  const syncWho = () => { const box = $("[data-who]", form); if (box) box.hidden = (school && !form.club_id.value) || form.place?.value === "club"; };
+  form.addEventListener("change", syncWho); syncWho();
   // Show where the Apply button will go, so a typo is easy to spot.
   const linkCheck = $(".sch-link-check", form);
   const showLink = () => {
@@ -332,6 +354,11 @@ function scholarshipDialog(s = null, mode = "scholarship") {
     for (const k of ["title", "provider", "benefit", "who_for", "grades", "how_to_apply", "documents", "link", "contact"]) values[k] = form[k].value.trim();
     values.deadline = form.deadline.value || null;
     if (opp) values.kind = form.kind.value;
+    else {
+      values.place = form.place?.value ?? place;
+      values.audience = $("[data-who]", form).hidden ? "all" : form.audience.value;
+      if (school) values.club_id = form.club_id.value ? Number(form.club_id.value) : null;
+    }
     if (!s && !photo.prepared) return form.showError("Add the poster.");
     if (values.title.length < 2) return form.showError("Give it a name.");
     if (values.link && !/^https?:\/\/\S+$/i.test(values.link)) return form.showError("The link must start with https://");
@@ -340,8 +367,8 @@ function scholarshipDialog(s = null, mode = "scholarship") {
       try { await saveWithPhoto({ table: "scholarships", row: s, values, photo, prefix: "scholarship" }); }
       catch (err) { return form.showError("Could not save. " + friendly(err)); }
       form.close();
-      toast(s ? "Saved" : "Posted. Members get a notification.");
-      loadScholarships(mode);
+      toast(s ? "Saved" : page || values.place === "both" ? (values.audience === "all" ? "Posted. Every student gets a notification." : "Posted. The members get a notification.") : "Posted. Members get a notification.");
+      page ? page.done() : loadScholarships(mode);
     });
   });
 }

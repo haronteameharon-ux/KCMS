@@ -190,8 +190,7 @@ function wireRuns(form) {
 }
 
 function renderClubs() {
-  $("#club-list").innerHTML = clubs.length
-    ? clubs.map((c) => {
+  const row = (c) => {
         const n = counts.get(c.id) ?? { members: 0, pending: 0 };
         const admins = clubAdminsOf(c.id), missing = missingLogins(c);
         return `
@@ -218,8 +217,12 @@ function renderClubs() {
               <a class="icon-btn" href="club.html?c=${encodeURIComponent(c.slug)}" title="See club page" aria-label="See club page">${icon("eye", 18)}</a>
             </div>
           </div>`;
-      }).join("")
-    : emptyHTML("No clubs yet. Press “Add club” to create the first one.");
+      };
+  const main = clubs.filter((c) => !c.is_other), others = clubs.filter((c) => c.is_other);
+  $("#club-list").innerHTML = main.length ? main.map(row).join("") : emptyHTML("No clubs yet. Press “Add club” to create the first one.");
+  $("#other-list").innerHTML = `<div class="panel-head others-head"><h3>Other clubs</h3><div class="tools"><span class="chip">${others.length}</span><button type="button" class="btn small" data-add-other>${icon("plus", 15)} Add</button></div></div>
+    <p class="muted small">Smaller clubs, on a page of their own in the students' menu. They work like the main clubs.</p>
+    <div class="list">${others.length ? others.map(row).join("") : emptyHTML("None yet.")}</div>`;
   const made = clubs.reduce((n, c) => n + clubAdminsOf(c.id).filter((a) => !a.is_disabled).length, 0), left = clubs.reduce((n, c) => n + missingLogins(c).length, 0);
   $("#logins-line").textContent = !clubs.length || !peopleReady ? "" : left ? `${made} of ${made + left} admin pages have a login. Press a + to make a missing one.` : `${made} admin pages, and every part of every club has someone who runs it.`;
 }
@@ -275,13 +278,15 @@ function swatchesHTML(selected) {
   </div>`;
 }
 
-function clubDialog(club = null) {
+function clubDialog(club = null, other = false) {
   const isNew = !club;
-  const c = club ?? { name: "", slug: "", color: PALETTE[clubs.length % PALETTE.length], is_active: true, sort_order: clubs.length + 1, features: [], storage_limit_mb: 200 };
+  const c = club ?? { name: "", slug: "", color: PALETTE[clubs.length % PALETTE.length], is_active: true, sort_order: clubs.length + 1, features: ["events"], storage_limit_mb: 200, is_other: other };
   const form = openDialog({
     title: isNew ? "Add a club" : "Edit club",
     submitLabel: isNew ? "Create club" : "Save",
     body: `
+      ${isNew ? `<div class="field" style="margin-bottom:.85rem"><label>Which page?</label><div class="tabs-pill" role="radiogroup"><label class="pill-radio"><input type="radio" name="page" value="main" ${other ? "" : "checked"}><span>Clubs</span></label><label class="pill-radio"><input type="radio" name="page" value="other" ${other ? "checked" : ""}><span>Other clubs</span></label></div>
+        <p class="hint">Both work the same. This can't be changed later.</p></div>` : c.is_other ? `<p class="muted small" style="margin-top:0">This club is on the <b>Other clubs</b> page.</p>` : ""}
       <div class="field"><label for="f-name">Club name</label><input id="f-name" name="name" maxlength="80" value="${esc(c.name)}" required></div>
       <div class="row two" style="margin-top:.85rem">
         <div class="field"><label for="f-slug">Web address name</label><input id="f-slug" name="slug" maxlength="50" value="${esc(c.slug)}" placeholder="e.g. chess" autocapitalize="none"></div>
@@ -338,6 +343,7 @@ function clubDialog(club = null) {
     };
     if (values.name.length < 2) return form.showError("Give the club a name.");
     if (values.slug.length < 2) return form.showError("The web address name needs at least 2 letters or numbers.");
+    if (isNew) values.is_other = fd.get("page") === "other";
     if (isNew) values.description = String(fd.get("description") ?? "").trim();
 
     await busy(e.submitter, async () => {
@@ -622,7 +628,8 @@ function resetPasswordDialog(userId, username) {
 // ------------------------------------------------------------------
 $("#add-club").addEventListener("click", () => clubDialog());
 
-$("#club-list").addEventListener("click", (e) => {
+$("#clubs").addEventListener("click", (e) => {
+  if (e.target.closest("[data-add-other]")) return clubDialog(null, true);
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
   const club = clubs.find((c) => c.id === Number(btn.closest("[data-club]").dataset.club));

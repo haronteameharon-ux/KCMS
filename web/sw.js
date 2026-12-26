@@ -8,15 +8,15 @@
 //   Database requests: always go to the network (always fresh).
 //
 // To force everyone to drop old copies, change VERSION.
-const VERSION = "kcms-v27";
+const VERSION = "kcms-v28";
 const STATIC = "kcms-static-v1";
 const MEDIA = "kcms-media-v1";
 const MAX_PHOTOS_CACHED = 500;
 
 const SHELL = [
-  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html", "campus.html", "me.html", "help.html",
+  "./", "index.html", "home.html", "club.html", "club-admin.html", "admin.html", "news.html", "campus.html", "other-clubs.html", "scholarships.html", "me.html", "help.html",
   "css/style.css",
-  "js/config.js", "js/core.js", "js/login.js", "js/home.js", "js/club.js",
+  "js/config.js", "js/core.js", "js/login.js", "js/home.js", "js/club.js", "js/club-card.js", "js/others-page.js", "js/scholarships-page.js",
   "js/club-admin.js", "js/club-admin-features.js", "js/admin.js", "js/media.js", "js/showcase.js",
   "js/news.js", "js/news-page.js", "js/charity.js", "js/club-admin-charity.js",
   "js/campus-places.js", "js/campus-model.js", "js/campus-trees.js", "js/campus-light.js", "js/campus-view.js", "js/trace.js", "js/campus-page.js", "js/club-admin-trace.js",
