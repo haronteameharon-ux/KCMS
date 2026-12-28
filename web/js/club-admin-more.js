@@ -235,8 +235,10 @@ function electionForm(e, done) {
 
 // ---------------------------------------------------------------- Quotes & rights
 async function loadRights(el) {
-  const list = await must(sb.from("civics_cards").select("*").eq("club_id", club.id).order("kind").order("id")), reload = () => loadRights(el);
+  const [list, sent] = await Promise.all([must(sb.from("civics_cards").select("*").eq("club_id", club.id).order("kind").order("id")), must(sb.rpc("quotes_to_check", { cid: club.id }))]), reload = () => loadRights(el);
   el.innerHTML = `${head("Quotes & rights", "Quotes take turns, one a day. Always name where a quote or a right comes from, and check it before you post.", addBtn("New card"))}
+    ${sent.length ? `<div class="quotes-in"><h3>Quotes from students <span class="chip pending">${sent.length} to check</span></h3>${listOf(sent.map((q) => row(`“${esc(q.body)}”`, `${esc(q.source)}<br>Sent by ${esc(q.author)} (${esc(q.username)}${q.grade ? `, Grade ${esc(q.grade)}` : ""}) · ${timeAgo(q.created_at)}`,
+      `<button type="button" class="btn small primary" data-q-ok="${q.id}">${icon("check", 15)} Approve</button><button type="button" class="btn small" data-q-no="${q.id}">Don't approve</button><button type="button" class="icon-btn" data-q-fix="${q.id}" title="Correct it, then approve" aria-label="Correct it, then approve">${icon("edit", 17)}</button>${banBtn("quote", q.id)}`)), "")}</div>` : ""}
     ${listOf(list.map((c) => row(esc(c.kind === "quote" ? c.body : c.title), `${c.kind === "quote" ? "Quote" : "Right"}${c.source ? ` · ${esc(c.source)}` : ""}`, editBtn(c.id) + delBtn(c.id))), "No cards yet.")}`;
   const form = (c) => formDialog({
     title: c ? "Edit card" : "New card", fields: [
@@ -246,6 +248,17 @@ async function loadRights(el) {
     onSubmit: async (v) => { if ((c?.kind ?? v.kind) === "right" && !v.title) throw new Error("A right needs a title."); await must(c ? sb.from("civics_cards").update(v).eq("id", c.id) : sb.from("civics_cards").insert({ ...v, club_id: club.id })); toast("Saved"); reload(); },
   });
   simpleClicks(el, list, form, "civics_cards", reload);
+  const others = el.onclick;
+  el.onclick = (e) => {
+    const b = e.target.closest("[data-q-ok], [data-q-no], [data-q-fix]"); if (!b) return others(e);
+    const id = Number(b.dataset.qOk ?? b.dataset.qNo ?? b.dataset.qFix), q = sent.find((x) => x.id === id);
+    const decide = (v) => must(sb.rpc("quote_decide", { qid: id, ...v }));
+    if (b.dataset.qOk) return act(b, async () => { await decide({ p_ok: true }); await reload(); }, "Approved. The student gets a notification.");
+    if (b.dataset.qFix) return formDialog({ title: "Correct it, then approve", submitLabel: "Approve", fields: [{ name: "body", label: "The quote", type: "textarea", rows: 4, max: 500, required: true, minLength: 3, value: q.body }, { name: "source", label: "Who said or wrote it?", max: 150, required: true, minLength: 2, value: q.source }],
+      onSubmit: async (v) => { await decide({ p_ok: true, p_body: v.body, p_source: v.source }); toast("Approved. The student gets a notification."); reload(); } });
+    return formDialog({ title: "Don't approve this quote?", submitLabel: "Don't approve", intro: "The student who sent it is told.", fields: [{ name: "note", label: "Why?", max: 200, placeholder: "We can't find who said it" }],
+      onSubmit: async (v) => { await decide({ p_ok: false, p_note: v.note }); toast("Not approved. The student was told."); reload(); } });
+  };
 }
 function simpleClicks(el, list, form, table, reload, warn = "Delete this?") {
   el.onclick = (e) => {

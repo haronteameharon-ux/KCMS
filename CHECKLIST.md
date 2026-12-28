@@ -114,6 +114,10 @@ you saw.
 - [ ] A debate: sign up, vote, open the second vote, close it: the result shows who changed more minds.
 - [ ] An election: two students stand, the admin approves them, voting opens, each student votes once.
       Before it closes nobody sees counts, the admin included. After it closes everyone does.
+- [ ] A student shares an idea and an ethical experience: both show at once, and the Civics admin gets a notification for each.
+- [ ] Another student presses the flag on one: the admin is told. **It's fine** clears it. After 3 reports it is hidden until then.
+- [ ] The admin opens a post, takes it down with a note, and the writer sees why.
+- [ ] A student sends a quote with who said it. Nobody else sees it until the admin approves it.
 - [ ] A story with a hidden name shows "Name hidden"; the admin sees the name only after pressing Show name.
 - [ ] Turn off a student's account from a post. The login page names the club; "Turn back on" works.
 - [ ] The 11th field or equipment request of the day says "Limit reached".

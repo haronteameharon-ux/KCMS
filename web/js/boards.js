@@ -5,7 +5,7 @@ import { banBtn } from "./safety.js";
 import { sb, $, $$, isExplorer, esc, icon, toast, showError, emptyHTML, timeAgo } from "./core.js";
 import { publicUrl, remove } from "./media.js";
 import {
-  nl, isStudent, plural, isOpen, headHTML, pillsHTML, panelEmpty, nameOf, formDialog, must, act, fail, report, photoDialog, timeChip, dbMessage,
+  nl, isStudent, plural, isOpen, headHTML, pillsHTML, panelEmpty, nameOf, formDialog, must, act, fail, report, photoDialog, timeChip, dbMessage, showsAtOnce,
 } from "./kit.js";
 
 export const STAGES = { "": "", planned: "Planned", doing: "Being done", done: "Done" };
@@ -124,11 +124,11 @@ const byLine = (p) => `<p class="k-by">${nameOf(p)} · ${timeAgo(p.created_at)}<
 const replyHTML = (p) => (p.reply ? `<div class="private-reply public"><small>The club's answer</small>${nl(p.reply)}</div>` : "");
 const more = (text, id, n = 260) => (text.length > n ? `${nl(text.slice(0, n).replace(/\s+\S*$/, ""))}… <button type="button" class="link-btn k-more" data-read="${id}">Read more</button>` : nl(text));
 
-export function cardHTML(p, kind, { canHeart = false, full = false } = {}) {
+export function cardHTML(p, kind, { canHeart = false, full = false, canReport = false } = {}) {
   const b = BOARDS[kind];
   const foot = `<div class="k-foot">${p.react ? reactHTML(p, canHeart) : heartBtn(p, b, canHeart)}
     ${b.comments && !full ? `<button type="button" class="k-heart" data-read="${p.id}">${icon("chat", 16)} ${Number(p.comments) ? plural(p.comments, "comment") : "Comment"}</button>` : ""}
-    ${p.mine ? `<button type="button" class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete your post">${icon("trash", 16)}</button>` : ""}</div>`;
+    ${p.mine ? `<button type="button" class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete your post">${icon("trash", 16)}</button>` : canReport ? `<button type="button" class="icon-btn" data-rep-post="${p.id}" title="Report" aria-label="Report this post">${icon("flag", 16)}</button>` : ""}</div>`;
   const body = full ? nl(p.body) : more(p.body, p.id);
   if (kind === "mistake") return `
     <article class="panel k-card k-mistake">
@@ -154,13 +154,13 @@ export function cardHTML(p, kind, { canHeart = false, full = false } = {}) {
 }
 
 // My posts that aren't public (waiting or turned down).
-export function mineHTML(list, label) {
+export function mineHTML(list, label, live = false) {
   const show = list.filter((p) => p.status !== "approved");
   if (!show.length) return "";
-  return `<section class="panel k-mine"><div class="panel-head" style="margin-bottom:.2rem"><h2>Waiting to be checked</h2></div>
+  return `<section class="panel k-mine"><div class="panel-head" style="margin-bottom:.2rem"><h2>${live && show.every((p) => p.status === "rejected") ? "Taken down" : "Waiting to be checked"}</h2></div>
     <div class="list">${show.map((p) => `<div class="row-item"><div class="who-col"><strong>${esc(p.title || p.extra?.said || p.body)}</strong>
-      <span>${p.status === "pending" ? `Sent ${timeAgo(p.created_at)}. The admin checks each ${label} before others see it.` : `Not approved${p.admin_note ? `: ${esc(p.admin_note)}` : "."}`}</span></div>
-      <div class="actions"><span class="chip ${p.status === "pending" ? "pending" : "off"}">${p.status === "pending" ? "Waiting" : "Not approved"}</span>
+      <span>${p.status === "pending" ? `Sent ${timeAgo(p.created_at)}. The admin checks each ${label} before others see it.` : `${live ? "The admin took it down" : "Not approved"}${p.admin_note ? `: ${esc(p.admin_note)}` : "."}`}</span></div>
+      <div class="actions"><span class="chip ${p.status === "pending" ? "pending" : "off"}">${p.status === "pending" ? "Waiting" : live ? "Taken down" : "Not approved"}</span>
         <button type="button" class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete">${icon("trash", 16)}</button></div></div>`).join("")}</div></section>`;
 }
 export async function deletePost(id, btn, then) {
@@ -179,7 +179,7 @@ export async function deletePost(id, btn, then) {
 // ------------------------------------------------------------------
 const sortBy = {}, filterBy = {};
 export async function showBoard(body, ctx, kind) {
-  const { club, profile } = ctx, explorer = kind === "idea" && isExplorer(club), student = isStudent(profile);
+  const { club, profile } = ctx, explorer = kind === "idea" && isExplorer(club), student = isStudent(profile), live = showsAtOnce(club, kind);
   const b = explorer ? { ...BOARDS.idea, title: "Exploration ideas" } : BOARDS[kind];
   body.innerHTML = `<p class="loading">Loading…</p>`;
   const [fRes, mRes, pRes] = await Promise.all([
@@ -202,14 +202,14 @@ export async function showBoard(body, ctx, kind) {
     return `${posts.length > 1 ? `<div class="k-bar">
         ${pillsHTML("sort", [["top", kind === "idea" && !explorer ? "Most supported" : "Most liked"], ["new", "Newest"]], sortBy[kind], "Sort")}
         ${used.length > 1 ? pillsHTML("ftype", [["all", "All"], ...used], f, "Type") : ""}</div>` : ""}
-      ${shown.length ? `<div class="k-grid ${kind}">${shown.map((p) => cardHTML(p, kind, { canHeart: student })).join("")}</div>` : panelEmpty(b.empty)}`;
+      ${shown.length ? `<div class="k-grid ${kind}">${shown.map((p) => cardHTML(p, kind, { canHeart: student, canReport: student && live })).join("")}</div>` : panelEmpty(b.empty)}`;
   };
   body.innerHTML = `
     ${headHTML(b.title, b.intro?.[club.slug] ?? b.introAny, student ? `<button type="button" class="btn primary" data-new>${icon("plus", 17)} ${b.button}</button>` : "")}
     <div class="stack">
       ${polls.length ? `<section class="k-polls">${polls.filter((p) => isOpen(p.closes_at)).map((p) => pollHTML(p, student)).join("")}
         ${polls.some((p) => !isOpen(p.closes_at)) ? `<details class="k-old"><summary>Finished polls (${polls.filter((p) => !isOpen(p.closes_at)).length})</summary>${polls.filter((p) => !isOpen(p.closes_at)).map((p) => pollHTML(p, false)).join("")}</details>` : ""}</section>` : ""}
-      ${mineHTML(mine, { idea: "idea", discovery: "discovery", ethics: "story", mistake: "mistake", library: "post" }[kind])}
+      ${mineHTML(mine, { idea: "idea", discovery: "discovery", ethics: "story", mistake: "mistake", library: "post" }[kind], live)}
       <div data-list>${listHTML()}</div>
     </div>`;
 
@@ -221,9 +221,9 @@ export async function showBoard(body, ctx, kind) {
     const t = (s) => e.target.closest(s);
     if (t("[data-new]")) {
       return formDialog({
-        title: b.button, submitLabel: "Send", club, profile, photoPrefix: kind, fields: b.fields(),
-        intro: "The club admin checks it first, then everyone can see it.",
-        onSubmit: async (v) => { await sendPost(club, kind, v); toast("Sent. You'll get a notification when it's approved."); reload(); },
+        title: b.button, submitLabel: live ? "Post" : "Send", club, profile, photoPrefix: kind, fields: b.fields(),
+        intro: live ? "Everyone can see it at once. The club admin can see who wrote it, take it down, and ban a student who breaks the rules." : "The club admin checks it first, then everyone can see it.",
+        onSubmit: async (v) => { await sendPost(club, kind, v); toast(live ? "Posted. Everyone can see it now." : "Sent. You'll get a notification when it's approved."); reload(); },
       });
     }
     if (t("[data-sort]")) { sortBy[kind] = t("[data-sort]").dataset.sort; $("[data-list]", body).innerHTML = listHTML(); return; }
@@ -232,6 +232,7 @@ export async function showBoard(body, ctx, kind) {
     if (t("[data-react]")) return react(t("[data-react]"), posts);
     if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
     if (t("[data-read]")) return openPost(Number(t("[data-read]").dataset.read));
+    if (t("[data-rep-post]")) return report("post", Number(t("[data-rep-post]").dataset.repPost), t("[data-rep-post]"));
     if (t("[data-del-post]")) return deletePost(Number(t("[data-del-post]").dataset.delPost), t("[data-del-post]"), reload);
     const v = t("[data-pollv]");
     if (v) {
@@ -268,7 +269,7 @@ async function postDialog(p, kind, { club, profile }, posts, reload) {
   const canWrite = b.comments && student;
   dlg.innerHTML = `
     <div class="dialog-head"><h2>${esc(b.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
-    ${cardHTML(p, kind, { canHeart: student, full: true })}
+    ${cardHTML(p, kind, { canHeart: student, full: true, canReport: student && showsAtOnce(club, kind) })}
     ${b.comments ? `<section class="k-comments"><h3>Comments</h3><div data-comments><p class="loading">Loading…</p></div>
       ${canWrite ? `<form data-cform novalidate><label class="sr-only" for="k-c">Your comment</label><textarea id="k-c" name="c" maxlength="500" placeholder="Write something helpful. Your name is shown." style="min-height:64px"></textarea>
         <div class="form-error hidden" role="alert"></div><button class="btn primary small" type="submit">Comment</button></form>` : ""}</section>` : ""}`;
@@ -287,6 +288,7 @@ async function postDialog(p, kind, { club, profile }, posts, reload) {
     if (t("[data-heart]")) return student && toggleHeart(t("[data-heart]"), posts, b, profile);
     if (t("[data-react]")) return react(t("[data-react]"), posts);
     if (t("[data-photo]")) return photoDialog(t("[data-photo]").dataset.photo);
+    if (t("[data-rep-post]")) return report("post", p.id, t("[data-rep-post]"));
     if (t("[data-del-post]")) return deletePost(p.id, t("[data-del-post]"), () => { changed = true; dlg.close(); });
     if (t("[data-rep]")) return report("comment", Number(t("[data-rep]").dataset.rep), t("[data-rep]"));
     if (t("[data-del-c]")) return act(t("[data-del-c]"), async () => { await must(sb.rpc("comment_delete", { comment_id: Number(t("[data-del-c]").dataset.delC) })); changed = true; await load(); });

@@ -190,6 +190,8 @@ export async function report(kind, itemId, btn) {
   if (!confirm("Report this to the club admin? They won't see who reported it.")) return;
   await act(btn, () => must(sb.rpc("report_content", { p_kind: kind, p_item: itemId })), "Reported. Thank you, the admin will look at it.");
 }
+// Ideas and ethical experiences of the Civics club show at once (post_is_live in the database).
+export const showsAtOnce = (club, kind) => kind === "ethics" || (kind === "idea" && (club.features ?? []).includes("ethics"));
 export function photoDialog(path, alt = "") {
   const dlg = document.createElement("dialog");
   dlg.className = "dialog photo-dialog";

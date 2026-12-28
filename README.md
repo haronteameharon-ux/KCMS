@@ -71,7 +71,7 @@ any feature; nothing is built for one club only.
 | **Team managers** | | The manager gets a **My team** tab: chooses the formation, who starts and who is on the bench, until kick-off. Then it locks and everyone sees it. Marks players injured or fit (an injured player can still be picked; the line-up shows it). A reminder comes a day before if nothing was sent. Never sent: the match page says "Line-up not available" |
 | **Tournaments** | **New tournament** wizard: girls/boys/mixed → knockout, league or groups + knockout (once or home and away, two-leg knockouts, third-place match, points) → number of teams (pick, pick at random, or add new ones) → a random **draw** with optional pots that keep strong teams apart → dates. After each result the system re-ranks; when the groups end it makes the knockout itself (group winners meet runners-up of another group); when the last match ends it crowns the champion and gives the awards | Watch the **draw** replayed team by team. **Predict** scores before kick-off (exact 3 points, right result 1) with a leaderboard. Vote for the **fans' man of the match**. **Highlights** (underdog wins, 3-in-a-row streaks, big wins, hat-tricks), **team of the round**, award races, fair-play table, and when it ends: champions, runners-up, third place, Golden Boot, Golden Glove, Best Player, Playmaker, Fair Play, Top Predictor, Fans' Favourite and the Team of the Tournament. A **poster** (1080 × 1350) to share on Telegram |
 | **Field & equipment** | Keeps the equipment list, approves or declines requests with a message, marks equipment returned. The field can't be double-booked and no more items are lent than exist | See when the field is booked this week, ask to use it or borrow equipment (shows how many are free), cancel |
-| **Ideas & polls** (Science, Civics) | Checks each idea before it is public, answers it, moves it Planned → Being done → Done, pins the best. Runs polls | Share an idea (name can be hidden), support, comment, report a bad comment, vote in polls. Results show after voting |
+| **Ideas & polls** (Science, Civics) | Science: checks each idea before it is public. Civics: ideas show at once; the admin gets a notification, can take one down, see who wrote it and ban the writer. Answers it, moves it Planned → Being done → Done, pins the best. Runs polls | Share an idea (name can be hidden), support, comment, report a bad comment, vote in polls. Results show after voting |
 | **Exploration ideas** (Young Explorer) | Checks each idea first | Share where to explore next; **like or dislike** (one choice, changeable). Only the counts show, most liked first |
 | **Projects** | Approves registrations, can edit any project | Members register a project (category, team, description, photo). After approval the name, text and photo are locked for the student. The owner adds **teammates** by username; all of them tick off steps and write progress notes. Everyone can follow |
 | **Classes & competitions** | Posts an online class or competition: poster, deadline, link (same tool as Scholarships) | Open / Saved / Closed, **Apply** button, reminders 7 days and 1 day before |
@@ -79,8 +79,8 @@ any feature; nothing is built for one club only.
 | **The lab** | Lists equipment and parts, approves loans (never more than exist), marks them returned, checks build ideas | See what is free, ask to borrow, suggest a build. Each build shows **We can build this now** or which parts are missing |
 | **Debates** | Announces a motion, opens the second vote after the speeches, closes it, names the best speaker | Sign up to speak for **Agree** or **Disagree**; the audience votes Agree, Disagree or Still thinking, before and after. The side that changed more minds wins |
 | **Elections** | Sets positions, seats, who votes and when; adds the candidates (name, grade, what they promise; words only) until voting opens | Read about the candidates, cast one secret ballot, see results when voting closes |
-| **Quotes & rights** | Edits the cards (8 rights and 4 quotes are ready) | One quote a day, and students' rights in plain words with the article they come from |
-| **Ethical experiences** | Checks stories before they are public | Share a true story about doing the right thing; name hidden by default |
+| **Quotes & rights** | Edits the cards (8 rights and 4 quotes are ready). Approves the quotes that students send, or corrects them first | Send a quote with who said it; one quote a day, and students' rights in plain words with the article they come from |
+| **Ethical experiences** | Stories show at once; the admin gets a notification, can take one down, see who wrote it and ban the writer | Share a true story about doing the right thing; name hidden by default |
 | **Discoveries** | Checks posts before they are public | A photo of something found and what they noticed; Wow and comments |
 | **Exploration challenges** | Writes clues, approves the photo proofs | Find it on campus, send a photo, earn points and ranks (Scout → Master explorer). Approved finds show under the challenge until it closes |
 | **Word of the day** | Adds words ahead of time, one by one or many at once (14 are ready) | A new word every day with sound; write a sentence with it |
@@ -294,6 +294,7 @@ supabase/sql/
   20_trace_approval.sql        Trace it: the admin approves each report first, and the problem can be typed
   21_other_clubs_scholarships.sql  Other clubs, the Scholarships page, and Fix-it reports approved first
   22_phone_telegram.sql     every notification also as a phone pop-up and a Telegram message
+  23_civics_open_posts.sql  Civics: ideas and experiences show at once, students send quotes
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -332,7 +333,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `22_phone_telegram.sql` if you already ran `21`), and not `99`. File `16` switches Events on for every club
+   (for example only `23_civics_open_posts.sql` if you already ran `22`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)

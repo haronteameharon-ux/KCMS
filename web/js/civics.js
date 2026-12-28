@@ -146,19 +146,34 @@ function ballotDialog(e, done) {
 // =====================================================================
 // 3. Quotes & rights
 // =====================================================================
-export async function showRights(body, { club }) {
+export async function showRights(body, { club, profile }) {
   body.innerHTML = `<p class="loading">Loading…</p>`;
-  const { data, error } = await sb.from("civics_cards").select("*").eq("club_id", club.id).order("id");
+  const student = isStudent(profile);
+  const [{ data, error }, sent] = await Promise.all([sb.from("civics_cards").select("*").eq("club_id", club.id).order("id"), student ? sb.rpc("quotes_mine", { cid: club.id }) : { data: [] }]);
+  const mine = sent.data ?? [];
   if (error) { body.innerHTML = panelEmpty("Could not load this page."); return showError(error, "Could not load this page."); }
   const quotes = data.filter((c) => c.kind === "quote"), rights = data.filter((c) => c.kind === "right");
   // Everyone sees the same quote on the same day.
   const q = quotes[Math.floor((Date.now() + 3 * 36e5) / 864e5) % (quotes.length || 1)];
-  body.innerHTML = `${headHTML("Quotes & rights", "One quote a day, and the rights every student should know, in plain words.")}
+  body.innerHTML = `${headHTML("Quotes & rights", "One quote a day, and the rights every student should know, in plain words.", student ? `<button type="button" class="btn primary" data-new>${icon("plus", 17)} Send a quote</button>` : "")}
     <div class="stack">
+      ${mine.length ? `<section class="panel k-mine"><div class="panel-head" style="margin-bottom:.2rem"><h2>Quotes you sent</h2></div><div class="list">${mine.map((m) => `<div class="row-item"><div class="who-col"><strong>${esc(m.body)}</strong>
+        <span>${esc(m.source)}. ${m.status === "pending" ? "The admin checks it before others see it." : `Not approved${m.admin_note ? `: ${esc(m.admin_note)}` : "."}`}</span></div>
+        <div class="actions"><span class="chip ${m.status === "pending" ? "pending" : "off"}">${m.status === "pending" ? "Waiting" : "Not approved"}</span><button type="button" class="icon-btn danger" data-del-quote="${m.id}" title="Delete" aria-label="Delete">${icon("trash", 16)}</button></div></div>`).join("")}</div></section>` : ""}
       ${q ? `<figure class="quote-day"><blockquote>${esc(q.body)}</blockquote>${q.source ? `<figcaption>${esc(q.source)}</figcaption>` : ""}</figure>` : ""}
       ${rights.length ? `<div class="right-grid">${rights.map((r) => `<article class="panel right-card"><h3>${esc(r.title)}</h3><p>${nl(r.body)}</p>${r.source ? `<p class="right-src">${esc(r.source)}</p>` : ""}</article>`).join("")}</div>` : panelEmpty("No rights cards yet.")}
       ${quotes.length > 1 ? `<details class="k-old panel"><summary>All quotes (${quotes.length})</summary><ul class="quote-list">${quotes.map((x) => `<li><q>${esc(x.body)}</q> <small class="muted">${esc(x.source)}</small></li>`).join("")}</ul></details>` : ""}
       <p class="muted small">These cards explain the articles in simple words. For the exact law, read the article named on the card.</p>
     </div>`;
-  body.onclick = null;
+  const reload = () => showRights(body, { club, profile });
+  body.onclick = (e) => {
+    if (e.target.closest("[data-new]")) return formDialog({
+      title: "Send a quote", submitLabel: "Send", intro: "The club admin checks it first. Then it takes its turn as the quote of the day.",
+      fields: [{ name: "body", label: "The quote", type: "textarea", rows: 4, max: 500, required: true, minLength: 3 },
+        { name: "source", label: "Who said or wrote it?", max: 150, required: true, minLength: 2, placeholder: "Nelson Mandela", hint: "Check that the words and the name are right." }],
+      onSubmit: async (v) => { await must(sb.rpc("quote_send", { cid: club.id, p_body: v.body, p_source: v.source })); toast("Sent. You'll get a notification when it's checked."); reload(); },
+    });
+    const d = e.target.closest("[data-del-quote]");
+    if (d && confirm("Delete this quote?")) act(d, async () => { await must(sb.rpc("quote_delete", { qid: Number(d.dataset.delQuote) })); await reload(); }, "Deleted");
+  };
 }

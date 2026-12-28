@@ -2303,3 +2303,7 @@ button.chip[data-lift] { border: 0; font: inherit; font-size: .72rem; font-weigh
 .reach-problem { display: flex; gap: .5rem; padding: .65rem .8rem; border-radius: 12px; background: var(--rose-soft); font-size: .86rem; overflow-wrap: anywhere; } .reach-problem svg { flex: none; }
 .reach-h { margin: 1rem 0 0; font-size: 1rem; }
 .reach-dialog .form-actions .ghost { display: none; }
+
+/* ---------- Quotes that students sent ---------- */
+.quotes-in { margin: 0 0 1.2rem; padding: .9rem 1rem .4rem; border-radius: 16px; background: var(--rose-soft); } .quotes-in h3 { margin: 0 0 .3rem; }
+.quotes-in .actions { flex-wrap: wrap; gap: .3rem; }
