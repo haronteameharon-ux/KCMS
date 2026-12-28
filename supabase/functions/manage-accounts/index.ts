@@ -40,6 +40,12 @@ function json(body: unknown, status = 200) {
 
 class UserError extends Error {}
 
+// The pop-ups and Telegram chats that were connected with this login.
+async function forgetPhones(admin: any, id: string) {
+  const { error } = await admin.rpc("forget_phones", { uid: id });
+  if (error) console.error(error.message);
+}
+
 // Supabase gives every function its secret key: a list in SUPABASE_SECRET_KEYS,
 // or one text in SUPABASE_SERVICE_ROLE_KEY on older projects.
 function secretKey(): string {
@@ -103,6 +109,7 @@ Deno.serve(async (req) => {
         checkPassword(body.password);
         const { error } = await admin.auth.admin.updateUserById(target.id, { password: body.password });
         if (error) throw error;
+        await forgetPhones(admin, target.id);           // whoever had the old password gets no more messages
         return json({ ok: true });
       }
 
@@ -115,6 +122,7 @@ Deno.serve(async (req) => {
         });
         if (error) throw error;
         await admin.from("profiles").update({ is_disabled: disabled }).eq("id", target.id);
+        if (disabled) await forgetPhones(admin, target.id);
         return json({ ok: true });
       }
 

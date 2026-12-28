@@ -7,7 +7,7 @@
 //                       browser closes)
 import {
   $, esc, icon, initials, busy, getClient, signIn, setActive, rememberedAccounts, forgetAccount, banText,
-  rememberAccount, storedStudentId, storedAdminId, HOME_FOR, KIND_LABEL,
+  rememberAccount, storedStudentId, storedAdminId, HOME_FOR, takeNext, KIND_LABEL,
   installApp, isInstalled,
 } from "./core.js";
 
@@ -75,7 +75,7 @@ function showLoginError(message) {
 // ---- where each account goes after login ----
 async function enter(which, kind) {
   setActive(which);
-  location.replace(HOME_FOR[kind] ?? "home.html");
+  location.replace(takeNext() ?? HOME_FOR[kind] ?? "home.html");
 }
 
 // A student login is still saved on this device -> check it still works.

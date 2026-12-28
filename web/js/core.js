@@ -3,7 +3,7 @@
 import { artHTML, artCss } from "./art.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { isSample, sampleFetch, ONLY_LOOKING } from "./sample.js";
-import { VAPID_PUBLIC_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN, SCHOOL_NAME, APP_NAME } from "./config.js";
 
 export { SCHOOL_NAME, APP_NAME };
 
@@ -328,11 +328,12 @@ export async function busy(button, fn) {
   finally { button.disabled = false; button.innerHTML = html; }
 }
 
-// Call the secure server function (school admin only).
-export async function manageAccounts(payload) {
-  const { data, error } = await sb.functions.invoke("manage-accounts", { body: payload });
+// Call a secure server function (school admin only).
+export const manageAccounts = (payload) => callServer("manage-accounts", payload, "The account server didn't answer. Check the setup in the README.");
+export async function callServer(name, payload, noAnswer) {
+  const { data, error } = await sb.functions.invoke(name, { body: payload });
   if (error) {
-    let message = "The account server didn't answer. Check the setup in the README.";
+    let message = noAnswer;
     try {
       const body = await error.context.json();
       if (body?.error) message = body.error;
@@ -406,6 +407,7 @@ const ICON_PATHS = {
   shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   bookmark: '<path d="M6.5 3.5h11v17L12 16.5l-5.5 4z"/>',
   bookmarkFill: '<path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" fill="currentColor"/>',
+  send: '<path d="M20.5 4 3.5 10.6l5.6 2.3 2.2 6.1 3-4.2 4 3z"/><path d="M9.1 12.9 20.5 4"/>',
   phone: '<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.5 1.5C10 20.5 3.5 14 3.5 5.5A1.5 1.5 0 0 1 5 4z"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
@@ -445,9 +447,19 @@ const never = new Promise(() => {}); // pauses the page while redirecting
 
 // Call at the top of every page except login.
 // `kinds` = which account kinds may open this page.
+// A link from a phone message needs a login first: come back to it afterwards.
+const NEXT = "kcms-next";
+function keepNext() { try { sessionStorage.setItem(NEXT, JSON.stringify({ to: (location.pathname.split("/").pop() || "home.html") + location.search + location.hash, t: Date.now() })); } catch { /* ignore */ } }
+export function takeNext() {
+  try {
+    const n = JSON.parse(sessionStorage.getItem(NEXT)); sessionStorage.removeItem(NEXT);
+    return n && Date.now() - n.t < 6e5 && /^[a-z-]+\.html([?#]|$)/.test(n.to) && !/^(index|look)\./.test(n.to) ? n.to : null;
+  } catch { return null; }
+}
 export async function requireUser(kinds = ["student", "club_admin", "school_admin"]) {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
+    keepNext();
     location.replace(mode === "admin" ? "index.html?switch=1" : "index.html");
     return never;
   }
@@ -504,7 +516,7 @@ export const banText = "Your account is turned off by the school admin. Go to th
 
 async function expireAdmin() {
   await getClient("admin").auth.signOut({ scope: "local" });
-  sessionStorage.setItem(STORE.active, "student");
+  sessionStorage.setItem(STORE.active, "student"); keepNext();
   location.replace("index.html?expired=1");
   return never;
 }
@@ -823,36 +835,6 @@ function initBell(btn, profile) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBell(btn); });
   btn.addEventListener("click", (e) => { e.stopPropagation(); openBell(btn, profile); });
 }
-const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!VAPID_PUBLIC_KEY;
-async function pushState() {
-  if (!pushSupported()) return "unsupported";
-  if (Notification.permission === "denied") return "blocked";
-  const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
-  if (!sub) return "off";
-  const { data } = await sb.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
-  return data ? "on" : "off";
-}
-function b64ToBytes(b64) {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
-async function turnPushOn() {
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser settings.");
-  const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC_KEY) }));
-  const j = sub.toJSON();
-  const { error } = await sb.rpc("save_push_subscription", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-  if (error) throw error;
-}
-async function turnPushOff() {
-  const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
-  if (sub) await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
-}
 async function openBell(anchor, profile) {
   if ($(".bell-panel")) { $(".bell-panel").remove(); return; }
   const panel = document.createElement("div");
@@ -883,22 +865,6 @@ async function openBell(anchor, profile) {
     refreshBell(anchor);
   }
 
-  // Phone notifications switch
-  const foot = panel.querySelector(".bp-foot");
-  const drawFoot = async () => {
-    const st = await pushState();
-    if (st === "unsupported") { foot.innerHTML = isInstalled() || !VAPID_PUBLIC_KEY ? "" : `<p class="muted small">Install the app to get notifications on your phone.</p>`; return; }
-    foot.innerHTML = st === "blocked"
-      ? `<p class="muted small">Phone notifications are blocked. Allow them for this site in your browser settings.</p>`
-      : `<div class="bp-push"><span>${icon("bell", 17)} Phone notifications</span>
-          <button type="button" class="btn small ${st === "on" ? "" : "primary"}" data-push="${st === "on" ? "off" : "on"}">${st === "on" ? "Turn off" : "Turn on"}</button></div>`;
-  };
-  foot.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-push]"); if (!b) return;
-    b.disabled = true;
-    try { b.dataset.push === "on" ? await turnPushOn() : await turnPushOff(); toast(b.dataset.push === "on" ? "Phone notifications on" : "Phone notifications off"); }
-    catch (err) { toast(err.message || "Could not change phone notifications", "error"); }
-    drawFoot();
-  });
-  drawFoot();
+  // Phone pop-ups and Telegram
+  import("./reach.js").then((m) => m.drawReach(panel.querySelector(".bp-foot"))).catch(() => {});
 }

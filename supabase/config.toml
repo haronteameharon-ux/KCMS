@@ -4,5 +4,5 @@ project_id = "kcms"
 [functions.manage-accounts]
 verify_jwt = false
 
-[functions.send-push]
+[functions.notify]
 verify_jwt = false

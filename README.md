@@ -293,10 +293,11 @@ supabase/sql/
   19_adjustments.sql           club bans, sport pictures (10 sports), team managers, publishing results, locked projects, candidates by the admin, likes
   20_trace_approval.sql        Trace it: the admin approves each report first, and the problem can be typed
   21_other_clubs_scholarships.sql  Other clubs, the Scholarships page, and Fix-it reports approved first
+  22_phone_telegram.sql     every notification also as a phone pop-up and a Telegram message
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
-supabase/functions/send-push         server function that sends phone notifications
+supabase/functions/notify            server function that sends phone pop-ups and runs the Telegram bot
 web/campus.html             Trace it on the 3D campus map (js/campus-*.js, js/trace.js)
 web/img/photos              real photos that are part of the site (js/photos.js says who took them)
 web/img/3d                  3D objects (js/art.js says which one goes where; made with scripts/art3d in Blender)
@@ -331,7 +332,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `21_other_clubs_scholarships.sql` if you already ran `20`), and not `99`. File `16` switches Events on for every club
+   (for example only `22_phone_telegram.sql` if you already ran `21`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
@@ -395,24 +396,30 @@ Every push to GitHub updates the site. The site tells search engines not
 to list it (`robots.txt`, `_headers`, `noindex` tags), and nothing can be
 read without logging in.
 
-### 6. Phone notifications (optional, about 10 minutes)
+### 6. Messages on the phone: pop-ups and Telegram (about 10 minutes)
 
-The bell works without this. This step makes notifications pop up on phones.
+The bell works without this. After this step, everything in the bell also goes to people's phones: as a pop-up of the app,
+as a message from the school's own Telegram bot, or both. Each person chooses. One bot is enough for all students and admins.
 
-1. Make a key pair once: `npx web-push generate-vapid-keys`. It prints a **public** and a
-   **private** key.
-2. Put the **public** key in `web/js/config.js` as `VAPID_PUBLIC_KEY`.
-3. Supabase → **Edge Functions → Secrets**, add:
-   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (never put this one in the website),
-   `VAPID_SUBJECT` (`mailto:` + the school's email) and `PUSH_WEBHOOK_SECRET`
-   (any long random text).
-4. Deploy the function without login checks (it checks the secret instead):
-   `npx supabase functions deploy send-push --no-verify-jwt`
-5. Supabase → **Database → Webhooks → Create**: table `notifications`, event **Insert**,
-   type **Supabase Edge Functions**, function `send-push`, method POST, and add a header
-   `x-webhook-secret` with the same text as `PUSH_WEBHOOK_SECRET`.
+1. **Make the bot.** In Telegram open [@BotFather](https://t.me/BotFather), send `/newbot`, and choose a name (for example
+   *KSHS Clubs*) and a username that ends in `bot`. BotFather gives you a **token**. It is a password: don't send it to
+   anyone and never put it in the website or in GitHub.
+2. **Save the token.** Supabase → **Edge Functions → Secrets** → add `TELEGRAM_BOT_TOKEN` and paste the token.
+3. **Add the function.** Supabase → **Edge Functions → Deploy a new function → Via editor**, name it exactly `notify`, paste
+   `supabase/functions/notify/index.ts`, and deploy. In its **Details** turn **off** "Verify JWT with legacy secret"
+   (it checks every caller itself).
+4. **Switch it on.** Open the website on its real address, log in as the school admin → **Phone messages → Switch on**.
+   This makes the keys for the pop-ups, tells Telegram where the bot lives, and shows what is missing if something is.
 
-Each person then turns it on from the bell: **Phone notifications → Turn on**.
+If the site moves to another address later, press **Check again** there, so the buttons in the messages open the new one.
+
+Each person then opens the bell (or **Me**) and presses **Turn on** for pop-ups or **Connect** for Telegram. On an iPhone the
+app must be installed first. A new password, or turning an account off, disconnects its phones.
+
+Turn on `pg_cron` before the SQL (step 1), so that messages that failed are sent again every minute.
+
+What leaves the school: the title and the first lines of each notification go through Telegram, or through the phone
+company (Google, Apple, Mozilla) for pop-ups. Pop-ups are encrypted; Telegram messages can be read by Telegram.
 
 ### 7. Fill it in
 

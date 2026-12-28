@@ -228,3 +228,4 @@ $("#about-form").addEventListener("submit", async (e) => {
     toast("Welcome page saved");
   });
 });
+import("./reach.js").then((m) => m.reachCard($("#reach"), profile)).catch(() => {});

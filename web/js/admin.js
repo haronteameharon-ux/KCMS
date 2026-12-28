@@ -706,3 +706,4 @@ $("#news-list").addEventListener("click", async (e) => {
   toast("Announcement deleted");
   await loadNews();
 });
+import("./reach.js").then((m) => m.reachAdmin($("#phones"))).catch(() => {});

@@ -140,11 +140,15 @@ you saw.
 - [ ] Search finds the event. Me shows a badge. Help opens, and the school admin can add a question.
 - [ ] Change password: a wrong current password is refused; after changing, the new one works.
 
-## 6. Phone notifications (if you did README step 6)
+## 6. Phone pop-ups and Telegram (after README step 6)
 
-- [ ] Bell → Phone notifications → Turn on. Allow when the phone asks.
-- [ ] Approve a join request from another device: the phone shows a notification.
-- [ ] Tapping it opens the right page.
+- [ ] School admin → **Phone messages**: both lines have a check mark.
+- [ ] Student: bell → **Phone pop-ups → Turn on**, allow it, then **Send me a test**. Close the app: the pop-up comes.
+- [ ] Student: bell → **Telegram → Connect → Open Telegram → Start**. The bot says "Connected to" and the name.
+- [ ] Club admin: connect too. A student asks to join: the admin's phone gets it within a few seconds.
+- [ ] Post an announcement and an event: members get both. **Open in KCMS** opens the right page, after the login if needed.
+- [ ] Send `/stop` to the bot: no more messages there.
+- [ ] Reset that student's password: Telegram shows as not connected again.
 
 ## 7. Speed and install
 

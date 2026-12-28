@@ -221,3 +221,4 @@ sb.rpc("send_answers").then(() => {}, () => {});
 sb.rpc("match_reminders").then(() => {}, () => {});
 liveNow(); setInterval(() => { if (!document.hidden) liveNow(); }, 45000);
 if (!location.hash) maybeWelcome(profile);
+import("./reach.js").then((m) => m.reachCard($("#reach"), profile)).catch(() => {});

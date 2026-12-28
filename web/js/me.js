@@ -51,6 +51,7 @@ function draw() {
   countUp($("#content"));
 }
 
+import("./reach.js").then((m) => m.drawReach($("#me-phone"), { title: `<div class="panel-head"><h2>On my phone</h2></div>` })).then(() => { $("#me-phone").hidden = !$("#me-phone").innerHTML; }).catch(() => {});
 $("#me-tools").innerHTML = `<div class="panel-head"><h2>Settings</h2></div><div class="tool-list">
   <button type="button" data-do="pw">${icon("key", 19)}<span><b>Change password</b><small>Do this if someone else knows it</small></span>${icon("next", 17)}</button>
   ${isInstalled() ? "" : `<button type="button" data-do="app">${icon("install", 19)}<span><b>Install the app</b><small>Opens from your home screen</small></span>${icon("next", 17)}</button>`}

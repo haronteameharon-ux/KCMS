@@ -2291,3 +2291,15 @@ button.chip[data-lift] { border: 0; font: inherit; font-size: .72rem; font-weigh
 #scholarships .health-head h2 { font-size: 2.1rem; letter-spacing: -.02em; }
 .club-hero .btn.dark { background: #fffaf9; color: var(--ink-brown, #3d1f16); box-shadow: 0 6px 18px rgba(61, 31, 22, .22); }
 .club-hero .btn.dark:hover { background: #fff; }
+
+/* ---------- Phone pop-ups and Telegram ---------- */
+.reach-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; } .reach-row + .reach-row { border-top: 1px solid var(--line); }
+.reach-row > div { flex: 1; min-width: 0; } .reach-row b { display: block; font-size: .95rem; } .reach-row small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.reach-row .s-ico.off { color: var(--muted); } .reach-btns { flex: none; }
+.reach-more { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
+#reach:empty { display: none; } .reach-card .panel-head { margin-bottom: .2rem; } .reach-card > p { margin: 0 0 .4rem; }
+.bp-foot .reach-row { padding: .4rem 0; } .bp-foot .s-ico { width: 32px; height: 32px; }
+.reach-steps { margin: 0 0 1rem; padding-left: 1.3rem; display: grid; gap: .4rem; }
+.reach-problem { display: flex; gap: .5rem; padding: .65rem .8rem; border-radius: 12px; background: var(--rose-soft); font-size: .86rem; overflow-wrap: anywhere; } .reach-problem svg { flex: none; }
+.reach-h { margin: 1rem 0 0; font-size: 1rem; }
+.reach-dialog .form-actions .ghost { display: none; }
