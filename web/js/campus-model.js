@@ -279,8 +279,8 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   const OV = (list) => list.map(([x, y]) => ov(x, y));
 
   // ---- buildings -----------------------------------------------------------
-  const wallGeo = (w, h, d, floors = 1) => {
-    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, mod = 3.6, off = Math.floor(random() * 4) / 4;
+  const wallGeo = (w, h, d, floors = 1, shift = null) => {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, mod = 3.6, off = shift ?? Math.floor(random() * 4) / 4;
     for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
       const k = f * 4 + i; let u = uv.getX(k), v = uv.getY(k);
       if (f < 2) u = off + u * Math.max(1, Math.round(d / mod)) / 4; else if (f > 3) u = off + u * Math.max(1, Math.round(w / mod)) / 4; else { u = 0.004; v = 0.6; }
@@ -333,7 +333,7 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
     const inside = (lx, lz, self) => parts.some((p) => p !== self && Math.abs(lx - (p.x ?? 0)) < p.w / 2 && Math.abs(lz - (p.z ?? 0)) < p.d / 2);
     for (const p of parts) {
       const h = p.h ?? 4.2, px = p.x ?? 0, pz = p.z ?? 0, pl = p.place ?? place;
-      const wall = new THREE.Mesh(wallGeo(p.w, h, p.d, p.floors), p.windows === false ? plainMat(p.tint) : wallMat(p.floors > 1, p.tint));
+      const wall = new THREE.Mesh(wallGeo(p.w, h, p.d, p.floors, p.shift), p.windows === false ? plainMat(p.tint) : wallMat(p.floors > 1, p.tint));
       wall.position.set(px, h / 2, pz);
       wall.castShadow = wall.receiveShadow = true;
       remember(wall, pl); g.add(wall);
@@ -678,12 +678,20 @@ export function buildCampus({ shadowSize = 4096, lite = false } = {}) {
   }
 
   // ---- North-east blocks and football field ---------------------------------
-  building({ x: 100, z: -310, rot: 5, place: "metal", parts: [{ w: 23, d: 30, h: 5, roof: "gable", alongX: false, color: C.roofMetal }] });
+  // The two boys dormitories: four floors with a stair tower and an entrance, like
+  // the girls dormitory, in slate blue. "shift" keeps the later random numbers (the
+  // trees) as they were.
+  building({ x: 100, z: -310, rot: 5, place: "metal", parts: [
+    { w: 22, d: 28, h: 11.6, floors: 4, tint: 0xe4e9ec, color: C.roofSlate, rh: 2.8, o: 0.2 },
+    { x: -5.5, z: 15, w: 4.6, d: 2.6, h: 13, roof: "flat", color: 0x4c6072, tint: 0x8ea2b2, windows: false, shift: 0 },
+    { x: 2.6, z: 15.6, w: 11, d: 3.6, h: 3, roof: "flat", color: 0x5a6f81, shift: 0.25 },
+  ] });
   cylinder(...toWorld(-4, -17.5, 100, -310, 5), 1.3, 2.6, M.white);
   cylinder(...toWorld(1, -17.5, 100, -310, 5), 1.3, 2.6, M.white);
   building({ x: 68, z: -281, rot: -5, place: "pinkblock", parts: [
-    { w: 26, d: 21, h: 4.4, color: C.roofPink },
-    { x: 15.5, z: -2, w: 5, d: 8, h: 3.4, color: C.roofPink },
+    { w: 26, d: 19, h: 11.6, floors: 4, tint: 0xe4e9ec, color: C.roofSlate, rh: 2.6, o: 0.2 },
+    { x: 14.3, z: -2, w: 2.6, d: 4.6, h: 13, roof: "flat", color: 0x4c6072, tint: 0x8ea2b2, windows: false },
+    { x: -2, z: 11, w: 14, d: 3.4, h: 3, roof: "flat", color: 0x5a6f81, shift: 0.25 },
   ] });
   building({ x: 123, z: -322, rot: 5, parts: [{ w: 4, d: 13, h: 3, roof: "flat", color: C.roofGrey, windows: false }] });
   {

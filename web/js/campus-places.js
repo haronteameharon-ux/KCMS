@@ -5,7 +5,7 @@
 
 export const C = {
   ground: 0xe7e0d1, board: 0xcdbd9c, wall: "#f3eee5", win: "#6c7581",
-  roof: 0xc4705a, roofMain: 0xc86c67, roofPink: 0xcf9a97, roofRed: 0xb05450, roofMetal: 0xd0d4d7, roofGrey: 0xaba69f, roofBrown: 0xa97c61,
+  roof: 0xc4705a, roofMain: 0xc86c67, roofPink: 0xcf9a97, roofRed: 0xb05450, roofMetal: 0xd0d4d7, roofGrey: 0xaba69f, roofBrown: 0xa97c61, roofSlate: 0x6b8296,
   pave: 0xc9bfae, asphalt: 0xaaa59d, road: 0xb9b2a6, track: 0xcbb78f, grass: 0xbfc795, garden: 0xa3bb86, lawn: 0x8db471,
   gravel: 0xd6c39a, redfield: 0xcf9c89, field: 0xcdb78d, water: 0x8eb7c3, canopy: 0x8ea77a, palm: 0x7b9866, wind: 0x6f8b5d,
   trunk: 0x86705e, thatch: 0xc8ad6e, tap: 0x2f7fd8, rust: 0x9c6b4a,
@@ -72,10 +72,10 @@ export const PLACES = [
     note: "Cafeteria in a walled yard. In front: horseshoe-shaped stepped seating and a round fountain." },
   { id: "northlong", name: "North block", x: -18.4, z: -347, h: 7, dist: 100, sw: 0xb88c7a,
     note: "Long, narrow building just north of the cafeteria's yard." },
-  { id: "pinkblock", name: "Pink-roof block", x: 68, z: -281, h: 8, dist: 110, sw: C.roofPink,
-    note: "Building with a pink roof and a small east wing." },
-  { id: "metal", name: "Metal-roof block", x: 100, z: -310, h: 9, dist: 110, sw: C.roofMetal,
-    note: "Large building under a light metal roof, with two water tanks at its north end." },
+  { id: "pinkblock", name: "Boys dormitory", x: 68, z: -281, h: 17, dist: 110, major: true, sw: C.roofSlate,
+    note: "Four-storey building with a slate-blue roof, north of the clinic." },
+  { id: "metal", name: "Boys dormitory", x: 100, z: -310, h: 17, dist: 110, sw: C.roofSlate,
+    note: "The second four-storey block with a slate-blue roof, on the football field side, with two water tanks at its north end." },
   { id: "football", name: "Football field", x: 150, z: -410, h: 2, dist: 220, major: true, sw: 0xd9c7a1,
     note: "Dirt football pitch at the top of the campus." },
   { id: "tap1", name: "Water tap", x: -14.4, z: -87.6, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
@@ -83,7 +83,7 @@ export const PLACES = [
   { id: "tap2", name: "Water taps (4)", x: 49, z: 3, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
     note: "A line of four taps on the paved yard between the main building and STEM, by the palms." },
   { id: "tap3", name: "Water tap", x: 84, z: -236, h: 2.6, dist: 60, icon: "🚰", sw: C.tap,
-    note: "Water tap among the trees between the pink-roof block and the clinic." },
+    note: "Water tap among the trees between the boys dormitory and the clinic." },
 ];
 
 // Place names for pickers (each name once, sorted).
