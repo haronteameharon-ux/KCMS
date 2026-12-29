@@ -14,7 +14,7 @@ admin pages.
 | Account | Can do | Can't do |
 |---|---|---|
 | **Student** | Log in (stays logged in on the device), see all clubs, ask to join, cancel or leave, read school news and news of clubs they're in | See inside clubs they haven't joined |
-| **Club admin** (1 or 2 logins per club) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
+| **Club admin** (one login for each person, as many as a club needs) | Approve or decline join requests, remove members, post and delete club announcements, write the club's welcome page | See or change any other club |
 | **School admin** | Add, edit, hide and delete clubs; create club admin logins; add or import students; reset passwords; turn accounts off; post school news; preview every club page | Change a club admin's work (announcements, members, welcome text), or see who joined which club (only counts) |
 
 ### Two pages for the whole school
@@ -89,9 +89,9 @@ any feature; nothing is built for one club only.
 | **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
 | **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
-### Admin pages: 12 in all
+### Club admins
 
-One page for the school admin, and 11 for the nine main clubs. Every club on the **Other clubs** page gets one more, `<club>-admin`. Each login opens its own dashboard with only the parts it runs:
+The nine main clubs start with the 11 logins below, and every club on the **Other clubs** page with `<club>-admin`. Each login opens its own dashboard with only the parts it runs:
 
 | Club | Admin pages | Login and what it runs |
 |---|---|---|
@@ -108,8 +108,17 @@ One page for the school admin, and 11 for the nine main clubs. Every club on the
 Every login of a club can also approve members, post announcements, add events and edit the welcome page.
 A bar at the top of each dashboard jumps to any part, and shows a number on the parts where something is waiting.
 
-**The easy way:** log in as the school admin and open **Clubs**. Each club shows its admin pages, and a **+** for each
-one that has no login yet. Press the +, then **Create login**, and copy the password.
+**The easy way:** log in as the school admin and open **Clubs**. Each club shows its admins, and a **+** for each
+login that is still missing. Press the +, write who it is for, then **Create login**, and copy the password.
+
+**More than one admin for a club:** press **+ Add an admin** under the club. Give every person a login of their own; never
+share a password. An admin can run everything, or only some parts. What to know:
+
+- All admins who run a part get its notifications. Whoever is first can answer; the others see that it is done.
+- **Admins of this club** on the dashboard shows who they are and **who did what** in the last 90 days. Only the admins of
+  that club can read it. Students see the club's name, never the admin's, and hidden names are not in the list.
+- Admins who run the same parts share the 10 photos a week, so more admins don't fill the storage faster.
+- To change a name, reset a password or turn a login off: **People → Club admins**. Turning it off also stops its phone messages.
 
 **With the Python tool** (the same 11 logins):
 
@@ -295,6 +304,7 @@ supabase/sql/
   21_other_clubs_scholarships.sql  Other clubs, the Scholarships page, and Fix-it reports approved first
   22_phone_telegram.sql     every notification also as a phone pop-up and a Telegram message
   23_civics_open_posts.sql  Civics: ideas and experiences show at once, students send quotes
+  24_club_admins.sql        several admins for a club: names, who did what, a shared photo limit
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -333,7 +343,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `23_civics_open_posts.sql` if you already ran `22`), and not `99`. File `16` switches Events on for every club
+   (for example only `24_club_admins.sql` if you already ran `23`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
@@ -426,7 +436,7 @@ company (Google, Apple, Mozilla) for pop-ups. Pop-ups are encrypted; Telegram me
 
 Log in as the school admin, then:
 
-1. **Clubs**: press each **+** under *Admin pages* to create that login (12 in all) and give it to that club's leaders.
+1. **Clubs**: press each **+** under *Admins* to create that login and give it to that club's leaders. **+ Add an admin** makes more.
 2. **People → Import list**: paste or upload the student list
    (`full_name, grade, username, password`). Download the logins file and hand them out.
    For a very long list you can also use:

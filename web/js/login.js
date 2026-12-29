@@ -102,7 +102,7 @@ if (savedStudent && !accounts.some((a) => a.id === savedStudent)) {
 
 // index.html?look=student (or admin, sport-admin, ...) opens the sample school
 // straight away, without the login. It does nothing once there is a database.
-const look = isSample && /^[a-z.-]{2,40}$/.test(params.get("look") ?? "") ? params.get("look") : "";
+const look = isSample && /^[a-z0-9.-]{2,40}$/.test(params.get("look") ?? "") ? params.get("look") : "";
 const hasAdminAccount = accounts.some((a) => a.kind !== "student");
 const quiet = !params.has("switch") && !params.has("expired") && !params.has("disabled");
 

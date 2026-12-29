@@ -26,7 +26,8 @@ you saw.
 - [ ] The club admin approves. The student gets "You're in …".
 - [ ] A club announcement reaches members only. School news reaches everyone.
 - [ ] The school admin sees member **counts**, not names.
-- [ ] School admin → **Clubs** says how many of the 12 admin pages have a login. A **+** makes a missing one.
+- [ ] School admin → **Clubs** says how many club admin logins are made. A **+** makes a missing one.
+- [ ] **+ Add an admin** makes a second login for a club. Both admins get the next join request; when one approves it, the other sees that under **Admins of this club**.
 - [ ] Club dashboard: the bar at the top jumps to each part. A number shows where something waits, and goes away when it is done.
 
 ## 3. Mini Media & Art Club

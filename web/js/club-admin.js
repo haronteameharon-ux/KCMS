@@ -13,6 +13,7 @@ import { drawPulse, initLiveAdmin, coverDialog } from "./club-admin-live.js";
 import { jumpBar } from "./jump.js";
 import { wireBans, banBtn } from "./safety.js";
 import { photoHTML, coverOf } from "./photos.js";
+import { drawTeam } from "./team.js";
 import { countUp, num } from "./live.js";
 
 const profile = await requireUser(["club_admin"]);
@@ -35,12 +36,13 @@ let announcements = [];
 const jump = jumpBar($("#jump"));
 const pulse = () => drawPulse(club, $("#pulse"), profile).then(jump.waiting).catch(() => {});
 let pulseTimer = 0;
-document.addEventListener("kcms-done", () => { clearTimeout(pulseTimer); pulseTimer = setTimeout(pulse, 500); });
+document.addEventListener("kcms-done", () => { clearTimeout(pulseTimer); pulseTimer = setTimeout(() => { pulse(); drawTeam($("#team-panel")); }, 500); });
 $("#pulse").addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); jump.go(a.hash.slice(1)); } });
 
 pulse();
 await load();
 wireBans(club, $("#bans-panel"), () => load()).then(jump.draw);
+drawTeam($("#team-panel")).then(jump.draw);
 fillAboutForm();
 initLiveAdmin(club, profile, $("#live-panels")).then(jump.draw)
   .then(() => initClubFeatures(club, profile, $("#feature-panels")))

@@ -2307,3 +2307,8 @@ button.chip[data-lift] { border: 0; font: inherit; font-size: .72rem; font-weigh
 /* ---------- Quotes that students sent ---------- */
 .quotes-in { margin: 0 0 1.2rem; padding: .9rem 1rem .4rem; border-radius: 16px; background: var(--rose-soft); } .quotes-in h3 { margin: 0 0 .3rem; }
 .quotes-in .actions { flex-wrap: wrap; gap: .3rem; }
+
+/* ---------- Admins of this club ---------- */
+.team-h { margin: 1.2rem 0 .4rem; font-size: 1rem; }
+.team-log { list-style: none; margin: 0; padding: 0; } .team-log li { padding: .5rem 0; } .team-log li + li { border-top: 1px solid var(--line); }
+.team-log p { margin: 0; font-size: .92rem; overflow-wrap: anywhere; } .team-log small { font-size: .78rem; }

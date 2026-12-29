@@ -11,7 +11,8 @@ import { formDialog, must, act, plural } from "./kit.js";
 import { FAQ_TOPICS } from "./help.js";
 
 // The admin pages of each club: a username and what it runs (nothing listed =
-// everything in one page). Two clubs share the work between two logins.
+// everything in one page). Two clubs share the work between two logins. Any
+// club can have more: clubLoginDialog adds as many as the school wants.
 // Every login can also approve members, post announcements and add events.
 const LOGINS = {
   "mini-media-art": [["media-admin", ["news"]], ["art-admin", ["showcase", "contests"]]],
@@ -21,6 +22,7 @@ const LOGINS = {
   "science-innovation": [["science-admin", []]], "civics-ethics": [["civics-admin", []]],
   "young-explorer": [["explorer-admin", []]], "english-learning": [["english-admin", []]],
 };
+const whoIs = (p) => (p.person ? `${p.person} (${p.username})` : p.username);
 const runsText = (list) => (list?.length ? list.filter((f) => f !== "events").map(featureLabel).join(", ") : "Everything");
 
 const profile = await requireUser(["school_admin"]);
@@ -74,7 +76,7 @@ async function loadClubs() {
 
 async function loadPeople() {
   const { data, error } = await sb.from("profiles")
-    .select("id, username, full_name, grade, kind, club_id, manages, is_disabled, created_at")
+    .select("id, username, full_name, grade, kind, club_id, manages, person, is_disabled, created_at")
     .order("full_name").limit(PEOPLE_LIMIT);
   if (error) showError(error, "Could not load people.");
   people = data ?? []; peopleReady = true;
@@ -206,13 +208,14 @@ function renderClubs() {
                 ${(c.features ?? []).map((f) => `<span class="chip feature">${esc(FEATURES.find((x) => x.key === f)?.label ?? f)}</span>`).join("")}
                 ${(c.features ?? []).includes("showcase") ? `<span class="chip" title="Photo storage used">${formatBytes(storageUse.get(c.id) ?? 0)} / ${c.storage_limit_mb} MB</span>` : ""}
               </div>
-              ${peopleReady ? `<div class="club-logins"><b>Admin pages</b>
-                ${admins.map((a) => `<span class="chip ${a.is_disabled ? "off" : ""}">${icon("key", 12)} ${esc(a.username)}: ${esc(runsText(a.manages))}${a.is_disabled ? " (turned off)" : ""}</span>`).join("")}
+              ${peopleReady ? `<div class="club-logins"><b>Admins${admins.length > 1 ? ` (${admins.length})` : ""}</b>
+                ${admins.map((a) => `<span class="chip ${a.is_disabled ? "off" : ""}">${icon("key", 12)} ${esc(whoIs(a))}: ${esc(runsText(a.manages))}${a.is_disabled ? " (turned off)" : ""}</span>`).join("")}
                 ${missing.map((m, i) => `<button type="button" class="chip-btn" data-action="login" data-suggest="${i}">${esc(missingText(m))}</button>`).join("")}
+                ${missing.length ? "" : `<button type="button" class="chip-btn" data-action="login">+ Add an admin</button>`}
               </div>` : ""}
             </div>
             <div class="actions">
-              <button class="icon-btn" data-action="login" title="Club admin login" aria-label="Club admin login">${icon("key", 18)}</button>
+              <button class="icon-btn" data-action="login" title="Admins of this club" aria-label="Admins of this club">${icon("key", 18)}</button>
               <button class="icon-btn" data-action="edit" title="Edit club" aria-label="Edit club">${icon("edit", 18)}</button>
               <a class="icon-btn" href="club.html?c=${encodeURIComponent(c.slug)}" title="See club page" aria-label="See club page">${icon("eye", 18)}</a>
             </div>
@@ -224,7 +227,7 @@ function renderClubs() {
     <p class="muted small">Smaller clubs, on a page of their own in the students' menu. They work like the main clubs.</p>
     <div class="list">${others.length ? others.map(row).join("") : emptyHTML("None yet.")}</div>`;
   const made = clubs.reduce((n, c) => n + clubAdminsOf(c.id).filter((a) => !a.is_disabled).length, 0), left = clubs.reduce((n, c) => n + missingLogins(c).length, 0);
-  $("#logins-line").textContent = !clubs.length || !peopleReady ? "" : left ? `${made} of ${made + left} admin pages have a login. Press a + to make a missing one.` : `${made} admin pages, and every part of every club has someone who runs it.`;
+  $("#logins-line").textContent = !clubs.length || !peopleReady ? "" : left ? `${made} of ${made + left} club admin logins are made. Press a + to make a missing one.` : `${plural(made, "club admin")}, and every part of every club has someone who runs it. A club can have as many as you want.`;
 }
 
 function renderPeople() {
@@ -232,7 +235,7 @@ function renderPeople() {
   const q = $("#people-search").value.trim().toLowerCase();
   const clubName = new Map(clubs.map((c) => [c.id, c.name]));
   const list = people.filter((p) => p.kind === peopleKind
-    && (!q || `${p.full_name} ${p.username} ${p.grade}`.toLowerCase().includes(q)));
+    && (!q || `${p.full_name} ${p.username} ${p.grade} ${p.person} ${clubName.get(p.club_id) ?? ""}`.toLowerCase().includes(q)));
 
   $("#people-list").innerHTML = list.length
     ? list.slice(0, 200).map((p) => {
@@ -242,11 +245,11 @@ function renderPeople() {
         const self = p.id === profile.id;
         return `
           <div class="row-item" data-user="${p.id}" data-name="${esc(displayName(p))}" data-username="${esc(p.username)}">
-            <span class="avatar">${esc(initials(displayName(p)))}</span>
-            <div class="who-col"><strong>${esc(displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
+            <span class="avatar">${esc(initials(p.person || displayName(p)))}</span>
+            <div class="who-col"><strong>${esc(p.person || displayName(p))}${self ? " (you)" : ""}</strong><span>${esc(sub)}</span></div>
             <div class="actions">
               ${p.is_disabled ? `<span class="chip off">Off</span>` : ""}${(bans.get(p.id) ?? []).map((b) => `<button type="button" class="chip off" data-lift="${b.club_id}" title="Let the student back into ${esc(b.club)}">Banned from ${esc(b.club)} ${icon("x", 12)}</button>`).join("")}
-              ${p.kind === "club_admin" ? `<button class="icon-btn" data-action="manages" title="What this login runs" aria-label="What this login runs">${icon("settings", 17)}</button>` : ""}
+              ${p.kind === "club_admin" ? `<button class="icon-btn" data-action="manages" title="Name, and what this login runs" aria-label="Name, and what this login runs">${icon("settings", 17)}</button>` : ""}
               <button class="icon-btn" data-action="password" title="Reset password" aria-label="Reset password">${icon("key", 17)}</button>
               ${self ? "" : `
                 <button class="icon-btn" data-action="toggle" title="${p.is_disabled ? "Turn on" : "Turn off"}" aria-label="${p.is_disabled ? "Turn on" : "Turn off"}">${icon(p.is_disabled ? "check" : "ban", 17)}</button>
@@ -371,22 +374,26 @@ function credentialsHTML(username, password) {
 
 function clubLoginDialog(club, start = null) {
   const admins = clubAdminsOf(club.id), missing = missingLogins(club).filter(([, , who]) => !who);
-  const free = ["", 2, 3, 4, 5].map((n) => `${club.slug.slice(0, 25)}-admin${n}`).find((u) => !people.some((p) => p.username === u)) ?? "";
+  const base = (LOGINS[club.slug]?.length === 1 ? LOGINS[club.slug][0][0] : `${club.slug}-admin`).slice(0, 29);
+  const free = ["", ...Array.from({ length: 98 }, (_, i) => i + 2)].map((n) => `${base}${n}`).find((u) => !people.some((p) => p.username === u)) ?? "";
   const form = openDialog({
-    title: `${club.name} login`,
+    title: admins.length ? `Add an admin to ${club.name}` : `${club.name} admin`,
     submitLabel: "Create login",
     body: `
-      <p class="muted small">A login is one admin page. Every login of this club can approve members, post announcements, add events and edit the welcome page. Choose what else it runs.</p>
+      <p class="muted small">Give every admin a login of their own. All of them can approve members, post announcements, add events and edit the welcome page. Choose what else this one runs.</p>
       ${admins.length ? `<div class="list" style="margin-bottom:1rem">${admins.map((a) => `
         <div class="row-item"><span class="avatar">${icon("key", 16)}</span>
-          <div class="who-col"><strong>${esc(a.username)}</strong><span>Runs: ${esc(runsText(a.manages))}${a.is_disabled ? ", turned off" : ""}</span></div></div>`).join("")}
-        <p class="hint">To reset a password or turn a login off, use People → Club admins.</p></div>` : ""}
+          <div class="who-col"><strong>${esc(whoIs(a))}</strong><span>Runs: ${esc(runsText(a.manages))}${a.is_disabled ? ", turned off" : ""}</span></div></div>`).join("")}
+        <p class="hint">To change a name, reset a password or turn a login off, use People → Club admins.</p></div>` : ""}
       ${missing.length ? `<div class="login-picks"><p class="k-sub">Still missing</p>${missing.map(([u, runs], i) => `<button type="button" class="chip-btn" data-pick="${i}">${esc(u)}: ${esc(runsText(runs))}</button>`).join("")}</div>` : ""}
+      <div class="field" style="margin-bottom:.85rem"><label for="l-person">Who is it for?</label><input id="l-person" name="person" maxlength="80" autocomplete="off" placeholder="Hana Abraha, Grade 11B">
+        <p class="hint">Only you and the other admins of this club see the name.</p></div>
       <div class="row two">
         <div class="field"><label for="l-user">New username</label><input id="l-user" name="username" autocapitalize="none" value="${esc(free)}"></div>
         <div class="field"><label for="l-pass">Password</label><input id="l-pass" name="password" value="${makePassword()}"></div>
       </div>
       ${runsHTML(club)}
+      ${admins.length ? `<p class="hint">Admins who run the same parts share the 10 photos a week.</p>` : ""}
       <div id="l-result"></div>`,
   });
   // A suggested login fills in the username and ticks what it runs.
@@ -401,7 +408,8 @@ function clubLoginDialog(club, start = null) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const username = form.username.value.trim().toLowerCase();
-    const password = form.password.value;
+    const password = form.password.value, person = form.person.value.trim();
+    if (!person) return form.showError("Write who this login is for, so the admins can be told apart.");
     if (!USERNAME_RE.test(username)) return form.showError("Username: 3–32 characters, letters, numbers, dot, dash or underscore.");
     if (password.length < 6) return form.showError("Password must be at least 6 characters.");
     form.showError("");
@@ -409,11 +417,14 @@ function clubLoginDialog(club, start = null) {
       try {
         const manages = [...form.querySelectorAll('input[name="manages"]:checked')].map((x) => x.value);
         const label = manages.length ? manages.map(featureLabel).join(" & ") : club.name;
-        await manageAccounts({ action: "create", kind: "club_admin", club_id: club.id, username, password, manages,
+        const made = await manageAccounts({ action: "create", kind: "club_admin", club_id: club.id, username, password, manages,
           full_name: manages.length ? `${label} admin` : `${club.name} admin` });
+        // The login exists now, so a problem with the name must not hide its password.
+        const named = await sb.from("profiles").update({ person }).eq("id", made?.user?.id ?? "").then((r) => !r.error, () => false);
+        if (!named) toast("The login is made, but the name was not saved. Add it in People → Club admins.", "error");
         $("#l-result", form).innerHTML = credentialsHTML(username, password);
         e.submitter.classList.add("hidden");
-        toast("Club admin login created");
+        if (named) toast(`${person} is an admin of ${club.name} now`);
         await loadPeople();
         renderClubs();
       } catch (err) {
@@ -579,9 +590,10 @@ function turnLogin(btn, person, off) {
 function managesDialog(person, runs = person.manages ?? []) {
   const club = clubs.find((c) => c.id === person.club_id), parts = runsHTML(club, runs);
   const form = openDialog({
-    title: "What this login runs",
+    title: "Change this admin",
     submitLabel: "Save",
     body: `<p class="muted small"><b>${esc(person.username)}</b>, ${esc(club?.name ?? "club")}</p>
+      <div class="field" style="margin-bottom:.85rem"><label for="m-person">Who uses it?</label><input id="m-person" name="person" maxlength="80" autocomplete="off" value="${esc(person.person ?? "")}" placeholder="Hana Abraha, Grade 11B"></div>
       ${parts || `<p class="muted">This club has no features switched on yet. Turn them on with the pencil button in Clubs.</p>`}`,
   });
   wireRuns(form);
@@ -590,7 +602,9 @@ function managesDialog(person, runs = person.manages ?? []) {
     const manages = [...form.querySelectorAll('input[name="manages"]:checked')].map((x) => x.value);
     await busy(e.submitter, async () => {
       try {
-        await manageAccounts({ action: "set_manages", user_id: person.id, manages });
+        const name = form.person.value.trim();
+        if (name !== (person.person ?? "")) { const { error } = await sb.from("profiles").update({ person: name }).eq("id", person.id); if (error) throw error; }
+        if ([...manages].sort().join() !== [...(person.manages ?? [])].sort().join()) await manageAccounts({ action: "set_manages", user_id: person.id, manages });
         form.close();
         toast("Saved");
         await loadPeople();
