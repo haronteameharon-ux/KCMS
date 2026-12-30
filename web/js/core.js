@@ -38,10 +38,10 @@ export const FEATURES = [
   { key: "ethics", label: "Ethical experiences", hint: "True stories about doing the right thing; names can be hidden" },
   { key: "discoveries", label: "Discoveries", hint: "Students post a photo of something they found and what they noticed" },
   { key: "explore", label: "Exploration challenges", hint: "Clues to find things on campus; a photo is the proof; points and ranks" },
-  { key: "words", label: "Word of the day", hint: "One English word a day with sound; students write their own sentences" },
+  { key: "words", label: "Word of the day", hint: "One English word a day with sound and sample sentences to read" },
   { key: "library", label: "Library", hint: "Books, texts, quotes and students' own writing" },
   { key: "mistakes", label: "Funny mistakes", hint: "Funny English mistakes and the right way to say it; names can be hidden" },
-  { key: "story", label: "Chain story", hint: "Each student adds one sentence to a shared story" },
+  { key: "story", label: "Chain story", hint: "Each student adds one sentence to a shared story; the club approves each one" },
   { key: "guessing", label: "Guessing game", hint: "Describe a film, singer or character in English and let others guess" },
 ];
 export const hasFeature = (club, key) => Array.isArray(club?.features) && club.features.includes(key);
@@ -835,6 +835,22 @@ function initBell(btn, profile) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBell(btn); });
   btn.addEventListener("click", (e) => { e.stopPropagation(); openBell(btn, profile); });
 }
+// Approve or Don't approve, under the notifications that still wait for an answer.
+async function openItems(list) {
+  const { data } = await sb.rpc("my_open_items");
+  for (const o of data ?? []) list.querySelector(`.bp-item[data-id="${o.notification_id}"]`)?.insertAdjacentHTML("afterend",
+    `<div class="bp-do" data-item="${esc(o.action)}"><button type="button" class="btn small primary" data-yes>Approve</button><button type="button" class="btn small" data-no>Don't approve</button></div>`);
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest(".bp-do button"); if (!b) return;
+    e.stopPropagation();
+    const box = b.closest(".bp-do"), all = box.querySelectorAll("button");
+    all.forEach((x) => { x.disabled = true; });
+    const { data: text, error } = await sb.rpc("item_decide", { p_action: box.dataset.item, p_ok: "yes" in b.dataset });
+    if (error) { all.forEach((x) => { x.disabled = false; }); return showError(error, "That didn't work. Try again."); }
+    box.innerHTML = `<p>${icon("check", 15)} ${esc(text)}</p>`;
+    document.dispatchEvent(new Event("kcms-done")); document.dispatchEvent(new Event("kcms-decided"));
+  });
+}
 async function openBell(anchor, profile) {
   if ($(".bell-panel")) { $(".bell-panel").remove(); return; }
   const panel = document.createElement("div");
@@ -860,6 +876,7 @@ async function openBell(anchor, profile) {
     <a class="bp-item ${n.read_at ? "" : "new"}" href="${esc(n.link || "#")}" data-id="${n.id}">
       <b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ""}<small>${timeAgo(n.created_at)}</small>
     </a>`).join("") : `<div class="bp-empty">${icon("bell", 26)}<p>Nothing yet. You'll hear about join requests, club news, contests and your Trace it reports here.</p></div>`;
+  if (profile.kind === "club_admin") openItems(list);
   if (data.some((n) => !n.read_at)) {
     await sb.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
     refreshBell(anchor);

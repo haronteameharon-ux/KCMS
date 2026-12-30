@@ -5,7 +5,7 @@ import { banBtn } from "./safety.js";
 import { sb, $, $$, isExplorer, esc, icon, toast, showError, emptyHTML, timeAgo } from "./core.js";
 import { publicUrl, remove } from "./media.js";
 import {
-  nl, isStudent, plural, isOpen, headHTML, pillsHTML, panelEmpty, nameOf, formDialog, must, act, fail, report, photoDialog, timeChip, dbMessage, showsAtOnce,
+  nl, isStudent, plural, isOpen, headHTML, pillsHTML, panelEmpty, nameOf, formDialog, must, act, fail, report, photoDialog, timeChip, dbMessage, showsAtOnce, isTimed, publicAt, clock, release, reloadAt,
 } from "./kit.js";
 
 export const STAGES = { "": "", planned: "Planned", doing: "Being done", done: "Done" };
@@ -51,7 +51,7 @@ export const BOARDS = {
   },
   mistake: {
     tab: "mistakes", title: "Funny mistakes", heart: "Ha ha", heartIcon: "smile", button: "Share a mistake",
-    introAny: "Everyone who learns a language makes mistakes, and some are very funny. Share yours, and we all learn the right way.",
+    introAny: "Everyone who learns a language makes mistakes, and some are very funny. Share yours, and we all learn the right way. A new one shows up after about 5 minutes.",
     empty: "No mistakes yet, and we don't believe it. Share one of yours.",
     fields: () => [
       { name: "x_said", label: "What I said or wrote", max: 300, required: true, minLength: 2, placeholder: "I am very boring in this class" },
@@ -154,12 +154,12 @@ export function cardHTML(p, kind, { canHeart = false, full = false, canReport = 
 }
 
 // My posts that aren't public (waiting or turned down).
-export function mineHTML(list, label, live = false) {
+export function mineHTML(list, label, live = false, timed = false) {
   const show = list.filter((p) => p.status !== "approved");
   if (!show.length) return "";
   return `<section class="panel k-mine"><div class="panel-head" style="margin-bottom:.2rem"><h2>${live && show.every((p) => p.status === "rejected") ? "Taken down" : "Waiting to be checked"}</h2></div>
     <div class="list">${show.map((p) => `<div class="row-item"><div class="who-col"><strong>${esc(p.title || p.extra?.said || p.body)}</strong>
-      <span>${p.status === "pending" ? `Sent ${timeAgo(p.created_at)}. The admin checks each ${label} before others see it.` : `${live ? "The admin took it down" : "Not approved"}${p.admin_note ? `: ${esc(p.admin_note)}` : "."}`}</span></div>
+      <span>${p.status === "pending" ? timed ? `Everyone sees it from ${clock(publicAt(p.created_at))}, unless the admin says no.` : `Sent ${timeAgo(p.created_at)}. The admin checks each ${label} before others see it.` : `${live ? "The admin took it down" : "Not approved"}${p.admin_note ? `: ${esc(p.admin_note)}` : "."}`}</span></div>
       <div class="actions"><span class="chip ${p.status === "pending" ? "pending" : "off"}">${p.status === "pending" ? "Waiting" : live ? "Taken down" : "Not approved"}</span>
         <button type="button" class="icon-btn danger" data-del-post="${p.id}" title="Delete" aria-label="Delete">${icon("trash", 16)}</button></div></div>`).join("")}</div></section>`;
 }
@@ -179,9 +179,10 @@ export async function deletePost(id, btn, then) {
 // ------------------------------------------------------------------
 const sortBy = {}, filterBy = {};
 export async function showBoard(body, ctx, kind) {
-  const { club, profile } = ctx, explorer = kind === "idea" && isExplorer(club), student = isStudent(profile), live = showsAtOnce(club, kind);
+  const { club, profile } = ctx, explorer = kind === "idea" && isExplorer(club), student = isStudent(profile), live = showsAtOnce(club, kind), timed = isTimed(kind);
   const b = explorer ? { ...BOARDS.idea, title: "Exploration ideas" } : BOARDS[kind];
   body.innerHTML = `<p class="loading">Loading…</p>`;
+  if (timed) await release();
   const [fRes, mRes, pRes] = await Promise.all([
     sb.rpc("posts_feed", { cid: club.id, p_kind: kind }),
     student ? sb.rpc("my_posts", { cid: club.id, p_kind: kind }) : { data: [] },
@@ -202,17 +203,18 @@ export async function showBoard(body, ctx, kind) {
     return `${posts.length > 1 ? `<div class="k-bar">
         ${pillsHTML("sort", [["top", kind === "idea" && !explorer ? "Most supported" : "Most liked"], ["new", "Newest"]], sortBy[kind], "Sort")}
         ${used.length > 1 ? pillsHTML("ftype", [["all", "All"], ...used], f, "Type") : ""}</div>` : ""}
-      ${shown.length ? `<div class="k-grid ${kind}">${shown.map((p) => cardHTML(p, kind, { canHeart: student, canReport: student && live })).join("")}</div>` : panelEmpty(b.empty)}`;
+      ${shown.length ? `<div class="k-grid ${kind}">${shown.map((p) => cardHTML(p, kind, { canHeart: student, canReport: student && (live || timed) })).join("")}</div>` : panelEmpty(b.empty)}`;
   };
   body.innerHTML = `
     ${headHTML(b.title, b.intro?.[club.slug] ?? b.introAny, student ? `<button type="button" class="btn primary" data-new>${icon("plus", 17)} ${b.button}</button>` : "")}
     <div class="stack">
       ${polls.length ? `<section class="k-polls">${polls.filter((p) => isOpen(p.closes_at)).map((p) => pollHTML(p, student)).join("")}
         ${polls.some((p) => !isOpen(p.closes_at)) ? `<details class="k-old"><summary>Finished polls (${polls.filter((p) => !isOpen(p.closes_at)).length})</summary>${polls.filter((p) => !isOpen(p.closes_at)).map((p) => pollHTML(p, false)).join("")}</details>` : ""}</section>` : ""}
-      ${mineHTML(mine, { idea: "idea", discovery: "discovery", ethics: "story", mistake: "mistake", library: "post" }[kind], live)}
+      ${mineHTML(mine, { idea: "idea", discovery: "discovery", ethics: "story", mistake: "mistake", library: "post" }[kind], live, timed)}
       <div data-list>${listHTML()}</div>
     </div>`;
 
+  if (timed) reloadAt(body, mine.filter((p) => p.status === "pending").map((p) => p.created_at), () => { if ($("[data-list]", body)) reload(); });
   const openPost = (id) => {
     const p = posts.find((x) => x.id === id);
     if (p) postDialog(p, kind, ctx, posts, reload);
@@ -222,8 +224,8 @@ export async function showBoard(body, ctx, kind) {
     if (t("[data-new]")) {
       return formDialog({
         title: b.button, submitLabel: live ? "Post" : "Send", club, profile, photoPrefix: kind, fields: b.fields(),
-        intro: live ? "Everyone can see it at once. The club admin can see who wrote it, take it down, and ban a student who breaks the rules." : "The club admin checks it first, then everyone can see it.",
-        onSubmit: async (v) => { await sendPost(club, kind, v); toast(live ? "Posted. Everyone can see it now." : "Sent. You'll get a notification when it's approved."); reload(); },
+        intro: live ? "Everyone can see it at once. The club admin can see who wrote it, take it down, and ban a student who breaks the rules." : timed ? "The club admin has 5 minutes to look at it. After that everyone can see it. A student who breaks the rules can be banned from the club." : "The club admin checks it first, then everyone can see it.",
+        onSubmit: async (v) => { await sendPost(club, kind, v); toast(live ? "Posted. Everyone can see it now." : timed ? "Sent. Everyone sees it in 5 minutes, unless the admin says no." : "Sent. You'll get a notification when it's approved."); reload(); },
       });
     }
     if (t("[data-sort]")) { sortBy[kind] = t("[data-sort]").dataset.sort; $("[data-list]", body).innerHTML = listHTML(); return; }
@@ -269,7 +271,7 @@ async function postDialog(p, kind, { club, profile }, posts, reload) {
   const canWrite = b.comments && student;
   dlg.innerHTML = `
     <div class="dialog-head"><h2>${esc(b.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
-    ${cardHTML(p, kind, { canHeart: student, full: true, canReport: student && showsAtOnce(club, kind) })}
+    ${cardHTML(p, kind, { canHeart: student, full: true, canReport: student && (showsAtOnce(club, kind) || isTimed(kind)) })}
     ${b.comments ? `<section class="k-comments"><h3>Comments</h3><div data-comments><p class="loading">Loading…</p></div>
       ${canWrite ? `<form data-cform novalidate><label class="sr-only" for="k-c">Your comment</label><textarea id="k-c" name="c" maxlength="500" placeholder="Write something helpful. Your name is shown." style="min-height:64px"></textarea>
         <div class="form-error hidden" role="alert"></div><button class="btn primary small" type="submit">Comment</button></form>` : ""}</section>` : ""}`;

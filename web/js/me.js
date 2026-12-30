@@ -16,7 +16,7 @@ const badges = (p) => [
   ["Club member", "Join a club", p.clubs, 1, "mark"], ["Three worlds", "Be in 3 clubs", p.clubs, 3, "medal"],
   ["Problem solver", "5 challenges right", p.challenges_right, 5, "science"], ["Pathfinder", "3 finds approved", p.finds, 3, "explorer"],
   ["Knows the country", "5 places guessed right", p.places_right, 5, "pin"], ["Voice", "3 posts approved", p.posts, 3, "megaphone"],
-  ["Well liked", "25 hearts on your posts", p.hearts, 25, "heart"], ["Word smith", "10 sentences approved", p.sentences, 10, "english"],
+  ["Well liked", "25 hearts on your posts", p.hearts, 25, "heart"],
   ["Storyteller", "5 lines in chain stories", p.story_lines, 5, "pencil"], ["Maker", "Finish a project", p.projects_done, 1, "gear"],
   ["Voter", "Vote in an election", p.votes, 1, "civics"], ["Helping hand", "Help on 2 campaigns", p.campaigns, 2, "health"],
   ["Speaker", "Take part in a debate", p.debates, 1, "mic"], ["Every day", "Take part on 20 days", Object.keys(p.days ?? {}).length, 20, "flame"],
@@ -43,7 +43,7 @@ function draw() {
     <div class="me-level"><div class="lv-line"><span>${num(points)} points</span><span>${next ? `${next[0] - points} more to be “${next[1]}”` : "The highest level"}</span></div>
       <div class="lv-bar" role="img" aria-label="${points} points"><i style="--w:${next ? Math.max(3, ((points - from) / (next[0] - from)) * 100) : 100}%"></i></div>
       <p class="lv-from">${parts.map(([k, v]) => `${k} ${v}`).join(", ")}</p></div>
-    <div class="me-stats">${[[p.clubs, "clubs"], [p.hearts, "hearts"], [Number(p.posts) + Number(p.sentences) + Number(p.finds), "posts"], [days, "days"]].map(([n, t]) => `<div>${num(n)}<span>${t}</span></div>`).join("")}</div>`;
+    <div class="me-stats">${[[p.clubs, "clubs"], [p.hearts, "hearts"], [Number(p.posts) + Number(p.finds), "posts"], [days, "days"]].map(([n, t]) => `<div>${num(n)}<span>${t}</span></div>`).join("")}</div>`;
   $("#me-days").innerHTML = `<div class="panel-head"><h2>Days you took part</h2><span class="chip">${plural(days, "day")}</span></div>${dayGridHTML(p.days ?? {})}`;
   $("#me-badges").innerHTML = `<div class="section-title"><h2>Badges</h2><span class="muted small">${got.length} of ${list.length}</span></div>
     <ul class="badges">${[...list].sort((a, b) => b.got - a.got || b.have / b.goal - a.have / a.goal).map((b) => `<li class="badge ${b.got ? "got" : ""}"><span class="medal">${artHTML(b.art)}${b.got ? "" : `<i>${icon("lock", 14)}</i>`}</span><b>${b.name}</b><small>${b.got ? "Earned" : b.how}</small>${b.got ? "" : `<div class="pj-bar"><i style="--w:${Math.min(100, (b.have / b.goal) * 100)}%"></i></div><small class="num">${Math.min(b.have, b.goal)} / ${b.goal}</small>`}</li>`).join("")}</ul>`;
@@ -55,7 +55,7 @@ import("./reach.js").then((m) => m.drawReach($("#me-phone"), { title: `<div clas
 $("#me-tools").innerHTML = `<div class="panel-head"><h2>Settings</h2></div><div class="tool-list">
   <button type="button" data-do="pw">${icon("key", 19)}<span><b>Change password</b><small>Do this if someone else knows it</small></span>${icon("next", 17)}</button>
   ${isInstalled() ? "" : `<button type="button" data-do="app">${icon("install", 19)}<span><b>Install the app</b><small>Opens from your home screen</small></span>${icon("next", 17)}</button>`}
-  <button type="button" data-do="tour">${icon("spark", 19)}<span><b>Show me around</b><small>The short welcome tour again</small></span>${icon("next", 17)}</button>
+  <button type="button" data-do="tour">${icon("star", 19)}<span><b>Show me around</b><small>The short welcome tour again</small></span>${icon("next", 17)}</button>
   <a href="help.html">${icon("help", 19)}<span><b>Help and questions</b><small>How things work, and who can see what</small></span>${icon("next", 17)}</a></div>
   <p class="muted small" style="margin:.9rem 0 0">Only you see this page. Teachers and admins don't.</p>`;
 $("#me-tools").addEventListener("click", (e) => { const d = e.target.closest("[data-do]")?.dataset.do; if (d === "pw") passwordDialog(profile); if (d === "app") installApp(); if (d === "tour") import("./welcome.js").then((m) => m.maybeWelcome(profile, { force: true })); });

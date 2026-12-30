@@ -40,6 +40,7 @@ const DAY = 864e5, day = (iso) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`), m
 const move = (iso, by) => new Date(day(iso) + by * DAY).toISOString().slice(0, 10);
 function upToDate(text, made) {
   const now = new Date(Date.now() + 3 * 36e5).toISOString(), days = Math.round((day(now) - day(made)) / DAY), weeks = Math.round((monday(day(now)) - monday(day(made))) / DAY);
+  text = text.replaceAll("@just@", new Date(Date.now() - 6e4).toISOString());                  // sent a minute ago, whenever you look
   if (!days) return text;
   return text.replace(/"(\w+)":( ?)"(\d{4}-\d\d-\d\d)(?=["T])/g, (_, k, s, d) => `"${k}":${s}"${k === "month" ? d : move(d, k === "week_start" ? weeks : days)}`)
     .replace(/"(\d{4}-\d\d-\d\d)"(?=\s*:)/g, (_, d) => `"${move(d, days)}"`);

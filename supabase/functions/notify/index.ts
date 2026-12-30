@@ -114,12 +114,14 @@ async function send(s: Row) {
     }
   };
   const message = async (j: Row) => {
-    const page = s.site_url + (j.link || "");
+    const page = s.site_url + (j.link || ""), rows: Row[][] = [];
+    if (j.action) rows.push([{ text: "Approve", callback_data: `ok:${j.notification_id}` }, { text: "Don't approve", callback_data: `no:${j.notification_id}` }]);
+    if (page.startsWith("https://")) rows.push([{ text: "Open in KCMS", url: page }]);
     try {
       const r = await telegram("sendMessage", {
         chat_id: Number(j.target), parse_mode: "HTML", link_preview_options: { is_disabled: true },
         text: `<b>${esc(j.title)}</b>${j.body ? `\n${esc(j.body)}` : ""}${j.label ? `\n<i>For ${esc(j.label)}</i>` : ""}`,
-        ...(page.startsWith("https://") ? { reply_markup: { inline_keyboard: [[{ text: "Open in KCMS", url: page }]] } } : {}),
+        ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}),
       });
       if (r.ok) done.push(j.id);
       else if (r.error_code === 429) { later.push(j.id); wait = Math.max(wait, (r.parameters?.retry_after ?? 5) + 1); return false; }
@@ -150,6 +152,7 @@ async function send(s: Row) {
 
 // ---------------------------------------------------------------- the bot
 async function fromTelegram(update: Row, s: Row) {
+  if (update?.callback_query) return await pressed(update.callback_query);
   const m = update?.message, chat = m?.chat;
   if (!chat || typeof m.text !== "string") return;
   const say = (text: string) => telegram("sendMessage", {
@@ -170,6 +173,20 @@ async function fromTelegram(update: Row, s: Row) {
     return void await say(n ? "Disconnected. You won't get messages from KCMS here." : "This chat is not connected to KCMS.");
   }
   await say("I send you your KCMS notifications: announcements, events, reminders, and news about your posts.\n\nTo connect: open KCMS, tap the bell at the top, and press Connect next to Telegram.\nTo stop: send /stop.\n\nI never ask for your password.");
+}
+
+// Approve or Don't approve, under a message. The database checks that this chat
+// belongs to the admin who got the notification.
+async function pressed(q: Row) {
+  const [, word, id] = /^(ok|no):(\d{1,18})$/.exec(String(q.data ?? "")) ?? [], chat = q.message?.chat;
+  if (!word || chat?.type !== "private" || q.from?.id !== chat.id) return void await telegram("answerCallbackQuery", { callback_query_id: q.id });
+  let text = "Something went wrong. Open KCMS and try there.", ok = false;
+  try { text = await call("telegram_decide", { p_chat: chat.id, p_notification: Number(id), p_ok: word === "ok" }); ok = true; } catch (e) { console.error(clean(e)); }
+  await telegram("answerCallbackQuery", { callback_query_id: q.id, text, show_alert: !/^(Approved|Not approved)/.test(text) });
+  if (!ok || typeof q.message.text !== "string") return;
+  const links = (q.message.reply_markup?.inline_keyboard ?? []).filter((r: Row[]) => r.every((b) => b.url));      // the two buttons are used up
+  await telegram("editMessageText", { chat_id: chat.id, message_id: q.message.message_id, parse_mode: "HTML", link_preview_options: { is_disabled: true },
+    text: `${esc(q.message.text)}\n\n<b>${esc(text)}</b>`, ...(links.length ? { reply_markup: { inline_keyboard: links } } : {}) });
 }
 
 // ---------------------------------------------------------------- "Switch on", school admin only
@@ -194,7 +211,7 @@ async function setup(req: Request, s: Row) {
       const me = await telegram("getMe", {});
       if (!me.ok) problem = me.error_code === 401 || me.error_code === 404 ? "Telegram doesn't know this bot token. Copy it again from @BotFather." : `Telegram: ${me.description}`;
       else {
-        const hook = await telegram("setWebhook", { url, secret_token: s.bot_secret, allowed_updates: ["message"] });
+        const hook = await telegram("setWebhook", { url, secret_token: s.bot_secret, allowed_updates: ["message", "callback_query"] });
         if (!hook.ok) problem = `Telegram: ${hook.description}`;
         else {
           bot = me.result.username;

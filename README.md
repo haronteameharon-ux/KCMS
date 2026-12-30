@@ -83,11 +83,11 @@ any feature; nothing is built for one club only.
 | **Ethical experiences** | Stories show at once; the admin gets a notification, can take one down, see who wrote it and ban the writer | Share a true story about doing the right thing; name hidden by default |
 | **Discoveries** | Checks posts before they are public | A photo of something found and what they noticed; Wow and comments |
 | **Exploration challenges** | Writes clues, approves the photo proofs | Find it on campus, send a photo, earn points and ranks (Scout → Master explorer). Approved finds show under the challenge until it closes |
-| **Word of the day** | Adds words ahead of time, one by one or many at once (14 are ready) | A new word every day with sound; write a sentence with it |
+| **Word of the day** | Adds words with 1 to 3 sample sentences ahead of time, one by one or many at once (14 are ready) | A new word every day with how to say it and sample sentences. Students only read |
 | **Library** | Adds and checks books, texts, quotes and students' writing | Read, like, share |
-| **Funny mistakes** | Checks posts | Share what you said and what you meant |
-| **Chain story** | Ends or deletes stories, deletes bad sentences | Start a story or add one sentence; never two in a row |
-| **Guessing game** | Deletes games that break the rules | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
+| **Funny mistakes** | Has 5 minutes to approve or stop a new one; after that everyone sees it, and the admin can take it down or ban the writer | Share what you said and what you meant |
+| **Chain story** | Approves every new story and every sentence, with no time limit; picks which waiting sentence comes next; ends or deletes stories | Start a story or send one sentence; never two in a row |
+| **Guessing game** | Has 5 minutes to approve or stop a new game; after that it is on, and the admin can delete it or ban the maker | Describe a film, singer, character… in 3 clues; others guess. Fewer clues, more points |
 
 ### Club admins
 
@@ -169,7 +169,8 @@ zone. Both values live in the `app_settings` table, so they can be changed witho
   Candidates and positions lock when voting opens. The one limit to know: whoever owns the Supabase project
   controls the server itself, so for an important election let a teacher hold that login.
 - **What students write** (ideas, discoveries, stories, library posts, proofs) is public only after the club admin
-  approves it. Comments, chain-story sentences and guessing games show at once; 3 reports hide one until the admin looks.
+  approves it. Comments show at once. Funny mistakes and guessing games show by themselves after 5 minutes if the admin
+  does not answer. 3 reports hide one until the admin looks.
   A hidden name is hidden from students. The admin who checks that board can press **Show name** when a post breaks a
   rule (the Help page says so). The name, text and photo of an approved project are locked for the student.
 - **Student photos** go only into the student's own folder, 6 a day at most, and count toward the same 10 a week.
@@ -305,6 +306,7 @@ supabase/sql/
   22_phone_telegram.sql     every notification also as a phone pop-up and a Telegram message
   23_civics_open_posts.sql  Civics: ideas and experiences show at once, students send quotes
   24_club_admins.sql        several admins for a club: names, who did what, a shared photo limit
+  25_english_checks.sql     sample sentences, the 5 minutes, approved chain stories, Approve buttons under notifications
   99_seed_optional.sql      optional: the school's 9 clubs as starting data
 supabase/setup_everything.sql         all the files above in one, for a new project (made by scripts/build_sql.sh)
 supabase/functions/manage-accounts   server function for creating logins and resetting passwords
@@ -343,7 +345,7 @@ connected.
    It makes every table, the security rules, the photo storage and the school's 9 clubs with all their features.
    (If the editor says it is too long, run the files in `supabase/sql/` one by one in number order, `99` last.)
 4. **Already have a KCMS database?** Don't run that file. Run only the numbered files you haven't run yet, in order
-   (for example only `24_club_admins.sql` if you already ran `23`), and not `99`. File `16` switches Events on for every club
+   (for example only `25_english_checks.sql` if you already ran `24`), and not `99`. File `16` switches Events on for every club
    and Sports for the Sport Club, and gives each of the nine clubs a photo.
 5. **Authentication → Sign In / Providers → Email**:
    - turn **off** "Allow new users to sign up" (only the school creates accounts)
@@ -428,6 +430,9 @@ Each person then opens the bell (or **Me**) and presses **Turn on** for pop-ups 
 app must be installed first. A new password, or turning an account off, disconnects its phones.
 
 Turn on `pg_cron` before the SQL (step 1), so that messages that failed are sent again every minute.
+
+Club admins get two buttons under everything that waits for them, **Approve** and **Don't approve**, in Telegram and in the
+bell. If the bot was switched on before file `25` was added, deploy the `notify` function again and press the switch-on button once more.
 
 What leaves the school: the title and the first lines of each notification go through Telegram, or through the phone
 company (Google, Apple, Mozilla) for pop-ups. Pop-ups are encrypted; Telegram messages can be read by Telegram.

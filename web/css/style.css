@@ -1884,9 +1884,11 @@ blockquote.k-body { margin: .8rem 0 0; padding-left: .9rem; border-left: 3px sol
 .word-date { margin: 0 0 .5rem; font-weight: 650; font-size: .9rem; color: var(--brown); }
 .word-say { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: .9rem 0 0; color: var(--brown); } .word-say b { font-size: 1.1rem; }
 .word-play { width: 42px; height: 42px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--crimson); color: #fff; }
-.word-mean { margin: 1rem 0 0; font-size: 1.15rem; font-weight: 600; max-width: 46ch; } .word-ex { margin: .5rem 0 0; font-family: var(--serif); font-size: 1.15rem; font-style: italic; max-width: 52ch; }
-.word-list { list-style: none; margin: 0; padding: 0; } .word-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .8rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line); } .word-list li:first-child { border-top: 0; }
-.word-list p { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; } .word-list .k-heart { grid-column: 2; grid-row: 1 / span 2; }
+.word-mean { margin: 1rem 0 0; font-size: 1.15rem; font-weight: 600; max-width: 46ch; }
+.word-samples ul { list-style: none; margin: .6rem 0 0; padding: 0; } .word-samples li { padding: .75rem 0 .75rem 1rem; border-left: 3px solid var(--gold); font-family: var(--serif); font-size: 1.15rem; line-height: 1.45; overflow-wrap: anywhere; } .word-samples li + li { margin-top: .7rem; }
+.story-own { margin: .9rem 0 0; padding: .8rem .9rem; border-radius: 12px; background: var(--gold-soft); } .story-own.rejected { background: var(--panel-2); } .story-own p { margin: 0 0 .3rem; overflow-wrap: anywhere; } .story-own span { font-size: .88rem; color: var(--muted); } .story-own svg { display: inline-block; vertical-align: -2px; } .story-own .link-btn { margin-left: .4rem; }
+.row-item.ab-row > .actions, .st-check .row-item > .actions { flex-shrink: 1; } .st-check { margin-bottom: 1rem; padding: 0 .9rem; border-radius: 14px; background: var(--gold-soft); } .st-check .who-col strong { white-space: normal; }
+.bp-do { display: flex; gap: .5rem; padding: .1rem 1rem .8rem; border-bottom: 1px solid var(--line); } .bp-do p { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .9rem; font-weight: 600; } .bp-item:has(+ .bp-do) { border-bottom: 0; } .bp-item.new + .bp-do { background: var(--accent-soft); }
 .word-chips { display: flex; flex-wrap: wrap; gap: .45rem; } .word-chips small { color: var(--muted); font-weight: 500; }
 
 /* chain story */

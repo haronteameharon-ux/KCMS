@@ -3,6 +3,7 @@
 import { sb, $, esc, icon, toast, busy, showError, openDialog, emptyHTML, randomId } from "./core.js";
 import { preparePhoto, upload, remove, publicUrl, formatBytes } from "./media.js";
 import { PHOTOS, photoHTML } from "./photos.js";
+import { isSample } from "./sample.js";
 
 export const nl = (t) => esc(t).replace(/\n/g, "<br>");
 export const isStudent = (p) => p.kind === "student";
@@ -192,6 +193,17 @@ export async function report(kind, itemId, btn) {
 }
 // Ideas and ethical experiences of the Civics club show at once (post_is_live in the database).
 export const showsAtOnce = (club, kind) => kind === "ethics" || (kind === "idea" && (club.features ?? []).includes("ethics"));
+// Funny mistakes and guessing games wait 5 minutes for the admin, then the database makes them public by itself.
+export const isTimed = (kind) => kind === "mistake";
+export const publicAt = (sent) => new Date(new Date(sent).getTime() + 5 * 60000);
+export const clock = (d) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+export const release = async () => { if (!isSample) await sb.rpc("release_due"); };
+// Reload a list when the next waiting thing becomes public, if nobody is busy in it.
+export function reloadAt(el, times, reload) {
+  clearTimeout(el.dueTimer);
+  const next = Math.min(...times.map((t) => publicAt(t) - Date.now()).filter((ms) => ms > 0));
+  if (Number.isFinite(next)) el.dueTimer = setTimeout(() => { if (el.isConnected && !document.querySelector("dialog[open]") && !el.contains(document.activeElement?.closest("input, textarea"))) reload(); }, next + 1500);
+}
 export function photoDialog(path, alt = "") {
   const dlg = document.createElement("dialog");
   dlg.className = "dialog photo-dialog";

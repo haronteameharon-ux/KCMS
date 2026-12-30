@@ -132,7 +132,9 @@ you saw.
 ## 5h. English Learning Club
 
 - [ ] Today's word shows and the sound button reads it; tomorrow's word doesn't show to students.
-- [ ] Two students write a chain story in turns. Three reports hide a sentence until the admin looks.
+- [ ] A student starts a chain story: others see it only after the English admin approves it. The same for every sentence. Three reports hide a sentence until the admin looks.
+- [ ] A student sends a funny mistake and nobody answers: after 5 minutes everyone sees it. Send another one and press **Don't approve** in the bell within 5 minutes: it never shows. The same with a guessing game.
+- [ ] A library post waits until the admin approves it, also after an hour.
 - [ ] A guessing game: the maker can't guess; the right answer wins 3, 2 or 1 points.
 
 ## 5i. Home, events, sports and photos
@@ -153,6 +155,7 @@ you saw.
 - [ ] Club admin: connect too. A student asks to join: the admin's phone gets it within a few seconds.
 - [ ] Post an announcement and an event: members get both. **Open in KCMS** opens the right page, after the login if needed.
 - [ ] Send `/stop` to the bot: no more messages there.
+- [ ] An English admin with Telegram connected gets a new library post with **Approve** and **Don't approve** and presses one: the message says what happened, and the student gets a notification.
 - [ ] Reset that student's password: Telegram shows as not connected again.
 
 ## 7. Speed and install

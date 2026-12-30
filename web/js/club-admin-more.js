@@ -5,7 +5,7 @@
 import { sb, $, $$, esc, icon, toast, showError, emptyHTML, timeAgo, canRun } from "./core.js";
 import { publicUrl } from "./media.js";
 import { banBtn } from "./safety.js";
-import { nl, plural, isOpen, formDialog, must, act, timeChip, inDays, whenLong, shortDay, todayISO, addDays } from "./kit.js";
+import { nl, plural, isOpen, formDialog, must, act, timeChip, inDays, whenLong, shortDay, todayISO, addDays, publicAt, clock, release, reloadAt } from "./kit.js";
 import { loadProjects, projectDialog, projectForm, deleteProject, PROJECT_STAGES, SUBJECTS, letter, buildHTML, buildForm, REQ_CHIP } from "./science.js";
 import { peopleHTML, resultHTML, electionState, whoCanVote, electionResultsHTML } from "./civics.js";
 import { GUESS_KINDS } from "./english.js";
@@ -20,6 +20,7 @@ export async function initMoreAdmin(theClub, theProfile, mount) {
   club = theClub; profile = theProfile;
   const mine = PANELS.filter(([k]) => canRun(profile, club, k));
   mount.innerHTML = mine.map(([, id]) => `<section class="panel" id="${id}"><p class="loading">Loading…</p></section>`).join("");
+  document.addEventListener("kcms-decided", () => mine.filter(([k]) => ["story", "guessing", "rights"].includes(k)).forEach(([, id, load]) => load($(`#${id}`)).catch(() => {})));   // approved from the bell
   await Promise.all(mine.map(async ([, id, load]) => {
     try { await load($(`#${id}`)); } catch (err) { $(`#${id}`).innerHTML = emptyHTML("Could not load this part. Reload the page to try again."); showError(err); }
   }));
@@ -30,6 +31,9 @@ const row = (title, sub, actions, thumb = "") => `<div class="row-item">${thumb}
 const editBtn = (id) => `<button type="button" class="icon-btn" data-edit="${id}" title="Edit" aria-label="Edit">${icon("edit", 17)}</button>`;
 const delBtn = (id) => `<button type="button" class="icon-btn danger" data-del="${id}" title="Delete" aria-label="Delete">${icon("trash", 17)}</button>`;
 const timeBtn = (id) => `<button type="button" class="btn small" data-time="${id}">${icon("clock", 15)} Change time</button>`;
+// Something a student sent, that waits for the admin.
+const checkRow = (title, sub, id, kind, chip = "") => row(title, sub, `${chip}<button type="button" class="btn small primary" data-ok="${id}">${icon("check", 15)} Approve</button><button type="button" class="btn small" data-no="${id}">Don't approve</button>${banBtn(kind, id)}`);
+const whyDialog = (title, run) => formDialog({ title, submitLabel: "Don't approve", fields: [{ name: "note", label: "Why not? (only the writer sees this)", max: 200, placeholder: "You can leave this empty" }], onSubmit: async (v) => { await run(v.note); toast("Not approved. The student was told."); } });
 // How long a challenge or a game stays: a new closing time, or closed now.
 function timeDialog(kind, id, title, closes, done) {
   const left = (d) => { const x = new Date(Date.now() + d * 864e5); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
@@ -291,29 +295,29 @@ async function loadWords(el) {
   const coming = list.filter((w) => w.show_on > today).reverse(), past = list.filter((w) => w.show_on <= today), lastDay = list[0]?.show_on;
   const nextFree = () => { const used = new Set(list.map((w) => w.show_on)); let d = today; while (used.has(d)) d = addDays(d, 1); return d; };
   const line = (w) => row(esc(w.word), `${shortDay(w.show_on)}${w.show_on === today ? " (today)" : ""} · ${esc(w.meaning)}`, editBtn(w.id) + delBtn(w.id));
-  el.innerHTML = `${head("Word of the day", coming.length ? `${plural(coming.length, "word")} ready, up to ${shortDay(lastDay)}. Students see each word from its own day on.` : "No words are ready for the next days. Add a few now and they appear by themselves.", `<button type="button" class="btn small" data-many>Add many</button>${addBtn("New word")}`)}
+  el.innerHTML = `${head("Word of the day", coming.length ? `${plural(coming.length, "word")} ready, up to ${shortDay(lastDay)}. Students see each word from its own day on and only read it.` : "No words are ready for the next days. Add a few now and they appear by themselves.", `<button type="button" class="btn small" data-many>Add many</button>${addBtn("New word")}`)}
     ${listOf(coming.map(line), "Nothing ready yet.")}${past.length ? `<details class="k-old"><summary>Shown already (${past.length})</summary>${listOf(past.map(line), "")}</details>` : ""}`;
   const form = (w) => formDialog({
     title: w ? "Edit word" : "New word", fields: [
       { name: "word", label: "Word", max: 40, required: true, value: w?.word, half: true }, { name: "show_on", label: "Day", type: "date", required: true, value: w?.show_on ?? nextFree(), half: true },
       { name: "part", label: "Part of speech", type: "select", value: w?.part, half: true, options: [["", "Choose"], ["noun", "Noun"], ["verb", "Verb"], ["adjective", "Adjective"], ["adverb", "Adverb"], ["phrase", "Phrase"], ["idiom", "Idiom"]] },
       { name: "say", label: "How to say it", max: 60, value: w?.say, half: true, placeholder: "kun-SID-er" },
-      { name: "meaning", label: "Meaning", max: 300, required: true, minLength: 2, value: w?.meaning }, { name: "example", label: "Example sentence", max: 300, value: w?.example }, { name: "tigrigna", label: "In Tigrigna", max: 60, value: w?.tigrigna, placeholder: "ትርጉም" }],
+      { name: "meaning", label: "Meaning", max: 300, required: true, minLength: 2, value: w?.meaning }, { name: "example", label: "Sample sentences", type: "textarea", rows: 4, max: 600, value: w?.example, placeholder: "He considered the offer for a week.\nPlease consider my idea.", hint: "One sentence on each line. Two or three are enough." }, { name: "tigrigna", label: "In Tigrigna", max: 60, value: w?.tigrigna, placeholder: "ትርጉም" }],
     onSubmit: async (v) => { try { await must(w ? sb.from("words").update(v).eq("id", w.id) : sb.from("words").insert({ ...v, club_id: club.id })); } catch (err) { throw err.code === "23505" ? new Error("That day already has a word. Pick another day.") : err; } toast("Saved"); reload(); },
   });
-  simpleClicks(el, list, form, "words", reload, "Delete this word and its sentences?");
+  simpleClicks(el, list, form, "words", reload, "Delete this word?");
   const base = el.onclick;
   el.onclick = (e) => {
     if (!e.target.closest("[data-many]")) return base(e);
     formDialog({
-      title: "Add many words", submitLabel: "Add them", intro: "One word per line: word | meaning | example. They fill the next free days in this order.",
+      title: "Add many words", submitLabel: "Add them", intro: "One word per line: word | meaning | sample sentence. For more sample sentences, add another | after each one. They fill the next free days in this order.",
       fields: [{ name: "lines", label: "Words", type: "textarea", rows: 9, max: 8000, required: true, placeholder: "brave | not afraid of danger | The brave girl spoke first.\nborrow | to take and give back later | Can I borrow your pen?" }],
       onSubmit: async (v) => {
         const used = new Set(list.map((w) => w.show_on)); let d = today;
         const rows = v.lines.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => {
-          const [word, meaning, example = ""] = l.split("|").map((x) => x.trim());
+          const [word, meaning, ...more] = l.split("|").map((x) => x.trim()), example = more.filter(Boolean).join("\n");
           if (!word || !meaning) throw new Error(`Line ${i + 1} needs a word and a meaning with | between them.`);
-          if (word.length > 40 || meaning.length > 300 || example.length > 300) throw new Error(`Line ${i + 1} is too long.`);
+          if (word.length > 40 || meaning.length > 300 || example.length > 600) throw new Error(`Line ${i + 1} is too long.`);
           while (used.has(d)) d = addDays(d, 1);
           used.add(d);
           return { club_id: club.id, word, meaning, example, show_on: d };
@@ -326,15 +330,19 @@ async function loadWords(el) {
 
 // ---------------------------------------------------------------- Chain stories
 async function loadStories(el) {
-  const list = (await must(sb.rpc("chain_feed", { cid: club.id }))).map((s) => ({ ...s, lines: s.lines ?? [] })), reload = () => loadStories(el);
+  const all = (await must(sb.rpc("chain_feed", { cid: club.id }))).map((s) => ({ ...s, wait: (s.lines ?? []).filter((l) => l.status === "pending"), lines: (s.lines ?? []).filter((l) => (l.status ?? "approved") === "approved") })), reload = () => loadStories(el);
+  const list = all.filter((s) => s.lines.length), wait = all.flatMap((s) => s.wait.map((l) => ({ ...l, s }))).sort((a, b) => a.s.id - b.s.id || a.id - b.id);
   const bad = list.reduce((n, s) => n + s.lines.filter((l) => l.reports).length, 0);
-  el.innerHTML = `${head("Chain stories", "Sentences show at once. A sentence that 3 students report is hidden until you look at it.", `${bad ? `<span class="chip off">${bad} reported</span>` : ""}${addBtn("Start a story")}`)}
+  el.innerHTML = `${head("Chain stories", "Every new story and every sentence waits here until you approve it, with no time limit. When several sentences wait for the same story, approve the one that should come next.", `${wait.length ? `<span class="chip pending">${wait.length} to check</span>` : ""}${bad ? `<span class="chip off">${bad} reported</span>` : ""}${addBtn("Start a story")}`)}
+    ${wait.length ? `<div class="list st-check">${wait.map((l) => checkRow(esc(l.body), l.s.lines.length ? `For “${esc(l.s.title)}” · ${esc(l.author)} · ${timeAgo(l.at)}<br>Comes after: “${esc(l.s.lines.at(-1).body)}”` : `New story: “${esc(l.s.title)}” · ${esc(l.author)} · ${timeAgo(l.at)}`, l.id, "line")).join("")}</div>` : ""}
     ${list.length ? list.map((s) => `<details class="k-old st-admin" ${s.lines.some((l) => l.reports) ? "open" : ""}><summary><b>${esc(s.title)}</b> <span class="muted small">${s.status === "open" ? `${s.lines.length} of ${s.max_lines}` : "Finished"}</span></summary>
       ${listOf(s.lines.map((l) => row(esc(l.body), `${esc(l.author)}${l.reports ? ` · <b style="color:var(--danger)">${plural(l.reports, "report")}</b>${l.hidden ? ", hidden" : ""}` : ""}`, `${l.reports ? `<button type="button" class="btn small" data-fine="${l.id}">It's fine</button>` : ""}${l.mine ? "" : banBtn("line", l.id)}<button type="button" class="icon-btn danger" data-dl="${s.id}:${l.id}" aria-label="Delete sentence">${icon("trash", 15)}</button>`)), "")}
       <div class="k-foot">${s.status === "open" ? `<button type="button" class="btn small" data-fin="${s.id}">End the story</button>` : ""}<button type="button" class="btn small ghost" data-ds="${s.id}">Delete story</button></div></details>`).join("") : emptyHTML("No stories yet.")}`;
   const run = (btn, args, msg) => act(btn, async () => { await must(sb.rpc("chain_manage", args)); await reload(); }, msg);
   el.onclick = (e) => {
-    const t = (s) => e.target.closest(s);
+    const t = (s) => e.target.closest(s), decide = (id, p_ok, p_note = "") => must(sb.rpc("chain_decide", { p_line: Number(id), p_ok, p_note }));
+    if (t("[data-ok]")) return act(t("[data-ok]"), async () => { await decide(t("[data-ok]").dataset.ok, true); await reload(); }, "Approved. Everyone can see it now.");
+    if (t("[data-no]")) { const id = t("[data-no]").dataset.no; return whyDialog("Don't approve this sentence", async (note) => { await decide(id, false, note); await reload(); }); }
     if (t("[data-new]")) return formDialog({ title: "Start a story", submitLabel: "Start", fields: [{ name: "title", label: "Title", max: 80, required: true, minLength: 3 }, { name: "first", label: "First sentence", type: "textarea", rows: 3, max: 250, required: true, minLength: 3 }, { name: "max", label: "How many sentences?", type: "number", min: 5, max: 60, value: 20 }],
       onSubmit: async (v) => { await must(sb.rpc("chain_start", { cid: club.id, p_title: v.title, p_first: v.first, p_max: v.max })); toast("Started"); reload(); } });
     if (t("[data-fine]")) return act(t("[data-fine]"), async () => { await must(sb.rpc("reports_clear", { p_kind: "line", p_item: Number(t("[data-fine]").dataset.fine) })); await reload(); }, "Reports cleared");
@@ -346,11 +354,17 @@ async function loadStories(el) {
 
 // ---------------------------------------------------------------- Guessing game
 async function loadGuessing(el) {
-  const list = await must(sb.rpc("guess_feed", { cid: club.id })), reload = () => loadGuessing(el);
-  el.innerHTML = `${head("Guessing game", "Students make and play the games themselves. A game runs for 3 days unless you change its time. Delete one that breaks the rules; a game 3 students report is hidden until you look.")}
+  await release();
+  const all = await must(sb.rpc("guess_feed", { cid: club.id })), wait = all.filter((g) => g.status === "pending"), list = all.filter((g) => (g.status ?? "approved") === "approved"), reload = () => loadGuessing(el);
+  el.innerHTML = `${head("Guessing game", "A new game waits 5 minutes for you, then everyone can play it for 3 days. After that you can still change its time, delete it, or ban the maker. A game 3 students report is hidden until you look.", wait.length ? `<span class="chip pending">${wait.length} to check</span>` : "")}
+    ${wait.length ? `<div class="list st-check">${wait.map((g) => checkRow(esc(g.answer), `${esc(GUESS_KINDS.find(([k]) => k === g.category)?.[1] ?? "")} · by ${esc(g.author)}<br>${g.clues.map(esc).join(" / ")}`, g.id, "game", `<span class="chip pending">${icon("clock", 13)} Public at ${clock(publicAt(g.created_at))}</span>`)).join("")}</div>` : ""}
     ${listOf(list.map((g) => row(esc(g.answer), `${esc(GUESS_KINDS.find(([k]) => k === g.category)?.[1] ?? "")} · by ${esc(g.author)} · ${timeAgo(g.created_at)} · ${g.right_count} got it<br>${g.clues.map(esc).join(" / ")}`,
       `${g.reports ? `<span class="chip off">${plural(g.reports, "report")}</span><button type="button" class="btn small" data-fine="${g.id}">It's fine</button>` : timeChip(g.closes_at)}${isOpen(g.closes_at) ? timeBtn(g.id) : ""}${g.mine ? "" : banBtn("game", g.id)}${delBtn(g.id)}`)), "No games yet.")}`;
+  reloadAt(el, wait.map((g) => g.created_at), reload);
   el.onclick = (e) => {
+    const yes = e.target.closest("[data-ok]"), no = e.target.closest("[data-no]"), decide = (id, p_ok, p_note = "") => must(sb.rpc("guess_decide", { gid: Number(id), p_ok, p_note }));
+    if (yes) return act(yes, async () => { await decide(yes.dataset.ok, true); await reload(); }, "Approved. Everyone can play it now.");
+    if (no) return whyDialog("Don't approve this game", async (note) => { await decide(no.dataset.no, false, note); await reload(); });
     const f = e.target.closest("[data-fine]"), d = e.target.closest("[data-del]"), tm = e.target.closest("[data-time]");
     if (tm) { const g = list.find((x) => x.id === Number(tm.dataset.time)); return timeDialog("game", g.id, g.answer, g.closes_at, reload); }
     if (f) return act(f, async () => { await must(sb.rpc("reports_clear", { p_kind: "game", p_item: Number(f.dataset.fine) })); await reload(); }, "Reports cleared");

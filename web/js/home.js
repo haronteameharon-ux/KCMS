@@ -96,7 +96,7 @@ async function liveNow() {
 // ---------------------------------------------------------------- Today
 const DO = {
   election: ["Vote now", "Voting is open"], challenge: ["Solve it", "Weekly challenge"], poll: ["Give your vote", "Poll"], quiz: ["Make a guess", "Guess the place"],
-  word: ["Write a sentence", "Word of the day"], debate: ["Say what you think", "Debate"], contest: ["Pick a favourite", "Contest"], explore: ["Start looking", "Exploration challenge"],
+  word: ["Read the word", "Word of the day"], debate: ["Say what you think", "Debate"], contest: ["Pick a favourite", "Contest"], explore: ["Start looking", "Exploration challenge"],
 };
 let order = [];
 const cardHTML = (t, i) => `
@@ -110,6 +110,10 @@ const cardHTML = (t, i) => `
     </div>
   </article>`;
 function drawToday(list) {
+  // The word of the day is only for reading: this phone remembers that it was opened.
+  let read = null;
+  try { read = localStorage.getItem(`kcms-word:${profile.id}`); } catch { /* storage is off */ }
+  list = list.map((t) => (t.kind === "word" && read === String(t.ref) ? { ...t, done: true } : t));
   const open = list.filter((t) => !t.done), done = list.length - open.length;
   if (order.length !== open.length || order.some((o) => !open.some((t) => t.kind === o.kind && t.ref === o.ref))) order = open;
   const box = $("#focus");
